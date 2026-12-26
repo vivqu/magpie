@@ -12,9 +12,16 @@ struct SettingsWindow: View {
                 .padding(.bottom, Theme.Space.m)
                 .accessibilityAddTraits(.isHeader)
             RowLine()
-            ClaudeKeyRow()
+            KeyRow(name: "Claude API key", store: .claudeKey, note: "Kept in your Mac’s Keychain. It’s only used to contact Claude.") {
+                await ClaudeKeyCheck.check($0).message
+            }
             RowLine()
             ShopPagesRow()
+            RowLine()
+            KeyRow(name: "OpenAI API key", store: .openAIKey,
+                   note: "Kept in your Mac’s Keychain. Only used to remove photo backgrounds, when you click the sparkle.") {
+                await OpenAIKeyCheck.message(for: $0)
+            }
             RowLine()
             CostRow()
             RowLine()
@@ -134,7 +141,13 @@ private struct CostRow: View {
     }
 }
 
-private struct ClaudeKeyRow: View {
+/// A key for one service: pasted, kept in the Keychain and checked once.
+private struct KeyRow: View {
+    let name: String
+    let store: KeychainStore
+    let note: String
+    /// Asks the service whether the key works, and gives back what to show.
+    let check: @Sendable (String) async -> String
     @State private var isSaved = false
     @State private var isReplacing = false
     @State private var isChecking = false
@@ -143,12 +156,11 @@ private struct ClaudeKeyRow: View {
     @State private var message = ""
     @FocusState private var isFieldFocused: Bool
 
-    private let store = KeychainStore.claudeKey
     private var key: String { entry.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text("Claude API key")
+            Text(name)
                 .font(Theme.Fonts.control)
                 .foregroundStyle(Theme.Colors.inkSoft)
                 .frame(width: Theme.Size.settingsLabel, alignment: .leading)
@@ -160,9 +172,10 @@ private struct ClaudeKeyRow: View {
                 if !message.isEmpty {
                     Text(message).font(Theme.Fonts.caption)
                 }
-                Text("Kept in your Mac’s Keychain. It’s only used to contact Claude.")
+                Text(note)
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, Theme.Space.l)
@@ -172,7 +185,7 @@ private struct ClaudeKeyRow: View {
             message = ""
             isReplacing = false
         }
-        .confirmationDialog("Remove the Claude API key from this Mac?", isPresented: $isConfirmingRemove) {
+        .confirmationDialog("Remove the \(name) from this Mac?", isPresented: $isConfirmingRemove) {
             Button("Remove", role: .destructive, action: remove)
         }
     }
@@ -194,7 +207,7 @@ private struct ClaudeKeyRow: View {
     }
 
     @ViewBuilder private var keyField: some View {
-        SecureField("Claude API key", text: $entry, prompt: Text("Paste your key").foregroundStyle(Theme.Colors.inkSoft))
+        SecureField(name, text: $entry, prompt: Text("Paste your key").foregroundStyle(Theme.Colors.inkSoft))
             .labelsHidden()
             .textFieldStyle(.plain)
             .focused($isFieldFocused)
@@ -233,7 +246,7 @@ private struct ClaudeKeyRow: View {
         isChecking = true
         message = "Checking the key…"
         Task {
-            message = await ClaudeKeyCheck.check(newKey).message
+            message = await check(newKey)
             isChecking = false
         }
     }

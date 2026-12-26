@@ -110,7 +110,7 @@ struct BackupRow: View {
 
     var body: some View {
         FileRow(label: "Backup", status: status,
-                note: "A folder with everything, photos you added yourself included. Keep one on another disk. Your API key isn’t in it.") {
+                note: "A folder with everything, photos you added yourself included. Keep one on another disk. Your API keys aren’t in it.") {
             Button("Back up…", action: backUp).quiet().disabled(isBusy)
             Button("Restore…", action: choose).quiet().disabled(isBusy)
         }

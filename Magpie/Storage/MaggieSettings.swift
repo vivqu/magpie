@@ -3,6 +3,7 @@ import MagpieCore
 
 extension KeychainStore {
     static let claudeKey = KeychainStore(service: "com.vivqu.Magpie", account: "Claude API key")
+    static let openAIKey = KeychainStore(service: "com.vivqu.Magpie", account: "OpenAI API key")
 }
 
 extension UsageLog where Usage == ClaudeUsage {
