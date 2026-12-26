@@ -19,10 +19,10 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 | `ink-soft` | #5F5B55 | Labels, unselected tab, old prices | 6.5:1 |
 | `ink` | #1D1D1F | Text, Ledger lines, solid buttons | 16.3:1 |
 | `yellow` | #FEE079 | The accent. Behind a price that has dropped | |
-| `tile-1` | #F7F2E6 | Behind cutouts on Explore | |
-| `tile-2` | #F6F0DF | Behind cutouts on Explore | |
-| `tile-3` | #F7EED6 | Behind cutouts on Explore. The warmest | |
-| `tile-4` | #EFEADF | Behind cutouts on Explore | |
+| `tile-1` | #F8F5EE | Behind cutouts on Explore | |
+| `tile-2` | #F5F0E6 | Behind cutouts on Explore | |
+| `tile-3` | #F8F3E3 | Behind cutouts on Explore. The warmest | |
+| `tile-4` | #EEEAE1 | Behind cutouts on Explore | |
 | `tile-5` | #F3F3F5 | Behind cutouts on Explore. A light gray | |
 | `green` | #03725A | Reserved | 5.7:1 |
 | `pink` | #ECB5BC | Reserved | |
@@ -31,7 +31,7 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 
 - Text uses `ink` or `ink-soft` only. Both pass 4.5:1 on `paper` and `tile`. On `yellow`, use `ink` only.
 - `yellow` is the only accent in use. Use `ink` for all other emphasis, buttons included.
-- `tile-1` to `tile-5` go behind cutouts on Explore and nowhere else. Tiles side by side, or one above the other, never share one, and `tile-1` never touches `tile-2`. All five appear about equally, in no visible order, with the gray spread out. Where there's a choice, a product isn't on the shade closest to its own color: white products go on `tile-3` or `tile-4` first, then `tile-5`, and yellow products avoid `tile-3`.
+- `tile-1` to `tile-5` go behind cutouts on Explore and nowhere else. Tiles side by side, or one above the other, never share one, and `tile-1` never touches `tile-2`. All five appear about equally, in no visible order, with the gray spread out. The large two-column squares use only `tile-2`, `tile-4` or `tile-5`, because color looks stronger over a big area. `tile-1` to `tile-3` are close, so `tile-4` or `tile-5` goes between them where there's room. Where there's a choice, a product isn't on the shade closest to its own color: white products go on `tile-3` or `tile-4` first, then `tile-5`, and yellow products avoid `tile-3`.
 - `green`, `pink`, `purple` and `blue` are reserved and have no use anywhere. Only Vivian decides where they go. Don't use one, or suggest it in a mock, until this file gives it a use.
 - Light appearance only.
 

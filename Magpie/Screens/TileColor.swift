@@ -8,16 +8,22 @@ nonisolated enum TileColor: String, CaseIterable, Sendable {
 
     var hex: UInt32 {
         switch self {
-        case .one: 0xF7F2E6
-        case .two: 0xF6F0DF
-        case .three: 0xF7EED6
-        case .four: 0xEFEADF
+        case .one: 0xF8F5EE
+        case .two: 0xF5F0E6
+        case .three: 0xF8F3E3
+        case .four: 0xEEEAE1
         case .five: 0xF3F3F5
         }
     }
 
     /// Shades that never touch: the same one twice, and the two that look nearly alike.
     func clashes(with other: TileColor) -> Bool { self == other || Set([self, other]) == [.one, .two] }
+
+    /// The three warm ones are close, so a darker one or the gray goes between them where there's room.
+    var isWarm: Bool { self == .one || self == .two || self == .three }
+
+    /// Color looks stronger over a big area, so the large squares do without the warmest.
+    static let forLarge: [TileColor] = [.two, .four, .five]
 
     /// How much each shade should be avoided behind a product, from 0 to 1. White goes on the warmest or the darkest shade first, then on gray.
     /// Yellow keeps away from the warmest. For the rest, only shades a product could be lost against count.
@@ -85,6 +91,8 @@ nonisolated enum TileColors {
         let file: String
         let frame: CGRect
         let product: ProductColor?
+        /// True for a square two columns wide.
+        var isLarge = false
     }
 
     /// The same tiles always get the same colors.
@@ -115,27 +123,30 @@ nonisolated enum TileColors {
 
         let all = TileColor.allCases
         let closeness = tiles.map { $0.product.map(TileColor.closeness) ?? [:] }
+        let allowed = tiles.map { $0.isLarge ? TileColor.forLarge : all }
         var chosen = [TileColor?](repeating: nil, count: tiles.count)
         var uses = Dictionary(uniqueKeysWithValues: all.map { ($0, 0) })
         func cost(_ color: TileColor, _ index: Int) -> Double {
             let least = uses.values.min()!
             // Swift's own hash changes at every launch.
             let chance = "\(tiles[index].file) \(color.rawValue)".utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-            return Double(uses[color]! - least) + closeness[index][color, default: 0] * 5
+            let warm = color.isWarm ? Double(beside[index].count { chosen[$0]?.isWarm ?? false }) : 0
+            return Double(uses[color]! - least) + warm + closeness[index][color, default: 0] * 5
                 + Double(corners[index].count { chosen[$0] == color }) * (color == .five ? 4 : 1.5) + Double(chance >> 8 & 0xFFFF) / 0xFFFF * 1.5
         }
-        func free(_ index: Int) -> [TileColor] { all.filter { color in !beside[index].contains { chosen[$0]?.clashes(with: color) ?? false } } }
+        func free(_ index: Int) -> [TileColor] { allowed[index].filter { color in !beside[index].contains { chosen[$0]?.clashes(with: color) ?? false } } }
         func set(_ index: Int, _ color: TileColor) {
             if let old = chosen[index] { uses[old]! -= 1 }
             chosen[index] = color
             uses[color]! += 1
         }
-        for index in order {
+        // The large ones have the fewest shades to choose from, so they go first.
+        for index in order.filter({ tiles[$0].isLarge }) + order.filter({ !tiles[$0].isLarge }) {
             if free(index).isEmpty { makeRoom(at: index) }
             let options = free(index)
             // If there's truly no room, two shades that look alike may touch, but never two the same.
-            let different = all.filter { color in !beside[index].contains { chosen[$0] == color } }
-            set(index, (options.isEmpty ? different.isEmpty ? all : different : options).min { cost($0, index) < cost($1, index) }!)
+            let different = allowed[index].filter { color in !beside[index].contains { chosen[$0] == color } }
+            set(index, (options.isEmpty ? different.isEmpty ? allowed[index] : different : options).min { cost($0, index) < cost($1, index) }!)
         }
 
         improve()
@@ -154,9 +165,10 @@ nonisolated enum TileColors {
                     }
                     // It frees a color only when the chain doesn't come back to this tile.
                     guard !beside[index].contains(where: { chain.contains($0) && isLike($0, to) }) else { continue }
-                    for tile in chain.sorted() { 
+                    guard chain.allSatisfy({ tile in allowed[tile].contains { $0.clashes(with: isLike(tile, from) ? to : from) } }) else { continue }
+                    for tile in chain.sorted() {
                         let new = isLike(tile, from) ? to : from
-                        set(tile, new == .one && uses[.two]! < uses[.one]! ? .two : new)
+                        set(tile, new == .one && (uses[.two]! < uses[.one]! || !allowed[tile].contains(.one)) ? .two : new)
                     }
                     return
                 }
@@ -168,7 +180,8 @@ nonisolated enum TileColors {
             /// How well a tile's shade suits it. Lower is better.
             func cost(at tile: Int) -> Double {
                 let color = chosen[tile]!
-                return closeness[tile][color, default: 0] * 5 + Double(corners[tile].count { chosen[$0] == color }) * (color == .five ? 1 : 0.4)
+                let touching = beside[tile].reduce(0.0) { $0 + (chosen[$1] == color ? 200 : chosen[$1]!.clashes(with: color) ? 40 : 0) }
+                return touching + closeness[tile][color, default: 0] * 5 + (color.isWarm ? Double(beside[tile].count { chosen[$0]!.isWarm }) * 0.8 : 0) + Double(corners[tile].count { chosen[$0] == color }) * (color == .five ? 1 : 0.4)
             }
             func evenness() -> Double { uses.values.reduce(0) { $0 + Double($1 * $1) } * 0.3 }
             /// Makes the changes, and takes them back unless they help.
@@ -184,7 +197,7 @@ nonisolated enum TileColors {
             for _ in 0..<4 {
                 var isBetter = false
                 for index in order {
-                    for color in free(index) where color != chosen[index] && attempt([(index, color)]) { isBetter = true }
+                    for color in allowed[index] where color != chosen[index] && attempt([(index, color)]) { isBetter = true }
                     for to in all where to != .two && !chosen[index]!.clashes(with: to) {
                         let from = chosen[index]!
                         var chain: Set = [index]
@@ -196,9 +209,9 @@ nonisolated enum TileColors {
                         let changes = chain.sorted().map { tile in
                             let new = chosen[tile]!.clashes(with: from) ? to : from
                             // Of the two that look alike, the one that's used less.
-                            return (tile, new == .one || new == .two ? (uses[.one]! <= uses[.two]! ? TileColor.one : .two) : new)
+                            return (tile, new == .one || new == .two ? (uses[.one]! <= uses[.two]! && allowed[tile].contains(.one) ? TileColor.one : .two) : new)
                         }
-                        if attempt(changes) { isBetter = true }
+                        if changes.allSatisfy({ allowed[$0.0].contains($0.1) }), attempt(changes) { isBetter = true }
                     }
                 }
                 if !isBetter { break }

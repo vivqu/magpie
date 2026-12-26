@@ -60,7 +60,7 @@ struct WallLayout: Equatable, Sendable {
         }
         waiting.forEach(placeNarrow)
         let cutouts = photos.indices.filter { photos[$0].isCutout }
-        let picked = TileColors.pick(for: cutouts.map { TileColors.Tile(file: photos[$0].file, frame: frames[$0], product: photos[$0].product) }, gap: gap)
+        let picked = TileColors.pick(for: cutouts.map { TileColors.Tile(file: photos[$0].file, frame: frames[$0], product: photos[$0].product, isLarge: frames[$0].width > column * 1.5) }, gap: gap)
         colors = Array(repeating: nil, count: photos.count)
         for (index, color) in zip(cutouts, picked) { colors[index] = color }
         height = (frames.map(\.maxY).max() ?? 0) + margin

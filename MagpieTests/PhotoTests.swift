@@ -138,6 +138,8 @@ import Testing
                     #expect(!isBeside && !isBelow)
                 }
             }
+            let narrow = wall.frames.map(\.width).min()!
+            #expect(zip(wall.frames, wall.colors).allSatisfy { $0.width < narrow * 1.5 || $1.map(TileColor.forLarge.contains) ?? true })
             // About as many of each, as far as the two that can't touch allow, and seldom one that doesn't suit the product.
             let uses = TileColor.allCases.map { color in wall.colors.count { $0 == color } }
             #expect(uses.max()! - uses.min()! <= max(6, uses.max()! * 2 / 5), "\(uses)")
