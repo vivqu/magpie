@@ -97,7 +97,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Show the numbered list on the item page, with the eye that shows and hides the pictures
 - [x] Skip every animation when Reduce Motion is on
 - [x] Have Maggie suggest links across the collection once. A link Vivian removes never comes back
-- [x] Check each new item saved from a link for related items, after it's saved
+- [x] Check each new item saved from a link for related items, after it's saved (built, and off until Vivian has looked over Maggie's links)
 
 ## Milestone 7 tasks
 

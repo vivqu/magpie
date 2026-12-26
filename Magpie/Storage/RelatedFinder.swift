@@ -5,6 +5,10 @@ import SwiftData
 /// Has Maggie check a newly saved item against the collection. It runs after the save, and a failure is silent.
 @MainActor
 enum RelatedFinder {
+    /// Off until Vivian has looked over the links Maggie made. `defaults write com.vivqu.Magpie LinksNewItems -bool YES` switches it on.
+    static let isOnKey = "LinksNewItems"
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: isOnKey) }
+
     /// Which of the others belong with the item, counted from 0. Nil when there's no answer.
     typealias Ask = @MainActor (_ item: Maggie.SavedItem, _ others: [Maggie.SavedItem]) async -> [Int]?
 

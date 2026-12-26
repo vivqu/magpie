@@ -98,6 +98,8 @@ import Testing
         #expect(items[2].related.isEmpty && items[0].related.isEmpty)
     }
 
+    @Test func newItemsArentCheckedUnlessItsSwitchedOn() { #expect(!RelatedFinder.isOn) }
+
     @Test func onlyItemsWithALinkAreAskedAbout() async throws {
         await RelatedFinder.run(for: items[0], in: context) { _, _ in
             Issue.record("Asked Claude")

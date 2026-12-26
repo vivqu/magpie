@@ -91,7 +91,7 @@ struct MainWindow: View {
 
     /// Goes on by itself after the save, so nothing waits for it.
     private func findRelated(for draft: ItemDraft) {
-        guard draft.isNew, let item = draft.item else { return }
+        guard RelatedFinder.isOn, draft.isNew, let item = draft.item else { return }
         Task { await RelatedFinder.run(for: item, in: context) }
     }
 
