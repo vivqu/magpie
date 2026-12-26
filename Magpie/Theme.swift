@@ -79,6 +79,9 @@ enum Theme {
         static let waitingBar: CGFloat = 14
         static let addColumn: CGFloat = 640
         static let addDropArea: CGFloat = 200
+        static let addBird: CGFloat = 172
+        /// Puts its feet on the photo box's bottom edge.
+        static let addBirdOffset = CGSize(width: -29, height: 7)
         /// Four columns at 1280.
         static let minimumTile: CGFloat = 270
         static let wallGap: CGFloat = 20

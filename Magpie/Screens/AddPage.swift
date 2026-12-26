@@ -13,6 +13,8 @@ struct AddPage: View {
     @State private var isDropTarget = false
     @FocusState private var isFocused: Bool
 
+    private static let bird = NSImage(named: "CuriousMagpie") ?? Bundle.main.url(forResource: "CuriousMagpie", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
+
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -40,6 +42,16 @@ struct AddPage: View {
                 .frame(height: Theme.Space.form, alignment: .leading)
             DropArea(text: "Or drop a photo here", isTarget: isDropTarget) { isChoosingFile = true }
                 .frame(height: Theme.Size.addDropArea)
+                // The magpie stands on the box's bottom edge, its tail past the left side. Clicks and photos go through it.
+                .overlay(alignment: .bottomLeading) {
+                    if let bird = Self.bird {
+                        Image(nsImage: bird).resizable().scaledToFit()
+                            .frame(height: Theme.Size.addBird)
+                            .offset(Theme.Size.addBirdOffset)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
         .foregroundStyle(Theme.Colors.ink)
         .frame(width: Theme.Size.addColumn)

@@ -7,7 +7,7 @@ A native Mac app for one person, Vivian. Read PLAN.md before starting work, and 
 - Work through PLAN.md in order. Tick off its tasks as they're done.
 - Until milestone 6, screens use the plain gray wireframe look in `mocks/`. Keep colors, type and spacing in one theme file, so milestone 6 only changes values.
 - `mocks/` shows layout and behavior. The items in it are samples, and the real ones are in `catalog.csv`.
-- `mocks/0-loading.png` uses the drawing in `mocks/magpie.svg`. It's the only illustration in the app.
+- `mocks/0-loading.png` uses the drawing in `mocks/magpie.svg`. That magpie is the only illustration in the app. `Magpie/CuriousMagpie.svg` is the same bird in another pose, for the first add screen.
 - The app never recommends, ranks or scores items.
 - Price drops aren't in the first version. Skip the lower-price styling in DESIGN.md, and don't store old prices.
 - Green, pink, purple and blue are reserved. Only Vivian decides where they go.
