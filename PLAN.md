@@ -77,7 +77,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Build every state of the add form, including pages that can't be read and links already saved
 - [x] Add the Settings rows for the shop page switch and this month's estimated cost
 - [x] Try 10 real links in a separate collection
-- [ ] Work out UK, Europe and USA tags for the existing items, once the cost is approved
+- [x] Check the existing items with links for US-only shops, and tag the 5 that say so
 
 ## Milestone 4 tasks
 
