@@ -49,8 +49,8 @@ public enum Prices {
     }
 
     /// The price for a new amount. The old rate is reused when the currency is the same.
-    /// Another currency stays unconverted until there is a rate for it.
-    public static func edited(_ old: PriceDetails?, amount: Decimal, currency: String) -> PriceDetails {
+    /// Another currency uses the rate given, or stays unconverted until there is one.
+    public static func edited(_ old: PriceDetails?, amount: Decimal, currency: String, rate: ExchangeRate? = nil) -> PriceDetails {
         if let old, old.originalAmount == amount, old.originalCurrency == currency { return old }
         if currency == "USD" {
             return PriceDetails(originalAmount: amount, originalCurrency: currency, usd: amount)
@@ -59,13 +59,13 @@ public enum Prices {
             return PriceDetails(originalAmount: amount, originalCurrency: currency, exchangeRate: rate, rateDay: old.rateDay,
                                 usd: rounded(amount * rate))
         }
-        return PriceDetails(originalAmount: amount, originalCurrency: currency, usd: nil)
+        return PriceDetails(originalAmount: amount, originalCurrency: currency, usd: nil).converted(at: rate)
     }
 
     /// "£245 at 1.2775, 24 Dec". Nil when the price is already in dollars.
     public static func conversionNote(_ price: PriceDetails) -> String? {
         guard price.originalCurrency != "USD" else { return nil }
-        guard price.usd != nil, let rate = price.exchangeRate else { return "Not converted to dollars yet" }
+        guard price.usd != nil, let rate = price.exchangeRate else { return "Converts when you’re back online" }
         var note = "\(original(price.originalAmount, currency: price.originalCurrency)) at \(rate)"
         if let day = price.rateDay, let date = try? Date(day, strategy: .iso8601.year().month().day()) {
             var style = Date.FormatStyle(locale: Locale(identifier: "en_GB")).day().month(.abbreviated)

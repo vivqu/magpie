@@ -34,10 +34,4 @@ public enum ClaudeKeyCheck {
         default: .unreachable
         }
     }
-
-    /// A redirect would carry the key to another address, so none are followed.
-    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest) async -> URLRequest? { nil }
-    }
 }
