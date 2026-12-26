@@ -149,6 +149,9 @@ private struct ItemGrid: View {
     var body: some View {
         GeometryReader { proxy in
             let count = max(1, Int(proxy.size.width / Theme.Size.minimumCellWidth))
+            let lastRow = (items.count - 1) / count
+            // Lines go on past the last row only when the list fills the window, so none run through blank space.
+            let fills = CGFloat(lastRow + 1) * Theme.Size.cellHeight >= proxy.size.height
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
@@ -159,6 +162,11 @@ private struct ItemGrid: View {
                                 // No line against the window's edge.
                                 if (index + 1) % count != 0 {
                                     Theme.Colors.ink.frame(width: Theme.Size.line)
+                                        // The list bounces past its ends. The lines reach on, so they never come away from the filter bar.
+                                        .padding(.top, index < count ? -proxy.size.height : 0)
+                                        .padding(.bottom, fills && index / count == lastRow ? -proxy.size.height : 0)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
                                 }
                             }
                     }
