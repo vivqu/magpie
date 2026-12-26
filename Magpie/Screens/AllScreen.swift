@@ -154,6 +154,7 @@ private struct ItemGrid: View {
                     ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
                         Button { open(item) } label: { ItemCell(item: item) }
                             .buttonStyle(.plain)
+                            .photoMenu(item.orderedImages.first?.originalFile, name: item.name)
                             .overlay(alignment: .trailing) {
                                 // No line against the window's edge.
                                 if (index + 1) % count != 0 {

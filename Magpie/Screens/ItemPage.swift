@@ -43,6 +43,8 @@ struct ItemPage: View {
             Group {
                 if let shown {
                     StoredImage(file: shown, size: .full).id(shown)
+                        .contentShape(.rect)
+                        .photoMenu(shown, name: item.name)
                 } else {
                     MissingImage()
                         .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
@@ -60,6 +62,7 @@ struct ItemPage: View {
                             PhotoTile(file: photo.originalFile, isSelected: photo.originalFile == shown)
                         }
                         .buttonStyle(.plain)
+                        .photoMenu(photo.originalFile, name: item.name)
                         .accessibilityLabel("Photo \(index + 1)")
                         .accessibilityAddTraits(photo.originalFile == shown ? .isSelected : [])
                     }

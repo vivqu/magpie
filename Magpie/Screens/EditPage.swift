@@ -48,6 +48,8 @@ struct EditPage: View {
             Group {
                 if let main = draft.fields.mainPhoto {
                     StoredImage(file: main, size: .full).id(main)
+                        .contentShape(.rect)
+                        .photoMenu(main, name: draft.fields.name)
                 } else if draft.isNew && !draft.waiting.contains(.photos) {
                     DropArea(text: "Drop a photo here", isTarget: isDropTarget) { isChoosingFile = true }
                         .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
@@ -92,7 +94,7 @@ struct EditPage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Show photo \(index + 1) first")
-                .contextMenu { Button("Remove photo") { draft.remove(photo) } }
+                .photoMenu(photo.file, name: draft.fields.name) { draft.remove(photo) }
             }
             Button { isChoosingFile = true } label: {
                 Text("Upload").font(Theme.Fonts.caption)

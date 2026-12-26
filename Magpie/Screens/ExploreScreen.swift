@@ -132,6 +132,7 @@ struct ExploreScreen: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .photoMenu(tile.photo.file, name: tile.label)
                     .accessibilityLabel(tile.label)
                     .offset(x: frame.minX, y: frame.minY)
                 }
