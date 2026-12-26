@@ -119,7 +119,7 @@ struct LoadingMagpie: View {
 
 /// What All shows when a search finds nothing.
 struct NothingFound: View {
-    static let text = "Nothing collected yet"
+    static let text = "Nothing collected yet."
     /// It stands still while All is hidden.
     var isShowing = true
     @State private var began = Date.now
