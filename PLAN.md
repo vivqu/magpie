@@ -2,9 +2,9 @@
 
 Build Magpie as a native SwiftUI app that stores everything on the Mac. It covers the screens in the [mocks](https://claude.ai/artifact/UcN3q9wGMeXjW8d6E1YzDv#page-page-kffqic): the loading screen, Explore, All, the item page, Add and Edit, plus CSV export.
 
-Start by importing the existing list. It has 104 items, 103 of them with links, so there is real data to test against from the first milestone.
+Start by importing `catalog.csv`, which combines two existing lists: Shopping Wishlist and 93 Echo Interior Design. Together they have 104 items, 103 of them with links, so there is real data to test against from the first milestone.
 
-**Not in the first version:** boards, clothes I already own, more filters and sorting. Recommendations aren't planned at all.
+**Not in the first version:** price drops, boards, clothes I already own, more filters and sorting. Recommendations aren't planned at all.
 
 ## Milestones
 
@@ -43,7 +43,7 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 ## What the app stores
 
 - **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe or anywhere), date added.
-- **Price:** original amount and currency, exchange rate, rate date, US dollars, and the previous price if it dropped.
+- **Price:** original amount and currency, exchange rate, rate date, and US dollars.
 - **Image:** the original file, the cutout, its order, and whether it was generated.
 - **Link between two items:** who made it, me or Maggie.
 
@@ -70,6 +70,4 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 
 ## Still to decide
 
-- Can Maggie send shop page text to the Claude API? It needs an API key, billed separately from a claude.ai plan. (Milestone 3)
-- Where do price drops come from? Suggested: editing the price by hand, or a CSV sent back by deal agents. (Milestone 3)
-- Which service generates flat images? Claude can't generate photos, so this needs a second provider. (Milestone 7)
+- Which service generates flat images? Claude can't generate photos, so this needs a second provider. Decide once the real collection is in the app and it's clear how many items lack a good photo. (Milestone 7)
