@@ -1,0 +1,191 @@
+import MagpieCore
+import SwiftData
+import SwiftUI
+
+struct ItemFilter: Equatable {
+    /// Nil shows every category.
+    var category: String?
+    var price = PriceBand.any
+    var buyIn = BuyIn.anywhere
+
+    func includes(_ item: Item) -> Bool {
+        (category == nil || item.category == category) && price.contains(item.price?.usd) && buyIn.includes(item.buyIn)
+    }
+}
+
+/// Every item, in a ruled grid under three filters.
+struct AllScreen: View {
+    @Query(sort: \Item.position) private var items: [Item]
+    @State private var filter = ItemFilter()
+
+    var body: some View {
+        let shown = items.filter(filter.includes)
+        VStack(spacing: 0) {
+            FilterBar(filter: $filter, categories: Set(items.map(\.category)).sorted())
+            if shown.isEmpty {
+                PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
+            } else {
+                ItemGrid(items: shown)
+                    // A new set of results starts from the top.
+                    .id(filter)
+            }
+        }
+    }
+}
+
+extension ItemFilter: Hashable {}
+
+private struct FilterBar: View {
+    @Binding var filter: ItemFilter
+    let categories: [String]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            FilterMenu(label: "Category", value: filter.category ?? "All", selection: $filter.category) {
+                Text("All").tag(String?.none)
+                ForEach(categories, id: \.self) { Text($0).tag(String?.some($0)) }
+            }
+            divider
+            FilterMenu(label: "Price", value: filter.price.label, selection: $filter.price) {
+                ForEach(PriceBand.allCases) { Text($0.label).tag($0) }
+            }
+            divider
+            FilterMenu(label: "Buy in", value: filter.buyIn.label, selection: $filter.buyIn) {
+                ForEach(BuyIn.allCases) { Text($0.label).tag($0) }
+            }
+        }
+        .frame(height: Theme.Size.filterBar - Theme.Size.line)
+        .overlay(alignment: .bottom) {
+            Theme.Colors.ink.frame(height: Theme.Size.line).offset(y: Theme.Size.line)
+        }
+        .padding(.bottom, Theme.Size.line)
+    }
+
+    private var divider: some View {
+        Theme.Colors.ink.frame(width: Theme.Size.line)
+    }
+}
+
+private struct FilterMenu<Selection: Hashable, Options: View>: View {
+    let label: String
+    let value: String
+    @Binding var selection: Selection
+    @ViewBuilder let options: Options
+
+    var body: some View {
+        Menu {
+            Picker(label, selection: $selection) { options }
+                .pickerStyle(.inline)
+                .labelsHidden()
+        } label: {
+            HStack(spacing: Theme.Space.s) {
+                Text(label).font(Theme.Fonts.filterLabel)
+                Spacer()
+                Text(value).font(Theme.Fonts.filterValue)
+                Image(systemName: "chevron.down").font(Theme.Fonts.chevronIcon)
+            }
+            .foregroundStyle(Theme.Colors.ink)
+            .padding(.horizontal, Theme.Space.l)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+    }
+}
+
+private struct ItemGrid: View {
+    let items: [Item]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let count = max(1, Int(proxy.size.width / Theme.Size.minimumCellWidth))
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
+                        ItemCell(item: item)
+                            .overlay(alignment: .trailing) {
+                                // No line against the window's edge.
+                                if (index + 1) % count != 0 {
+                                    Theme.Colors.ink.frame(width: Theme.Size.line)
+                                }
+                            }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ItemCell: View {
+    let item: Item
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            MissingImage()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: Theme.Space.m) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.Space.s) { maker }.fixedSize()
+                        VStack(alignment: .leading, spacing: 1) { maker }
+                    }
+                    Spacer(minLength: 0)
+                    Text(item.name).multilineTextAlignment(.trailing).lineLimit(3)
+                }
+                .font(Theme.Fonts.caption)
+                Spacer()
+                if let price = item.price {
+                    Text(Prices.wholeDollars(price.usd)).font(Theme.Fonts.price)
+                }
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, 14)
+            .padding(.bottom, Theme.Space.m)
+        }
+        .foregroundStyle(Theme.Colors.ink)
+        .frame(height: Theme.Size.cellHeight)
+        .overlay(alignment: .bottom) { Theme.Colors.ink.frame(height: Theme.Size.line) }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var maker: some View {
+        if !item.brand.isEmpty { Text(item.brand).lineLimit(2) }
+        if let tag = item.buyIn.tag { TagLabel(text: tag) }
+    }
+}
+
+struct TagLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(Theme.Fonts.tag)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .border(Theme.Colors.ink, width: Theme.Size.line)
+    }
+}
+
+/// Holds the space of an image that hasn't been found yet, drawn like the empty boxes in the mocks.
+struct MissingImage: View {
+    var body: some View {
+        Theme.Colors.tile
+            .overlay {
+                GeometryReader { proxy in
+                    Path { path in
+                        path.move(to: .zero)
+                        path.addLine(to: CGPoint(x: proxy.size.width, y: proxy.size.height))
+                        path.move(to: CGPoint(x: proxy.size.width, y: 0))
+                        path.addLine(to: CGPoint(x: 0, y: proxy.size.height))
+                    }
+                    .stroke(Theme.Colors.line, lineWidth: Theme.Size.line)
+                }
+            }
+            .frame(width: Theme.Size.placeholder, height: Theme.Size.placeholder)
+            .accessibilityHidden(true)
+    }
+}
