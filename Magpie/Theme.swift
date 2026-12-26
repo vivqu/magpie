@@ -78,6 +78,9 @@ enum Theme {
         static let removeLineHover: CGFloat = 1.75
         static let removeInset: CGFloat = 8
         static let removeArea: CGFloat = 24
+        static let workingRing: CGFloat = 11
+        /// How much of a photo shows while its background is being removed.
+        static let workingOpacity = 0.4
         static let formLabel: CGFloat = 128
         static let formRow: CGFloat = 52
         static let priceField: CGFloat = 34

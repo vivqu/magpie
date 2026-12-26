@@ -141,10 +141,12 @@ struct PhotoBox: View {
 
     private func tile(_ photo: NewFind.Photo, _ index: Int, _ size: CGSize, in box: CGSize, start: CGRect) -> some View {
         let last = min(find.photos.count, FindPlaces.most) - 1
+        let isWorking = find.isRemovingBackground(of: photo)
         return Image(photo.image, scale: 1, label: Text(index == 0 ? "Photo 1, main" : "Photo \(index + 1)"))
             .resizable().interpolation(.high)
             .frame(width: size.width, height: size.height)
             .background(Theme.Colors.tile)
+            .opacity(isWorking ? Theme.Size.workingOpacity : 1)
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("find"))
                 .onChanged { drag = (photo.id, drag?.id == photo.id ? drag!.start : start, $0.translation) }
@@ -158,10 +160,16 @@ struct PhotoBox: View {
                 if index < last { Button("Move right") { find.move(photo, to: index + 1) } }
             }
             .overlay(alignment: .topTrailing) {
-                Button { find.remove(photo) } label: { RemoveMark(image: photo.image, tile: size) }
+                Button { if isWorking { find.stopRemovingBackground(of: photo) } else { find.remove(photo) } } label: { PhotoMark(image: photo.image, tile: size, isDimmed: isWorking) }
                     .quiet()
-                    .help("Remove photo")
-                    .accessibilityLabel("Remove photo \(index + 1)")
+                    .help(isWorking ? "Stop removing the background" : "Remove photo")
+                    .accessibilityLabel(isWorking ? "Stop removing the background" : "Remove photo \(index + 1)")
+            }
+            .overlay(alignment: .topLeading) {
+                BackgroundMark(isWorking ? .working : photo.original == nil ? .ready : .done, image: photo.image, isClear: photo.isClear, tile: size) {
+                    find.removeBackground(of: photo)
+                } bringBack: { find.bringBack(photo) }
+                    .accessibilityValue("Photo \(index + 1)")
             }
     }
 }

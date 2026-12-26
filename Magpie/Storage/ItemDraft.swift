@@ -14,6 +14,8 @@ final class ItemDraft {
         /// The photo without its background, when there is one.
         var cutout: String?
         var showsOriginal = false
+        /// What it was before its background was removed here, until the item is saved. At most one.
+        var earlier: [Photo] = []
         var id: String { file }
         /// The file to show.
         var shown: String { showsOriginal ? file : cutout ?? file }
@@ -36,6 +38,13 @@ final class ItemDraft {
         /// Photos from a new item's shop that Maggie left out. Any of them can be added until it's saved, and then they're deleted.
         var unused: [Photo] = []
         var related: [Item] = []
+    }
+
+    /// A photo from the first add page.
+    struct NewPhoto {
+        let data: Data
+        /// The photo with its background, when that was removed there.
+        var original: Data?
     }
 
     /// What the form is still waiting for while a page is read.
@@ -66,6 +75,8 @@ final class ItemDraft {
     /// True when Vivian's photos came along with the link. They go after the shop's.
     private var ownPhotosGoLast = false
     private var undoManagers: [UndoManager] = []
+    /// Photos whose background is being removed.
+    private var cleaning: [String: Task<String?, Never>] = [:]
 
     // The price row while it's being typed over.
     private(set) var isEditingPrice = false
@@ -112,7 +123,7 @@ final class ItemDraft {
     var isReading: Bool { !waiting.isEmpty }
     var canSave: Bool { !isNew || (!isReading && !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
-    var hasChanges: Bool { fields != original || (isEditingPrice && typedPrice != .some(fields.price)) }
+    var hasChanges: Bool { fields != original || !cleaning.isEmpty || (isEditingPrice && typedPrice != .some(fields.price)) }
 
     // MARK: Related items
 
@@ -172,18 +183,26 @@ final class ItemDraft {
 
     /// Adds photos to the end of the row, in the order given. Returns the last one.
     @discardableResult
-    func add(_ images: [Data], undo: UndoManager? = nil) async -> String? {
+    func add(_ images: [Data], undo: UndoManager? = nil) async -> String? { await add(images.map { NewPhoto(data: $0) }, undo: undo) }
+
+    @discardableResult
+    func add(_ images: [NewPhoto], undo: UndoManager? = nil) async -> String? {
         let files = files
-        let names = await Task.detached { images.map { try? files.save($0) } }.value
+        let names = await Task.detached {
+            images.map { image in (try? files.save(image.data)).map { (file: $0, original: image.original.flatMap { try? files.save($0) }) } }
+        }.value
         let saved = names.compactMap { $0 }
+        let made = saved.flatMap { [$0.file, $0.original].compactMap { $0 } }
         guard !isClosed else {
-            saved.forEach(files.delete)
+            made.forEach(files.delete)
             return nil
         }
-        newFiles.formUnion(saved)
-        arrange(saved.count == 1 ? "Add Photo" : "Add Photos", undo: undo) { $0.photos += saved.map { Photo(file: $0, isUploaded: true) } }
+        newFiles.formUnion(made)
+        arrange(saved.count == 1 ? "Add Photo" : "Add Photos", undo: undo) { fields in
+            fields.photos += saved.map { Photo(file: $0.file, isUploaded: true, earlier: $0.original.map { [Photo(file: $0, isUploaded: true)] } ?? []) }
+        }
         message = Self.unreadMessage(names.count - saved.count, of: names.count)
-        return saved.last
+        return saved.last?.file
     }
 
     static func unreadMessage(_ unread: Int, of count: Int) -> String {
@@ -197,6 +216,7 @@ final class ItemDraft {
     /// Deletes a photo and its web address once the item is saved. Until then it can be undone.
     func remove(_ photo: Photo, undo: UndoManager? = nil) {
         hasOwnOrder = true
+        stopRemovingBackground(of: photo)
         arrange("Remove Photo", undo: undo) { $0.photos.removeAll { $0.id == photo.id } }
     }
 
@@ -216,6 +236,58 @@ final class ItemDraft {
             guard let from = fields.photos.firstIndex(where: { $0.id == photo.id }) else { return }
             let moved = fields.photos.remove(at: from)
             fields.photos.insert(moved, at: min(max(place, 0), fields.photos.count))
+        }
+    }
+
+    // MARK: Backgrounds
+
+    func isRemovingBackground(of photo: Photo) -> Bool { cleaning[photo.id] != nil }
+
+    /// Sends one photo to OpenAI, and puts what comes back in its place. The photo as it was is kept until the item is saved.
+    /// The task gives the new file, or nil when the photo stays as it is.
+    @discardableResult
+    func removeBackground(of photo: Photo, undo: UndoManager? = nil, with cleaner: PhotoCleaner = .live) -> Task<String?, Never>? {
+        guard !isClosed, cleaning[photo.id] == nil else { return nil }
+        message = ""
+        let files = files
+        let task = Task<String?, Never> {
+            let data = await Task.detached { try? Data(contentsOf: files.original(photo.file)) }.value
+            guard !Task.isCancelled else { return nil }
+            let result = if let data { await cleaner.clean(data) } else { Result<Data, PhotoCleaner.Problem>.failure(.failed) }
+            guard !Task.isCancelled else { return nil }
+            var made: String?
+            if case .success(let picture) = result { made = await Task.detached { try? files.save(picture) }.value }
+            guard !Task.isCancelled, !isClosed else {
+                made.map(files.delete)
+                return nil
+            }
+            cleaning[photo.id] = nil
+            guard let made else {
+                message = if case .failure(let problem) = result { problem.message } else { PhotoCleaner.Problem.failed.message }
+                return nil
+            }
+            newFiles.insert(made)
+            replace(photo, with: Photo(file: made, isUploaded: true, hasBadge: photo.hasBadge, earlier: [photo]), "Remove Background", undo: undo)
+            return made
+        }
+        cleaning[photo.id] = task
+        return task
+    }
+
+    func stopRemovingBackground(of photo: Photo) { cleaning.removeValue(forKey: photo.id)?.cancel() }
+
+    /// Puts back the photo as it was before its background was removed. Returns its file.
+    @discardableResult
+    func bringBack(_ photo: Photo, undo: UndoManager? = nil) -> String? {
+        guard let earlier = photo.earlier.first else { return nil }
+        replace(photo, with: earlier, "Bring Back Original", undo: undo)
+        return earlier.file
+    }
+
+    private func replace(_ photo: Photo, with new: Photo, _ name: String, undo: UndoManager?) {
+        hasOwnOrder = true
+        arrange(name, undo: undo) { fields in
+            if let index = fields.photos.firstIndex(where: { $0.id == photo.id }) { fields.photos[index] = new }
         }
     }
 
@@ -261,7 +333,7 @@ final class ItemDraft {
 
     /// Fills in the form from the shop's page, then from Maggie. Only blanks are filled, so nothing typed is lost.
     /// `photos` are Vivian's own, added along with the link. They're always kept, after the shop's.
-    func startReading(with reader: ShopReader = .live, adding photos: [Data] = []) {
+    func startReading(with reader: ShopReader = .live, adding photos: [NewPhoto] = []) {
         guard isNew, reading == nil, let link = URL(string: fields.url).flatMap(WebFetcher.publicLink) else { return }
         if photos.isEmpty, let saved = savedItem(with: fields.url) { return show(saved) }
         waiting = [.name, .brand, .price, .type, .details, .photos]
@@ -383,9 +455,12 @@ final class ItemDraft {
 
     // MARK: Finishing
 
+    static let stillRemoving = "Still removing a background. Wait for it to finish, or stop it with the ×."
+
     /// Returns false, with a message, when something needs fixing first.
     func save() -> Bool {
         guard keepPrice() else { return false }
+        guard cleaning.isEmpty else { return fail(Self.stillRemoving) }
         func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
         let name = trimmed(fields.name)
@@ -469,6 +544,8 @@ final class ItemDraft {
         isClosed = true
         reading?.cancel()
         waiting = []
+        cleaning.values.forEach { $0.cancel() }
+        cleaning = [:]
         undoManagers.forEach { $0.removeAllActions(withTarget: self) }
     }
 
@@ -500,7 +577,7 @@ final class ItemDraft {
             context.delete(image)
         }
         for photo in newPhotos {
-            item.images.append(ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count,
+            item.images.append(ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count, isGenerated: !photo.earlier.isEmpty,
                                          isUploaded: photo.isUploaded, hasBadge: photo.hasBadge))
         }
         let places = Dictionary(fields.photos.enumerated().map { ($1.file, $0) }, uniquingKeysWith: { first, _ in first })

@@ -8,9 +8,13 @@ import ImageIO
 final class NewFind {
     struct Photo: Identifiable {
         let id = UUID()
-        let data: Data
+        fileprivate(set) var data: Data
         /// No larger than the box needs.
-        let image: CGImage
+        fileprivate(set) var image: CGImage
+        /// Whether it came without a background.
+        let isClear: Bool
+        /// The photo with its background, when that has been removed. It's kept until the item is saved.
+        fileprivate(set) var original: (data: Data, image: CGImage)?
         var shape: CGFloat { CGFloat(image.width) / CGFloat(image.height) }
     }
 
@@ -19,9 +23,13 @@ final class NewFind {
     var message = ""
     private var loading: Task<Void, Never>?
     private var loads = 0
+    /// Photos whose background is being removed.
+    private var cleaning: [UUID: Task<Void, Never>] = [:]
 
     /// Nothing goes on while photos are still being read, so none are left behind.
     var canContinue: Bool { loads == 0 && !(hasNoLink && photos.isEmpty) }
+    /// Nothing here that leaving the app would lose.
+    var isEmpty: Bool { hasNoLink && photos.isEmpty && loads == 0 }
     var hasNoLink: Bool { link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// Adds photos to the end of the row, in the order they were dropped.
@@ -42,6 +50,7 @@ final class NewFind {
     }
 
     func remove(_ photo: Photo) {
+        stopRemovingBackground(of: photo)
         photos.removeAll { $0.id == photo.id }
         message = ""
     }
@@ -52,7 +61,48 @@ final class NewFind {
         photos.insert(photos.remove(at: from), at: min(max(place, 0), photos.count))
     }
 
-    func clear() { (link, photos, message) = ("", [], "") }
+    func clear() {
+        cleaning.values.forEach { $0.cancel() }
+        cleaning = [:]
+        (link, photos, message) = ("", [], "")
+    }
+
+    // MARK: Backgrounds
+
+    var isRemovingBackgrounds: Bool { !cleaning.isEmpty }
+    func isRemovingBackground(of photo: Photo) -> Bool { cleaning[photo.id] != nil }
+
+    /// Sends one photo to OpenAI, and puts what comes back in its place.
+    @discardableResult
+    func removeBackground(of photo: Photo, with cleaner: PhotoCleaner = .live) -> Task<Void, Never>? {
+        guard cleaning[photo.id] == nil else { return nil }
+        message = ""
+        let task = Task {
+            let result = await cleaner.clean(photo.data)
+            guard !Task.isCancelled else { return }
+            var new: Photo?
+            if case .success(let picture) = result { new = await Self.read([picture]).first }
+            guard !Task.isCancelled else { return }
+            cleaning[photo.id] = nil
+            if let new, let index = photos.firstIndex(where: { $0.id == photo.id }) {
+                photos[index].original = (photo.data, photo.image)
+                (photos[index].data, photos[index].image) = (new.data, new.image)
+            } else if case .failure(let problem) = result {
+                message = problem.message
+            } else {
+                message = PhotoCleaner.Problem.failed.message
+            }
+        }
+        cleaning[photo.id] = task
+        return task
+    }
+
+    func stopRemovingBackground(of photo: Photo) { cleaning.removeValue(forKey: photo.id)?.cancel() }
+
+    func bringBack(_ photo: Photo) {
+        guard let original = photo.original, let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }
+        (photos[index].data, photos[index].image, photos[index].original) = (original.data, original.image, nil)
+    }
 
     /// Leaves out what can't be read.
     @concurrent private static func read(_ photos: [Data]) async -> [Photo] {
@@ -61,7 +111,7 @@ final class NewFind {
         return photos.compactMap { data in
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
-            return Photo(data: data, image: image)
+            return Photo(data: data, image: image, isClear: PhotoCleaner.isClear(image))
         }
     }
 }

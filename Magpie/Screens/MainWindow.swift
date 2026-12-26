@@ -104,7 +104,7 @@ struct MainWindow: View {
     /// Goes on from the first add page. What's there stays until the item is saved.
     private func start(link: String?) {
         let new = ItemDraft(newIn: context, link: link ?? "")
-        let photos = find.photos.map(\.data)
+        let photos = find.photos.map { ItemDraft.NewPhoto(data: $0.data, original: $0.original?.data) }
         if link != nil { new.startReading(adding: photos) } else { Task { await new.add(photos) } }
         draft = new
     }

@@ -10,6 +10,10 @@ extension UsageLog where Usage == ClaudeUsage {
     static var shared: Self { UsageLog(file: Storage.folder.appending(path: "Claude usage.json")) }
 }
 
+extension UsageLog where Usage == ImageUsage {
+    static var images: Self { UsageLog(file: Storage.folder.appending(path: "OpenAI usage.json")) }
+}
+
 enum MaggieSettings {
     static let sendsPagesKey = "SendShopPagesToClaude"
     /// On until Vivian switches it off.

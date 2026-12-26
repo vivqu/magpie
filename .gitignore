@@ -14,6 +14,7 @@ Backups/
 *.store-wal
 *.sqlite*
 Claude usage.json
+OpenAI usage.json
 Loading photos.json
 # Shop photos usually come in these formats. The mocks and the icon are PNG and SVG.
 *.webp

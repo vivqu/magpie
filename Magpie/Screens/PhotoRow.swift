@@ -31,6 +31,8 @@ struct PhotoRow: View {
     let shown: String?
     let isDropTarget: Bool
     let preview: (String?) -> Void
+    /// Shows a photo large without taking the keyboard from what's being typed.
+    let present: (String) -> Void
     let upload: () -> Void
 
     private struct Drag: Equatable {
@@ -126,8 +128,9 @@ struct PhotoRow: View {
     }
 
     private func tile(_ photo: ItemDraft.Photo, _ index: Int) -> some View {
-        Button { if !hasJustDragged { preview(photo.file) } } label: {
-            PhotoTile(file: photo.shown, isSelected: photo.file == shown)
+        let isWorking = draft.isRemovingBackground(of: photo)
+        return Button { if !hasJustDragged { preview(photo.file) } } label: {
+            PhotoTile(file: photo.shown, isSelected: photo.file == shown).opacity(isWorking ? Theme.Size.workingOpacity : 1)
         }
         .quiet()
         .simultaneousGesture(moving(photo, index))
@@ -146,12 +149,24 @@ struct PhotoRow: View {
             if index < photos.count - 1 { Button("Move right") { draft.move(photo, to: index + 1, undo: undo) } }
         }
         .overlay(alignment: .topTrailing) {
-            Button { draft.remove(photo, undo: undo) } label: {
-                RemoveMark(file: photo.shown)
+            Button { if isWorking { draft.stopRemovingBackground(of: photo) } else { draft.remove(photo, undo: undo) } } label: {
+                PhotoMark(file: photo.shown, isDimmed: isWorking)
             }
             .quiet()
-            .help("Remove photo")
-            .accessibilityLabel("Remove photo \(index + 1)")
+            .help(isWorking ? "Stop removing the background" : "Remove photo")
+            .accessibilityLabel(isWorking ? "Stop removing the background" : "Remove photo \(index + 1)")
+        }
+        .overlay(alignment: .topLeading) {
+            // Not until the shop's photos are all in and sorted, or while a cutout is already showing.
+            if !draft.waiting.contains(.photos), photo.shown == photo.file {
+                BackgroundMark(isWorking ? .working : photo.earlier.isEmpty ? .ready : .done, file: photo.shown) {
+                    let task = draft.removeBackground(of: photo, undo: undo)
+                    Task { if let new = await task?.value { present(new) } }
+                } bringBack: {
+                    if let old = draft.bringBack(photo, undo: undo) { present(old) }
+                }
+                .accessibilityValue("Photo \(index + 1)")
+            }
         }
     }
 

@@ -212,17 +212,17 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
             }
             return try #require(context.makeImage())
         }
-        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0.95)).isEmpty)
-        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0.1)).contains(CGRect(x: 0, y: 0, width: 24, height: 24)))
+        #expect(try PhotoMark.darkPart(photo(300, 300, gray: 0.95)).isEmpty)
+        #expect(try PhotoMark.darkPart(photo(300, 300, gray: 0.1)).contains(CGRect(x: 0, y: 0, width: 24, height: 24)))
         // Only the corner matters.
-        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0.1, corner: 0.9)).isEmpty)
-        #expect(try !RemoveMark.darkPart(photo(300, 300, gray: 0.9, corner: 0.1)).isEmpty)
+        #expect(try PhotoMark.darkPart(photo(300, 300, gray: 0.1, corner: 0.9)).isEmpty)
+        #expect(try !PhotoMark.darkPart(photo(300, 300, gray: 0.9, corner: 0.1)).isEmpty)
         // Beside a narrow photo, above a wide one and through a cutout, the light tile shows.
-        #expect(try RemoveMark.darkPart(photo(100, 300, gray: 0)).isEmpty)
-        #expect(try RemoveMark.darkPart(photo(300, 100, gray: 0)).isEmpty)
-        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0, alpha: 0)).isEmpty)
+        #expect(try PhotoMark.darkPart(photo(100, 300, gray: 0)).isEmpty)
+        #expect(try PhotoMark.darkPart(photo(300, 100, gray: 0)).isEmpty)
+        #expect(try PhotoMark.darkPart(photo(300, 300, gray: 0, alpha: 0)).isEmpty)
         // A dark photo that ends partway under the × makes only that part white.
-        let edge = try RemoveMark.darkPart(photo(200, 300, gray: 0)).maxX
+        let edge = try PhotoMark.darkPart(photo(200, 300, gray: 0)).maxX
         #expect(edge > 7 && edge < 16)
     }
 

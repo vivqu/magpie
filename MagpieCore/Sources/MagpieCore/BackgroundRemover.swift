@@ -12,7 +12,7 @@ public struct BackgroundRemover: Sendable {
             case .keyNotAccepted: "OpenAI didn’t accept your API key. Check it in Settings. \(rest)"
             case .noCredit: "Your OpenAI account is out of credit. \(rest)"
             case .spendingLimit: "Your OpenAI account has reached its spending limit. \(rest)"
-            case .notVerified: "OpenAI wants your organization verified before it edits images. You can do that in your OpenAI settings. \(rest)"
+            case .notVerified: "OpenAI needs your organization verified first, in its settings. \(rest)"
             case .refused: "OpenAI’s safety check declined this photo. \(rest)"
             case .offline: "Couldn’t reach OpenAI. \(rest)"
             case .noAnswer: "OpenAI didn’t finish in time, and may still charge for it. \(rest)"

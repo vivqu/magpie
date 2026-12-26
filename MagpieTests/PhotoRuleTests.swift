@@ -61,7 +61,7 @@ import Testing
             // Only the shop's photos are sent, once.
             #expect(photos.count == 3)
             return .success(Maggie.PhotoChoice(keep: [1]))
-        }, adding: own)
+        }, adding: own.map { .init(data: $0) })
         await draft.finishReading()
         #expect(await counter.count == 1)
         #expect(draft.fields.photos.map(\.isUploaded).suffix(2) == [true, true] && draft.fields.photos.dropLast(2).allSatisfy { !$0.isUploaded })
@@ -70,7 +70,7 @@ import Testing
 
         // The same link again: what's saved, then the new photos.
         let again = ItemDraft(newIn: context, link: "https://shop.example/towel", files: files)
-        again.startReading(with: reader { _, _ in nil }, adding: own)
+        again.startReading(with: reader { _, _ in nil }, adding: own.map { .init(data: $0) })
         await again.finishReading()
         #expect(again.duplicate === draft.item && again.fields.photos.count == draft.fields.photos.count + 2 && again.message == "You already saved this.")
     }
@@ -78,7 +78,7 @@ import Testing
     @Test func ownPhotosStayWhenTheLinkCantBeRead() async throws {
         let draft = ItemDraft(newIn: context, link: "https://shop.example/closed", files: files)
         let closed = ShopReader(page: { WebFetcher.Page(status: 403, finalURL: $0.absoluteString, html: "") }, image: { _ in nil }, rate: { _ in nil }, ask: { _ in nil }, choose: { _, _ in nil })
-        draft.startReading(with: closed, adding: [samplePNG(), samplePNG(width: 100)])
+        draft.startReading(with: closed, adding: [.init(data: samplePNG()), .init(data: samplePNG(width: 100))])
         await draft.finishReading()
         #expect(draft.fields.photos.count == 2 && draft.isUnread && draft.message.hasPrefix("This shop’s page couldn’t be read."))
         draft.fields.name = "Towel"

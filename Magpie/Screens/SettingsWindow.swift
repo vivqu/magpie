@@ -35,7 +35,7 @@ struct SettingsWindow: View {
             }
             RowLine()
             KeyRow(name: "OpenAI API key", store: .openAIKey,
-                   note: "Kept in your Mac’s Keychain. Only used to remove photo backgrounds, when you click the sparkle.") {
+                   note: "Kept in your Mac’s Keychain. Only used to remove photo backgrounds, when you click the sparkle.", isForSparkle: true) {
                 await OpenAIKeyCheck.message(for: $0)
             }
             RowLine()
@@ -73,7 +73,7 @@ private struct ShopPagesRow: View {
                 Toggle("Send shop pages to Claude", isOn: $isOn)
                     .toggleStyle(.checkbox)
                     .font(Theme.Fonts.body)
-                Text("When you add a link, Maggie sends the page’s text, link and photos to Claude to fill in what’s missing and choose which photos to keep. \(RelatedFinder.isOn ? "After you save an item from a link, Maggie also sends the names, brands, types and descriptions of your saved items, to find related ones. Your own photos and your notes are never sent." : "Your own photos, collection and notes are never sent.")")
+                Text("When you add a link, Maggie sends the page’s text, link and photos to Claude to fill in what’s missing and choose which photos to keep. \(RelatedFinder.isOn ? "After you save an item from a link, Maggie also sends the names, brands, types and descriptions of your saved items, to find related ones. Your own photos and your notes are never sent to Claude." : "Your own photos, collection and notes are never sent to Claude.")")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
@@ -134,6 +134,9 @@ private struct PhotosRow: View {
 
 private struct CostRow: View {
     @State private var usage = ClaudeUsage()
+    @State private var images = ImageUsage()
+
+    private func text(_ dollars: Decimal) -> String { dollars.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -142,20 +145,30 @@ private struct CostRow: View {
                 .foregroundStyle(Theme.Colors.inkSoft)
                 .frame(width: Theme.Size.settingsLabel, alignment: .leading)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("About \(usage.dollars.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))))")
+                Text("About \(text(usage.dollars + images.dollars))")
                     .font(Theme.Fonts.body)
-                Text("Estimated from the tokens Claude counted and its published price. Your Claude Console has the exact bill.")
+                Text(images.requests == 0 ? "Estimated from the tokens Claude counted and its published price. Your Claude Console has the exact bill."
+                    : "Claude \(text(usage.dollars)), OpenAI \(text(images.dollars)) for \(images.requests) background\(images.requests == 1 ? "" : "s"). Estimated from the tokens they counted and their published prices.")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, Theme.Space.l)
-        .onAppear { usage = UsageLog.shared.usage() }
+        .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            usage = UsageLog.shared.usage()
+            refresh()
         }
     }
+
+    private func refresh() { (usage, images) = (UsageLog.shared.usage(), UsageLog.images.usage()) }
+}
+
+/// What Settings should go to when it opens.
+@MainActor @Observable
+final class SettingsTarget {
+    static let shared = SettingsTarget()
+    var wantsOpenAIKey = false
 }
 
 /// A key for one service: pasted, kept in the Keychain and checked once.
@@ -163,6 +176,8 @@ private struct KeyRow: View {
     let name: String
     let store: KeychainStore
     let note: String
+    /// Whether a sparkle without a key leads here.
+    var isForSparkle = false
     /// Asks the service whether the key works, and gives back what to show.
     let check: @Sendable (String) async -> String
     @State private var isSaved = false
@@ -197,6 +212,13 @@ private struct KeyRow: View {
         }
         .padding(.vertical, Theme.Space.l)
         .onAppear(perform: refresh)
+        // Opened from a sparkle, the cursor is already where the key goes.
+        .task(id: SettingsTarget.shared.wantsOpenAIKey) {
+            guard isForSparkle, SettingsTarget.shared.wantsOpenAIKey else { return }
+            // Not cleared before the wait: that would start this again and cancel the wait.
+            if (try? await Task.sleep(for: .milliseconds(150))) != nil { isFieldFocused = true }
+            SettingsTarget.shared.wantsOpenAIKey = false
+        }
         .onDisappear {
             entry = ""
             message = ""

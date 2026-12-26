@@ -54,6 +54,10 @@ struct AddPage: View {
 
     private func go() {
         guard find.canContinue else { return }
+        guard !find.isRemovingBackgrounds else {
+            find.message = ItemDraft.stillRemoving
+            return
+        }
         if find.hasNoLink { return goOn(nil) }
         guard let link = WebLink.tidy(find.link), let url = URL(string: link), WebFetcher.publicLink(url) != nil else {
             find.message = "That isn’t a web address."

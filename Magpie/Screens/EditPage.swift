@@ -113,7 +113,7 @@ struct EditPage: View {
     }
 
     private var photoRow: some View {
-        PhotoRow(draft: draft, shown: shown, isDropTarget: isDropTarget, preview: preview, upload: { isChoosingFile = true })
+        PhotoRow(draft: draft, shown: shown, isDropTarget: isDropTarget, preview: preview, present: { previewed = $0 }, upload: { isChoosingFile = true })
     }
 
     // MARK: Form
