@@ -50,7 +50,7 @@ Two families, both built into macOS. Use the system font APIs and don't bundle e
 | Filter | 13 / 18 | 400 | Filter bar on All |
 | Control | 14 / 20 | 400, 600 when selected | Tabs, field labels |
 | Caption | 13 / 17 | 400 | Maker and name in the Ledger |
-| Tag | 11 / 14 | 600 | UK, EU and US tags. Nothing smaller |
+| Tag | 11 / 14 | 600 | UK, EU, US and CN tags. Nothing smaller |
 
 Sentence case everywhere. Prices use tabular figures in columns.
 
@@ -73,11 +73,11 @@ Sentence case everywhere. Prices use tabular figures in columns.
 - **Header:** window controls left, Explore and All centered, plus button right. Selected tab is `ink` 600, the other `ink-soft` 400. No underline or pill.
 - **Mood wall (Explore):** four columns at 1280, 20 gaps. Every tile is a square or a portrait, never wider than it is tall. A few squares span two columns. Image only, with maker and name available to VoiceOver.
 - **Ledger (All):** five columns at 1280, shared 1 px `ink` lines. Maker left, name right, cutout centered, price bottom left. A lower price goes first, on `yellow`, with the old one struck through in `ink-soft`.
-- **Filter bar (All only):** three wide filters, Category, Price and Buy in (Anywhere, UK, Europe, USA). Each spans more than one grid column so the bar doesn't read as part of the grid: 44 high, 13 text. Label left in `ink-soft`, value right in `ink`, both at regular weight even when a filter is set, so Explore and All stay the stronger element. The menus mark the current choice with a check. The Price menu also sorts, low to high or high to low, under a "Sort by" heading. No size control.
+- **Filter bar (All only):** three wide filters, Category, Price and Buy in (Anywhere, UK, Europe, USA, China). Each spans more than one grid column so the bar doesn't read as part of the grid: 44 high, 13 text. Label left in `ink-soft`, value right in `ink`, both at regular weight even when a filter is set, so Explore and All stay the stronger element. The menus mark the current choice with a check. The Price menu also sorts, low to high or high to low, under a "Sort by" heading. No size control.
 - **Item page:** large cutout on `paper` with a row of small photos at the bottom left; the one showing has a 2 px `ink` outline. Once items are linked, a numbered "Related items" list always shows under the details. A small eye icon beside its label hides or shows their images on the left: crossed out when hidden, open when shown. Shown images sit loose around a smaller cutout, with numbers that match the list. If the main cutout needs to move or resize when images are shown or hidden, it animates to its new position. With Reduce Motion on, it goes straight there. Clicking a related item opens it, and Back returns. At most eight images show; the list always has every item. With none linked, the whole section is gone. Details on the right, actions at the bottom right. "Recommended by" is hidden when empty and added through Edit.
 - **Add form:** Name, Brand, Price, Type, Recommended by, Description, Notes, Related items (search your collection). UK and Europe tags and Style or Home are worked out automatically, not asked. Label column 128 wide, value beside it, `line` between rows. No boxed inputs.
 - **Buttons:** 44 high, square. One solid `ink` button per screen; the rest have a 1 px `ink` outline or are plain text.
-- **Tag:** 1 px `ink` outline, 11 text at 600: UK, EU or US.
+- **Tag:** 1 px `ink` outline, 11 text at 600: UK, EU, US or CN.
 - **Notice:** one line of plain `ink` text at the top of the form.
 - **Focus:** 2 px `ink` outline, 2 px away.
 

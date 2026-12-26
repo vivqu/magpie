@@ -61,6 +61,7 @@ import Testing
         items[3].notes = "'90s style"
         items[4].price = PriceDetails(originalAmount: Decimal(string: "33.5")!, originalCurrency: "EUR", usd: nil)
         (items[5].related, items[5].relatedByMaggie, items[5].relatedRemoved) = (["item-001", "added-1a"], ["item-002"], ["item-003"])
+        for (index, place) in BuyIn.allCases.enumerated() { items[10 + index].buyIn = place }
         items[6].dayAdded = "2026-12-26"
         let text = Catalog.text(for: items)
         let result = Catalog.parse(text)

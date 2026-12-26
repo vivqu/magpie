@@ -223,6 +223,6 @@ private struct ItemCell: View {
 
     @ViewBuilder private var maker: some View {
         if !item.brand.isEmpty { Text(item.brand).lineLimit(2) }
-        if let tag = item.buyIn.tag { TagLabel(text: tag) }
+        if item.buyIn.tag != nil { TagLabel(place: item.buyIn) }
     }
 }

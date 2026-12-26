@@ -149,8 +149,8 @@ struct EditPage: View {
                 HStack(spacing: Theme.Space.s) {
                     field("Who makes it?", $draft.fields.brand, name: "Brand")
                         .fixedSize(horizontal: draft.fields.buyIn.tag != nil && draft.fields.brand.count < 40, vertical: false)
-                    if let tag = draft.fields.buyIn.tag {
-                        Menu { buyInPicker } label: { TagLabel(text: tag) }
+                    if draft.fields.buyIn.tag != nil {
+                        Menu { buyInPicker } label: { TagLabel(place: draft.fields.buyIn) }
                             .menuStyle(.button).quiet().menuIndicator(.hidden).fixedSize()
                             .accessibilityLabel("Buy in")
                             .accessibilityValue(draft.fields.buyIn.label)

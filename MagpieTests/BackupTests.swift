@@ -26,6 +26,7 @@ import Testing
         added.price = Price(PriceDetails(originalAmount: 12, originalCurrency: "EUR", usd: nil), isEnteredByHand: true)
         let files = ImageFiles(folder: collection.appending(path: "Images"))
         added.images.append(ItemImage(originalFile: try #require(try files.save(samplePNG())), order: 0, isUploaded: true))
+        added.buyIn = .china
         added.relate(to: items[0])
         #expect(items[1].suggest(items[2]) && items[3].suggest(items[4]))
         items[3].unrelate(from: items[4])

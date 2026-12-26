@@ -74,6 +74,7 @@ public enum Catalog {
             case .uk: "UK brand"
             case .europe: "European brand"
             case .usa: "US only"
+            case .china: "Chinese brand"
             }
             return [
                 item.id, safe(item.brand), safe(item.name), safe(item.category), safe(item.type),
@@ -164,6 +165,7 @@ public enum Catalog {
         case "uk brand": .uk
         case "european brand": .europe
         case "us only": .usa
+        case "chinese brand": .china
         default: throw Problem(reason: "Unknown where_to_buy: \(text("where_to_buy")).")
         }
 

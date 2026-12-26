@@ -121,7 +121,7 @@ public enum PriceBand: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum BuyIn: String, CaseIterable, Identifiable, Sendable {
-    case anywhere, uk, europe, usa
+    case anywhere, uk, europe, usa, china
 
     public var id: Self { self }
 
@@ -131,6 +131,7 @@ public enum BuyIn: String, CaseIterable, Identifiable, Sendable {
         case .uk: "UK"
         case .europe: "Europe"
         case .usa: "USA"
+        case .china: "China"
         }
     }
 
@@ -141,10 +142,11 @@ public enum BuyIn: String, CaseIterable, Identifiable, Sendable {
         case .uk: "UK"
         case .europe: "EU"
         case .usa: "US"
+        case .china: "CN"
         }
     }
 
-    /// As a filter, Anywhere shows everything, and UK, Europe or USA shows only items with that tag.
+    /// As a filter, Anywhere shows everything, and any other place shows only items with that tag.
     public func includes(_ item: BuyIn) -> Bool {
         self == .anywhere || self == item
     }

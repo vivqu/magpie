@@ -1,3 +1,4 @@
+import MagpieCore
 import SwiftUI
 
 struct RowLine: View {
@@ -7,14 +8,15 @@ struct RowLine: View {
 }
 
 struct TagLabel: View {
-    let text: String
+    let place: BuyIn
 
     var body: some View {
-        Text(text)
+        Text(place.tag ?? "")
             .font(Theme.Fonts.tag)
             .padding(.horizontal, Theme.Space.xs)
             .padding(.vertical, 1)
             .border(Theme.Colors.ink, width: Theme.Size.line)
+            .accessibilityLabel("Buy in \(place.label)")
     }
 }
 

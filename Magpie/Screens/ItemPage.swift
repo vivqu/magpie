@@ -108,7 +108,7 @@ struct ItemPage: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Theme.Space.s) {
                 if !item.brand.isEmpty { Text(item.brand).font(Theme.Fonts.body) }
-                if let tag = item.buyIn.tag { TagLabel(text: tag) }
+                if item.buyIn.tag != nil { TagLabel(place: item.buyIn) }
             }
             Text(item.name)
                 .font(Theme.Fonts.title)

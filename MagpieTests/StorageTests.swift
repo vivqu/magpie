@@ -97,7 +97,9 @@ import Testing
         #expect(ItemFilter(buyIn: .uk).apply(to: [lamp, mug, rug]).map(\.name) == ["Mug"])
         #expect(ItemFilter().apply(to: [lamp, mug, rug]).count == 3)
         #expect(lamp.buyIn.tag == "US" && lamp.buyIn.label == "USA")
-        #expect(BuyIn.allCases.map(\.label) == ["Anywhere", "UK", "Europe", "USA"])
+        #expect(BuyIn.allCases.map(\.label) == ["Anywhere", "UK", "Europe", "USA", "China"])
+        let tea = Item(position: 3, name: "Tea", category: "Home", buyIn: .china)
+        #expect(ItemFilter(buyIn: .china).apply(to: [lamp, mug, rug, tea]).map(\.name) == ["Tea"] && tea.buyIn.tag == "CN")
     }
 
     @Test func deletingAnItemRemovesItsPriceImagesAndLinks() throws {
