@@ -8,7 +8,15 @@ enum Storage {
     /// It starts empty, without the catalog.
     static let otherFolder: URL? = (UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["CollectionFolder"] as? String)
         .map { URL(filePath: $0, directoryHint: .isDirectory) }
-    static let folder: URL = otherFolder ?? .applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory)
+    static let folder: URL = otherFolder ?? (Startup.isTesting ? testFolder() : realFolder)
+    static let realFolder = URL.applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory)
+
+    /// An empty folder for each test run, so tests can't change the real collection.
+    private static func testFolder() -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Magpie tests \(UUID().uuidString)", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
 
     static func open(inMemory: Bool = false) throws -> ModelContainer {
         guard inMemory else { return try open(in: folder) }
