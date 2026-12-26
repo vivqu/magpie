@@ -4,24 +4,44 @@ import SwiftUI
 
 struct SettingsWindow: View {
     var container: ModelContainer?
+    /// How tall it can be on this screen. Past that, it scrolls.
+    var room = (NSScreen.main?.visibleFrame.height ?? 800) - Theme.Size.settingsTitleBar
+    @State private var height: CGFloat?
 
     var body: some View {
+        ScrollView {
+            rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: Theme.Size.settingsWidth, height: min(height ?? room, room))
+        .background(Theme.Colors.paper)
+        .tint(Theme.Colors.ink)
+        .navigationTitle("Settings")
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Fonts.controlSelected)
+            .padding(.bottom, Theme.Space.m)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Maggie")
-                .font(Theme.Fonts.controlSelected)
-                .padding(.bottom, Theme.Space.m)
-                .accessibilityAddTraits(.isHeader)
+            heading("API Keys")
             RowLine()
             KeyRow(name: "Claude API key", store: .claudeKey, note: "Kept in your Mac’s Keychain. It’s only used to contact Claude.") {
                 await ClaudeKeyCheck.check($0).message
             }
             RowLine()
-            ShopPagesRow()
-            RowLine()
             KeyRow(name: "OpenAI API key", store: .openAIKey,
                    note: "Kept in your Mac’s Keychain. Only used to remove photo backgrounds, when you click the sparkle.") {
                 await OpenAIKeyCheck.message(for: $0)
             }
+            RowLine()
+            heading("Maggie").padding(.top, Theme.Space.xxl)
+            RowLine()
+            ShopPagesRow()
             RowLine()
             CostRow()
             RowLine()
@@ -37,9 +57,6 @@ struct SettingsWindow: View {
         .foregroundStyle(Theme.Colors.ink)
         .padding(Theme.Space.xxl)
         .frame(width: Theme.Size.settingsWidth)
-        .background(Theme.Colors.paper)
-        .tint(Theme.Colors.ink)
-        .navigationTitle("Settings")
     }
 }
 
