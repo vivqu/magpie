@@ -4,7 +4,7 @@ Build Magpie as a native SwiftUI app that stores everything on the Mac. It cover
 
 Start by importing `catalog.csv`, which combines two existing lists: Shopping Wishlist and 93 Echo Interior Design. Together they have 104 items, 103 of them with links, so there is real data to test against from the first milestone.
 
-**Not in the first version:** price drops, boards, clothes I already own, more filters and sorting. Recommendations aren't planned at all.
+**Not in the first version:** price drops, boards, clothes I already own, more filters, sorting by anything but price. Recommendations aren't planned at all.
 
 ## Milestones
 
@@ -13,12 +13,12 @@ Each one leaves a working app.
 | Milestone | What gets built | Done when |
 |---|---|---|
 | 1. The list in a window | Xcode project, storage, CSV import, All grid with Category, Price and Buy in filters | All 104 items show up and filter correctly |
-| 2. Item page and Edit | Item layout, photo row, editing every field, uploading an image | Any item can be fixed without touching the CSV |
-| 3. Add from a link | Page reading, price conversion, UK and Europe tags, duplicate check, every state of the save form | A new link becomes a saved item, and a page that can't be read can still be saved by hand |
+| 2. Item page and Edit | Item layout, photo row, editing every field, uploading an image, app icon, photos and missing prices for the existing items, sorting by price, the USA tag | Any item can be fixed without touching the CSV |
+| 3. Add from a link | Page reading, price conversion, UK, Europe and USA tags, duplicate check, every state of the save form, Settings rows for the shop page switch and the month's estimated cost | A new link becomes a saved item, and a page that can't be read can still be saved by hand |
 | 4. Cutouts and Explore | Background removal, picking the best photo, the image wall, the loading screen | Tiles on Explore are confirmed with real product images, or changed |
 | 5. Related items | Linking by hand, the eye icon and its animation, then links suggested by Maggie | Images show and hide smoothly, and any link Maggie made can be removed |
 | 6. Design pass | DESIGN.md applied to every screen | Each screen is approved against the mocks |
-| 7. Export and generated images | CSV export, backup, generating a flat image when no good photo exists | The exported CSV imports back without losing anything |
+| 7. Export and generated images | CSV export, backup, their Settings rows, generating a flat image when no good photo exists | The exported CSV imports back without losing anything |
 
 In milestone 4, explore two animations for the loading screen. Either the grid fades in gently and scrolls slowly, as if scrolling through the app, or each item fades in at its own moment to show the loading progress.
 
@@ -42,9 +42,9 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 
 ## What the app stores
 
-- **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe or anywhere), date added.
-- **Price:** original amount and currency, exchange rate, rate date, and US dollars.
-- **Image:** the original file, the cutout, its order, and whether it was generated.
+- **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe, USA or anywhere), date added.
+- **Price:** original amount and currency, exchange rate, rate date, and US dollars once converted.
+- **Image:** the original file, the cutout, its order, and whether it was generated or uploaded.
 - **Link between two items:** who made it, me or Maggie.
 
 ## First tasks
@@ -58,6 +58,30 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 - [x] Test page reading on all 103 links and write up the results ([LINK-TEST.md](LINK-TEST.md))
 
 The last task doesn't depend on any screen, so it can run alongside the others.
+
+## Milestone 2 tasks
+
+- [x] Add the app icon
+- [x] Build the item page with its photo row
+- [x] Build Edit for every field, with uploading and dropping in an image
+- [x] Fetch photos for the existing items from their shop pages
+- [x] Look up the missing prices on the shops' own pages
+- [x] Sort by price from the Price menu
+- [x] Add USA to Buy in, for items sold only in the US
+
+## Settings
+
+| Row | Milestone |
+|---|---|
+| Claude API key | Done |
+| Shop page switch | 3 |
+| This month's estimated cost, from the token counts in Claude's replies | 3 |
+| CSV import, CSV export and backup | 7 |
+
+## Later tasks
+
+- [ ] Milestone 3: Maggie works out the USA tag for new and existing items from the shop's own shipping information, and leaves it blank when it isn't clear
+- [ ] Test loading and scrolling with thousands of items
 
 ## Risks
 

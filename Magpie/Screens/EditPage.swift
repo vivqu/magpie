@@ -104,11 +104,11 @@ struct EditPage: View {
             }
             row("Price") { priceRow }
             row("Type") { typeRow }
-            row("Link") { field("Paste a link", $draft.fields.url, name: "Link", lines: 1...2) }
+            row("Link") { field("Paste a link", $draft.fields.url, name: "Link") }
             row("Recommended by") {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     field("A friend, a newsletter, anyone", $draft.fields.recommendedBy, name: "Recommended by")
-                    field("Link to the post", $draft.fields.recommendedByURL, lines: 1...2)
+                    field("Link to the post", $draft.fields.recommendedByURL)
                 }
             }
             row("Description") { field("What it is", $draft.fields.details, name: "Description", lines: 1...8) }
@@ -176,7 +176,11 @@ struct EditPage: View {
                     .focused($isPriceFocused)
                     .onSubmit { draft.keepPrice() }
                     .onExitCommand { draft.putOldPriceBack() }
-                    .onAppear { isPriceFocused = true }
+                    // A moment later, or the form gives the cursor to its first field instead.
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        isPriceFocused = true
+                    }
                     .onChange(of: isPriceFocused) { _, isFocused in
                         if !isFocused { draft.keepPrice() }
                     }
@@ -185,6 +189,8 @@ struct EditPage: View {
                         .font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
                 }
             }
+            // The boxes are taller than text, and the row shouldn't grow when they appear.
+            .padding(.vertical, -Theme.Space.s)
         } else {
             Button { draft.startEditingPrice() } label: { PriceText(price: draft.fields.price) }
                 .buttonStyle(.plain)

@@ -6,11 +6,11 @@ Maggie is the agent inside the app. Maggie reads shop pages, fills in and tags n
 
 ## Status
 
-Milestone 1 is built: the list of 104 items in a window, with filters, and a Settings window for the Claude API key. Explore, the item page and adding items come next.
+Milestones 1 and 2 are built: the list of 104 items with filters and sorting by price, the item page with photos, Edit, and a Settings window for the Claude API key. Adding items from a link comes next.
 
 ## Opening it
 
-Open `Magpie.xcodeproj` in Xcode and press Cmd+R. Items are stored in `~/Library/Application Support/Magpie`. The catalog is imported the first time only.
+Open `Magpie.xcodeproj` in Xcode and press Cmd+R. Items and photos are stored in `~/Library/Application Support/Magpie`. The catalog is imported the first time only.
 
 Cmd+U runs the app's tests. The page reading, price and CSV tests run without the app: `cd MagpieCore && swift test`.
 
