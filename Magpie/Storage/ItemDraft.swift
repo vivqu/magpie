@@ -2,11 +2,14 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-/// The Edit form's working copy. Nothing reaches the item until Save.
+/// The form's working copy, for an item being edited or a new one. Nothing reaches the collection until Save.
 @MainActor @Observable
 final class ItemDraft {
     struct Photo: Equatable, Identifiable {
         let file: String
+        /// Where it came from, for a photo from the shop's page.
+        var source: String?
+        var isUploaded = false
         var id: String { file }
     }
 
@@ -27,31 +30,69 @@ final class ItemDraft {
         var mainPhoto: String?
     }
 
-    let item: Item
+    /// What the form is still waiting for while a page is read.
+    enum Waiting: Hashable { case name, brand, price, type, details, photos }
+
+    /// Nil for a new item, until it's saved.
+    private(set) var item: Item?
+    let isNew: Bool
     var fields: Fields
-    private let original: Fields
+    private(set) var waiting: Set<Waiting> = []
+    /// The saved item with the same link, if there is one.
+    private(set) var duplicate: Item?
+    /// True once a page has been tried and gave no name.
+    private(set) var isUnread = false
+    private var original: Fields
+    private let context: ModelContext?
     private let files: ImageFiles
-    private var uploads: Set<String> = []
+    /// Files made for this form, uploaded or from the page. They go again unless they're saved.
+    private var newFiles: Set<String> = []
+    /// The price as it was filled in, and whether Vivian gave it.
+    private var filledPrice: (price: PriceDetails?, isByHand: Bool) = (nil, true)
+    private var reading: Task<Void, Never>?
+    private var isClosed = false
 
     // The price row while it's being typed over.
     private(set) var isEditingPrice = false
     var priceText = ""
     var priceCurrency = "USD"
+    /// The latest rate for the currency being typed.
+    private var typedRate: (currency: String, rate: ExchangeRate)?
 
     private(set) var message = ""
 
     init(_ item: Item, files: ImageFiles = .shared) {
         self.item = item
+        isNew = false
+        context = item.modelContext
         self.files = files
-        let photos = item.orderedImages.map { Photo(file: $0.originalFile) }
-        let fields = Fields(
+        let fields = Self.fields(of: item)
+        self.fields = fields
+        original = fields
+    }
+
+    /// A new item, from a link or a photo.
+    init(newIn context: ModelContext, link: String = "", files: ImageFiles = .shared) {
+        isNew = true
+        self.context = context
+        self.files = files
+        let fields = Fields(name: "", brand: "", buyIn: .anywhere, category: "", type: "", url: link, recommendedBy: "",
+                        recommendedByURL: "", details: "", notes: "", photos: [])
+        self.fields = fields
+        original = fields
+    }
+
+    private static func fields(of item: Item) -> Fields {
+        let photos = item.orderedImages.map { Photo(file: $0.originalFile, source: $0.sourceURL, isUploaded: $0.isUploaded) }
+        return Fields(
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
             type: item.type, url: item.url ?? "", recommendedBy: item.recommendedBy,
             recommendedByURL: item.recommendedByURL ?? "", details: item.details, notes: item.notes,
             photos: photos, mainPhoto: photos.first?.file)
-        self.fields = fields
-        original = fields
     }
+
+    var isReading: Bool { !waiting.isEmpty }
+    var canSave: Bool { !isNew || (!isReading && !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var hasChanges: Bool { fields != original || (isEditingPrice && typedPrice != .some(fields.price)) }
 
@@ -67,7 +108,17 @@ final class ItemDraft {
     var typedPrice: PriceDetails?? {
         if priceText.trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
         guard let amount = Prices.typed(priceText) else { return nil }
-        return .some(Prices.edited(original.price, amount: amount, currency: priceCurrency))
+        let known = isNew ? filledPrice.price : original.price
+        let rate = typedRate.flatMap { $0.currency == priceCurrency ? $0.rate : nil }
+        return .some(Prices.edited(known, amount: amount, currency: priceCurrency, rate: rate))
+    }
+
+    /// Looks up the currency being typed, unless the price already has a rate for it.
+    func loadRate(_ rate: @Sendable (String) async -> ExchangeRate?) async {
+        let currency = priceCurrency
+        guard currency != "USD", currency != fields.price?.originalCurrency || fields.price?.exchangeRate == nil,
+              let found = await rate(currency), !isClosed else { return }
+        typedRate = (currency, found)
     }
 
     @discardableResult
@@ -97,8 +148,9 @@ final class ItemDraft {
             message = "That file isn’t an image Magpie can read."
             return
         }
-        uploads.insert(name)
-        fields.photos.append(Photo(file: name))
+        guard !isClosed else { return files.delete(name) }
+        newFiles.insert(name)
+        fields.photos.append(Photo(file: name, isUploaded: true))
         fields.mainPhoto = name
         message = ""
     }
@@ -106,6 +158,93 @@ final class ItemDraft {
     func remove(_ photo: Photo) {
         fields.photos.removeAll { $0 == photo }
         if fields.mainPhoto == photo.file { fields.mainPhoto = fields.photos.first?.file }
+    }
+
+    // MARK: Reading a link
+
+    /// Fills in the form from the shop's page, then from Maggie. Only blanks are filled, so nothing typed is lost.
+    func startReading(with reader: ShopReader = .live) {
+        guard isNew, reading == nil, let link = URL(string: fields.url).flatMap(WebFetcher.publicLink) else { return }
+        if let saved = savedItem(with: fields.url) { return show(saved) }
+        waiting = [.name, .brand, .price, .type, .details, .photos]
+        reading = Task { await read(link, with: reader) }
+    }
+
+    func finishReading() async { await reading?.value }
+
+    private func read(_ link: URL, with reader: ShopReader) async {
+        let product = await reader.product(at: link)
+        guard !isClosed else { return }
+        // A short link can lead to something already saved.
+        if let saved = savedItem(with: product.link.absoluteString) { return show(saved) }
+
+        fill(.name, \.name, product.details.name)
+        fill(.brand, \.brand, product.details.brand)
+        if let price = product.price, fields.price == nil, !isEditingPrice {
+            fields.price = price
+            filledPrice = (price, false)
+        }
+        waiting.remove(.price)
+
+        async let answer = reader.fillIn(product)
+        for url in product.details.imageURLs.prefix(PhotoFetcher.maximumPhotos) {
+            guard let data = await reader.image(url), !isClosed else { continue }
+            let files = files
+            guard let name = try? await Task.detached(operation: { try files.save(data, minimumSide: 150) }).value else { continue }
+            guard !isClosed else {
+                files.delete(name)
+                break
+            }
+            newFiles.insert(name)
+            fields.photos.append(Photo(file: name, source: url.absoluteString))
+            if fields.mainPhoto == nil { fields.mainPhoto = name }
+        }
+        waiting.remove(.photos)
+
+        let result = await answer
+        guard !isClosed else { return }
+        if case .success(let found) = result {
+            fill(.name, \.name, found.name)
+            fill(.brand, \.brand, found.brand)
+            fill(.details, \.details, found.details)
+            if fields.category.isEmpty, fields.type.isEmpty {
+                fields.category = found.category ?? ""
+                fields.type = found.type ?? ""
+            }
+            if fields.buyIn == .anywhere { fields.buyIn = found.buyIn ?? .anywhere }
+        }
+        waiting = []
+        if fields.name.isEmpty {
+            isUnread = true
+            message = "This shop’s page couldn’t be read. The link is kept, so just add a name."
+        } else if case .failure(let problem) = result {
+            message = problem.message
+        }
+    }
+
+    private func fill(_ part: Waiting, _ field: WritableKeyPath<Fields, String>, _ value: String?) {
+        guard waiting.contains(part), fields[keyPath: field].isEmpty, let value else { return }
+        fields[keyPath: field] = value
+        waiting.remove(part)
+    }
+
+    private func savedItem(with link: String) -> Item? {
+        guard let key = WebLink.sameProductKey(link) else { return nil }
+        let items = (try? context?.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))) ?? []
+        return items.first { $0.url.flatMap(WebLink.sameProductKey) == key }
+    }
+
+    /// Shows what's already saved. The shop's page and Claude aren't needed for it.
+    private func show(_ saved: Item) {
+        let (notes, recommendedBy) = (fields.notes, fields.recommendedBy)
+        fields = Self.fields(of: saved)
+        original = fields
+        if !notes.isEmpty { fields.notes = notes }
+        if !recommendedBy.isEmpty { fields.recommendedBy = recommendedBy }
+        filledPrice = (fields.price, saved.price?.isEnteredByHand ?? true)
+        duplicate = saved
+        waiting = []
+        message = "You already saved this."
     }
 
     // MARK: Finishing
@@ -118,12 +257,36 @@ final class ItemDraft {
         let name = trimmed(fields.name)
         let category = trimmed(fields.category)
         guard !name.isEmpty else { return fail("The item needs a name.") }
-        guard !category.isEmpty else { return fail("The item needs a category.") }
         let url = trimmed(fields.url).isEmpty ? nil : WebLink.tidy(fields.url)
         guard url != nil || trimmed(fields.url).isEmpty else { return fail("The link isn’t a web address.") }
         let recommendedByURL = trimmed(fields.recommendedByURL).isEmpty ? nil : WebLink.tidy(fields.recommendedByURL)
         guard recommendedByURL != nil || trimmed(fields.recommendedByURL).isEmpty else {
             return fail("The link to the post isn’t a web address.")
+        }
+
+        guard let context else { return fail("Couldn’t save. The item is no longer in your collection.") }
+        var newPhotos: [Photo] = []
+        do {
+            // Saving a second copy of an item gives it photo files of its own.
+            newPhotos = try fields.photos.filter { isNew || newFiles.contains($0.file) }.map { photo in
+                guard !newFiles.contains(photo.file) else { return photo }
+                let copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded)
+                newFiles.insert(copy.file)
+                fields.photos = fields.photos.map { $0 == photo ? copy : $0 }
+                if fields.mainPhoto == photo.file { fields.mainPhoto = copy.file }
+                return copy
+            }
+        } catch {
+            return fail("Couldn’t save the photos. \(error.localizedDescription)")
+        }
+        let item: Item
+        if let existing = self.item {
+            item = existing
+        } else {
+            // New items go first.
+            let first = try? context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)])).first
+            item = Item(position: (first?.position ?? 1) - 1, name: name, category: category, dateAdded: .now)
+            context.insert(item)
         }
 
         item.name = name
@@ -134,27 +297,48 @@ final class ItemDraft {
         item.url = url
         item.recommendedBy = trimmed(fields.recommendedBy)
         item.recommendedByURL = recommendedByURL
+        if isNew, recommendedByURL == nil, let link = Self.link(in: item.recommendedBy) {
+            // The new item form has one field for either.
+            (item.recommendedBy, item.recommendedByURL) = ("", link)
+        }
         item.details = trimmed(fields.details)
         item.notes = trimmed(fields.notes)
-        savePrice()
-        let removed = savePhotos()
+        savePrice(of: item, in: context)
+        let removed = savePhotos(of: item, adding: newPhotos, in: context)
 
         do {
-            try item.modelContext?.save()
+            try context.save()
         } catch {
-            item.modelContext?.rollback()
+            context.rollback()
             return fail("Couldn’t save. \(error.localizedDescription)")
         }
         // Files go only once the change is safely stored.
         let kept = Set(fields.photos.map(\.file))
-        removed.union(uploads.subtracting(kept)).forEach(files.delete)
+        removed.union(newFiles.subtracting(kept)).forEach(files.delete)
+        newFiles = []
+        close()
+        self.item = item
         return true
     }
 
-    /// Throws away the changes, and any image uploaded along the way.
+    /// Throws away the changes, and any image added along the way.
     func discard() {
-        uploads.forEach(files.delete)
-        uploads = []
+        close()
+        newFiles.forEach(files.delete)
+        newFiles = []
+    }
+
+    /// Stops reading. Anything that arrives later is dropped.
+    private func close() {
+        isClosed = true
+        reading?.cancel()
+        waiting = []
+    }
+
+    /// "https://…" or "instagram.com/p/…", but not "Maya" or "mum".
+    private static func link(in text: String) -> String? {
+        guard !text.contains(" "), text.contains("://") || text.contains(/^[^\/]+\.[a-z]{2,}\//.ignoresCase()) else { return nil }
+        return WebLink.tidy(text)
     }
 
     private func fail(_ text: String) -> Bool {
@@ -162,29 +346,36 @@ final class ItemDraft {
         return false
     }
 
-    private func savePrice() {
+    private func savePrice(of item: Item, in context: ModelContext) {
+        if isNew {
+            let isByHand = fields.price != filledPrice.price || filledPrice.isByHand
+            item.price = fields.price.map { Price($0, isEnteredByHand: isByHand) }
+            return
+        }
         guard fields.price != original.price else { return }
-        if let old = item.price { item.modelContext?.delete(old) }
+        if let old = item.price { context.delete(old) }
         item.price = fields.price.map { Price($0, isEnteredByHand: true) }
     }
 
-    private func savePhotos() -> Set<String> {
-        guard fields.photos != original.photos || fields.mainPhoto != original.mainPhoto else { return [] }
+    private func savePhotos(of item: Item, adding newPhotos: [Photo], in context: ModelContext) -> Set<String> {
+        guard isNew || fields.photos != original.photos || fields.mainPhoto != original.mainPhoto else { return [] }
         let kept = Set(fields.photos.map(\.file))
-        let removed = Set(original.photos.map(\.file)).subtracting(kept)
+        // A second copy leaves the first one's photos alone.
+        let removed = isNew ? [] : Set(original.photos.map(\.file)).subtracting(kept)
         for image in item.images where removed.contains(image.originalFile) {
             item.images.removeAll { $0 === image }
-            item.modelContext?.delete(image)
+            context.delete(image)
         }
-        for photo in fields.photos where uploads.contains(photo.file) {
-            item.images.append(ItemImage(originalFile: photo.file, order: item.images.count, isUploaded: true))
+        for photo in newPhotos {
+            item.images.append(ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count,
+                                         isUploaded: photo.isUploaded))
         }
         let main = fields.mainPhoto
         let sorted = item.images.sorted {
             ($0.originalFile == main ? -1 : $0.order) < ($1.originalFile == main ? -1 : $1.order)
         }
         for (order, image) in sorted.enumerated() { image.order = order }
-        item.imageChosen = true
+        item.imageChosen = !isNew || fields.photos.contains(where: \.isUploaded) || main != fields.photos.first?.file
         return removed
     }
 }

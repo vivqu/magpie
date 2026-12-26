@@ -12,6 +12,10 @@ struct MagpieApp: App {
                 if let container = startup.container {
                     MainWindow().modelContainer(container)
                         .task { await startup.fetchPhotos() }
+                        .task { await startup.convertPrices() }
+                        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                            Task { await startup.convertPrices() }
+                        }
                 } else {
                     Theme.Colors.paper
                 }
@@ -25,7 +29,7 @@ struct MagpieApp: App {
         }
         .defaultSize(Theme.Size.window)
         // Test runs start the app too. They don't need its window.
-        .defaultLaunchBehavior(Startup.isTesting ? .suppressed : .automatic)
+        .defaultLaunchBehavior(Startup.isTesting || Startup.isTrial ? .suppressed : .automatic)
         .windowToolbarStyle(.unified(showsTitle: false))
 
         Settings { SettingsWindow() }
@@ -41,12 +45,23 @@ final class Startup {
 
     // Tests run inside the app, and must never touch the real collection or contact a shop.
     nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    #if DEBUG
+    static var isTrial: Bool { LinkTrial.links != nil }
+    #else
+    static let isTrial = false
+    #endif
     private var isFetchingPhotos = false
 
     init() {
         do {
             let container = try Storage.open(inMemory: Self.isTesting)
             self.container = container
+            #if DEBUG
+            if let links = LinkTrial.links {
+                Task { await LinkTrial.run(links, in: container.mainContext) }
+                return
+            }
+            #endif
             let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
             try CatalogImporter.addMissingPrices(into: container.mainContext)
             if let record, !record.failures.isEmpty {
@@ -63,6 +78,12 @@ final class Startup {
         // Photos are a nicety. A failure leaves the placeholder, and the rest is tried the next time the app opens.
         try? await PhotoFetcher(context: container.mainContext).run()
         isFetchingPhotos = false
+    }
+
+    /// Runs whenever the app comes forward. It does nothing unless a price is waiting.
+    func convertPrices() async {
+        guard !Self.isTesting, let container else { return }
+        try? await PriceConverter.run(in: container.mainContext, rate: ShopReader.live.rate)
     }
 
     private func show(_ text: String) {

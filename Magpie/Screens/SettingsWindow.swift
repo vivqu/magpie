@@ -1,10 +1,6 @@
 import MagpieCore
 import SwiftUI
 
-extension KeychainStore {
-    static let claudeKey = KeychainStore(service: "com.vivqu.Magpie", account: "Claude API key")
-}
-
 struct SettingsWindow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -15,12 +11,65 @@ struct SettingsWindow: View {
             RowLine()
             ClaudeKeyRow()
             RowLine()
+            ShopPagesRow()
+            RowLine()
+            CostRow()
+            RowLine()
         }
         .foregroundStyle(Theme.Colors.ink)
         .padding(Theme.Space.xxl)
         .frame(width: Theme.Size.settingsWidth)
         .background(Theme.Colors.paper)
         .navigationTitle("Settings")
+    }
+}
+
+private struct ShopPagesRow: View {
+    @AppStorage(MaggieSettings.sendsPagesKey) private var isOn = true
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text("Shop pages")
+                .font(Theme.Fonts.control)
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .frame(width: Theme.Size.settingsLabel, alignment: .leading)
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Toggle("Send shop pages to Claude", isOn: $isOn)
+                    .toggleStyle(.checkbox)
+                    .font(Theme.Fonts.body)
+                Text("When you add a link, Maggie sends the page’s text and link to Claude to fill in what’s missing. Your collection and notes are never sent.")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, Theme.Space.l)
+    }
+}
+
+private struct CostRow: View {
+    @State private var usage = ClaudeUsage()
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text("Cost this month")
+                .font(Theme.Fonts.control)
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .frame(width: Theme.Size.settingsLabel, alignment: .leading)
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text("About \(usage.dollars.formatted(.currency(code: "USD").locale(Locale(identifier: "en_US"))))")
+                    .font(Theme.Fonts.body)
+                Text("Estimated from the tokens Claude counted and its published price. Your Claude Console has the exact bill.")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, Theme.Space.l)
+        .onAppear { usage = UsageLog.shared.usage() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            usage = UsageLog.shared.usage()
+        }
     }
 }
 

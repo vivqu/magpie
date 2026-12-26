@@ -1,0 +1,27 @@
+import Foundation
+import MagpieCore
+
+extension KeychainStore {
+    static let claudeKey = KeychainStore(service: "com.vivqu.Magpie", account: "Claude API key")
+}
+
+extension UsageLog {
+    static let shared = UsageLog(file: Storage.folder.appending(path: "Claude usage.json"))
+}
+
+enum MaggieSettings {
+    static let sendsPagesKey = "SendShopPagesToClaude"
+    /// On until Vivian switches it off.
+    static var sendsPages: Bool { UserDefaults.standard.object(forKey: sendsPagesKey) as? Bool ?? true }
+}
+
+extension ShopReader {
+    /// The key is read from the Keychain for each page and never kept.
+    static let live = ShopReader { page in
+        guard MaggieSettings.sendsPages else { return nil }
+        guard let key = try? KeychainStore.claudeKey.read(), !key.isEmpty else { return .failure(.noKey) }
+        let reply = await Maggie().read(page, key: key)
+        await MainActor.run { try? UsageLog.shared.add(reply.usage) }
+        return reply.result
+    }
+}

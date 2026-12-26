@@ -4,7 +4,10 @@ import SwiftData
 
 /// Where everything is kept: ~/Library/Application Support/Magpie.
 enum Storage {
-    static var folder: URL { .applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory) }
+    /// `-CollectionFolder <path>` opens another collection instead, for trying things out away from the real one.
+    static let folder: URL = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["CollectionFolder"]
+        .flatMap { $0 as? String }.map { URL(filePath: $0, directoryHint: .isDirectory) }
+        ?? .applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory)
 
     static func open(inMemory: Bool = false) throws -> ModelContainer {
         guard inMemory else { return try open(in: folder) }

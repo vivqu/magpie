@@ -43,6 +43,19 @@ struct ImageFiles: Sendable {
         return name
     }
 
+    /// A second copy under a new name, so two items never share a file.
+    func copy(_ name: String) throws -> String {
+        let new = "\(UUID().uuidString).\((name as NSString).pathExtension)"
+        try FileManager.default.copyItem(at: original(name), to: original(new))
+        do {
+            try FileManager.default.copyItem(at: small(name), to: small(new))
+        } catch {
+            delete(new)
+            throw error
+        }
+        return new
+    }
+
     func delete(_ name: String) {
         try? FileManager.default.removeItem(at: original(name))
         try? FileManager.default.removeItem(at: small(name))

@@ -59,7 +59,7 @@ public struct WebFetcher: Sendable {
 
     /// A page chooses its own image links, so one could point at a device on the home network. Only ordinary
     /// web addresses are allowed, and always over https.
-    static func publicLink(_ url: URL) -> URL? {
+    public static func publicLink(_ url: URL) -> URL? {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true),
               ["http", "https"].contains(parts.scheme?.lowercased()),
               let host = parts.host?.lowercased(), host.contains("."), !host.contains(":"),

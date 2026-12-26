@@ -89,7 +89,9 @@ struct ItemPage: View {
                 .padding(.top, Theme.Space.m)
             }
             Spacer().frame(height: Theme.Space.xl)
-            section("Type") { Text(item.type.isEmpty ? item.category : "\(item.category) › \(item.type)") }
+            if !item.category.isEmpty || !item.type.isEmpty {
+                section("Type") { Text([item.category, item.type].filter { !$0.isEmpty }.joined(separator: " › ")) }
+            }
             if !item.recommendedBy.isEmpty || item.recommendedByURL != nil {
                 section("Recommended by") {
                     if !item.recommendedBy.isEmpty { Text(item.recommendedBy) }

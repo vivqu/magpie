@@ -15,6 +15,8 @@ enum Theme {
     }
 
     enum Fonts {
+        static let question = Font.system(size: 40, weight: .semibold)
+        static let link = Font.system(size: 22)
         static let price = Font.system(size: 18).monospacedDigit()
         static let title = Font.system(size: 30, weight: .semibold)
         static let itemPrice = Font.system(size: 20).monospacedDigit()
@@ -61,6 +63,9 @@ enum Theme {
         static let formLabel: CGFloat = 144
         static let formRow: CGFloat = 52
         static let priceField: CGFloat = 34
+        static let waitingBar: CGFloat = 14
+        static let addColumn: CGFloat = 640
+        static let addDropArea: CGFloat = 200
         static let settingsWidth: CGFloat = 660
         static let settingsLabel: CGFloat = 150
     }

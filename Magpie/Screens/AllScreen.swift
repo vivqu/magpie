@@ -40,7 +40,7 @@ struct AllScreen: View {
     var body: some View {
         let shown = filter.apply(to: items)
         VStack(spacing: 0) {
-            FilterBar(filter: $filter, categories: Set(items.map(\.category)).sorted())
+            FilterBar(filter: $filter, categories: Set(items.map(\.category)).subtracting([""]).sorted())
             if shown.isEmpty {
                 PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
             } else {

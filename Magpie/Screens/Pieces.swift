@@ -25,12 +25,57 @@ struct SolidButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Fonts.body)
-            .foregroundStyle(Theme.Colors.paper)
+            .foregroundStyle(isEnabled ? Theme.Colors.paper : Theme.Colors.inkSoft)
             .padding(.horizontal, Theme.Space.xl)
             .frame(height: Theme.Size.button)
-            .background(Theme.Colors.ink)
-            .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.8 : 1)
+            .background(isEnabled ? Theme.Colors.ink : Theme.Colors.paper)
+            .border(isEnabled ? Theme.Colors.ink : Theme.Colors.line, width: Theme.Size.line)
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(.rect)
+    }
+}
+
+struct OutlineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.Fonts.body)
+            .foregroundStyle(Theme.Colors.ink)
+            .padding(.horizontal, Theme.Space.xl)
+            .frame(height: Theme.Size.button)
+            .border(Theme.Colors.ink, width: Theme.Size.line)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(.rect)
+    }
+}
+
+/// Stands in for a value that's still being read.
+struct WaitingBar: View {
+    let width: CGFloat
+
+    var body: some View {
+        Theme.Colors.imageArea.frame(width: width, height: Theme.Size.waitingBar)
+            .accessibilityElement()
+            .accessibilityLabel("Reading")
+    }
+}
+
+/// A dashed area for dropping a photo. Clicking it chooses a file.
+struct DropArea: View {
+    let text: String
+    let isTarget: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            Text(text).font(Theme.Fonts.body)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    Rectangle().strokeBorder(isTarget ? Theme.Colors.ink : Theme.Colors.edge,
+                                             style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }
 

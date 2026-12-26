@@ -4,10 +4,13 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The form for an item: every field when editing, and fewer when checking a new one.
 struct EditPage: View {
     @Bindable var draft: ItemDraft
     let finish: () -> Void
     let delete: () -> Void
+    /// Opens an item that was already saved.
+    let open: (Item) -> Void
     @State private var isConfirmingDelete = false
     @Query private var items: [Item]
     @State private var isNamingType = false
@@ -45,33 +48,30 @@ struct EditPage: View {
             Group {
                 if let main = draft.fields.mainPhoto {
                     StoredImage(file: main, size: .full).id(main)
-                } else {
+                } else if draft.isNew && !draft.waiting.contains(.photos) {
+                    DropArea(text: "Drop a photo here", isTarget: isDropTarget) { isChoosingFile = true }
+                        .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
+                } else if !draft.isNew {
                     MissingImage()
                         .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
+                } else {
+                    Color.clear
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.top, Theme.Space.form)
-            HStack(spacing: Theme.Space.m) {
-                ForEach(Array(draft.fields.photos.enumerated()), id: \.element.id) { index, photo in
-                    Button { draft.fields.mainPhoto = photo.file } label: {
-                        PhotoTile(file: photo.file, isSelected: photo.file == draft.fields.mainPhoto)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Show photo \(index + 1) first")
-                    .contextMenu { Button("Remove photo") { draft.remove(photo) } }
-                }
-                Button { isChoosingFile = true } label: {
-                    Text("Upload").font(Theme.Fonts.caption)
-                        .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
-                        .overlay {
-                            Rectangle().strokeBorder(isDropTarget ? Theme.Colors.ink : Theme.Colors.edge,
-                                                     style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
+            if draft.waiting.contains(.photos) && draft.fields.photos.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    Text("Looking for images").font(Theme.Fonts.control)
+                    HStack(spacing: Theme.Space.m) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            Theme.Colors.paper.frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
                         }
-                        .contentShape(.rect)
+                    }
+                    .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
-                .help("Choose an image, or drop one anywhere on this side")
+            } else if !draft.isNew || !draft.fields.photos.isEmpty {
+                photoRow
             }
         }
         .padding(.horizontal, Theme.Space.form)
@@ -84,25 +84,93 @@ struct EditPage: View {
         }
     }
 
+    private var photoRow: some View {
+        HStack(spacing: Theme.Space.m) {
+            ForEach(Array(draft.fields.photos.enumerated()), id: \.element.id) { index, photo in
+                Button { draft.fields.mainPhoto = photo.file } label: {
+                    PhotoTile(file: photo.file, isSelected: photo.file == draft.fields.mainPhoto)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show photo \(index + 1) first")
+                .contextMenu { Button("Remove photo") { draft.remove(photo) } }
+            }
+            Button { isChoosingFile = true } label: {
+                Text("Upload").font(Theme.Fonts.caption)
+                    .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
+                    .overlay {
+                        Rectangle().strokeBorder(isDropTarget ? Theme.Colors.ink : Theme.Colors.edge,
+                                                 style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
+                    }
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Choose an image, or drop one anywhere on this side")
+        }
+    }
+
     // MARK: Form
 
     private var form: some View {
         VStack(spacing: 0) {
-            if !draft.message.isEmpty {
-                Text(draft.message).font(Theme.Fonts.body)
+            if !notice.isEmpty {
+                Text(notice).font(Theme.Fonts.filterLabel)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Theme.Space.m)
             }
             RowLine()
+            if draft.isNew { newRows } else { editRows }
+        }
+    }
+
+    private var notice: String {
+        !draft.message.isEmpty ? draft.message : draft.isReading ? "Reading the shop’s page." : ""
+    }
+
+    @ViewBuilder private var newRows: some View {
+        row("Name") { waiting(.name, width: 200) { field("What is it?", $draft.fields.name, name: "Name") } }
+        row("Brand") {
+            waiting(.brand, width: 120) {
+                HStack(spacing: Theme.Space.s) {
+                    field("Who makes it?", $draft.fields.brand, name: "Brand")
+                        .fixedSize(horizontal: draft.fields.buyIn.tag != nil && draft.fields.brand.count < 40, vertical: false)
+                    if let tag = draft.fields.buyIn.tag {
+                        Menu { buyInPicker } label: { TagLabel(text: tag) }
+                            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                            .accessibilityLabel("Buy in")
+                            .accessibilityValue(draft.fields.buyIn.label)
+                    }
+                }
+            }
+        }
+        row("Price") { waiting(.price, width: 80) { priceRow } }
+        row("Type") { waiting(.type, width: 140) { typeRow } }
+        row("Recommended by") {
+            field("A friend, or paste a link to the post", $draft.fields.recommendedBy, name: "Recommended by")
+        }
+        row("Description") {
+            waiting(.details, width: 260) { field("Optional", $draft.fields.details, name: "Description", lines: 1...8) }
+        }
+        row("Notes") { field("Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8) }
+    }
+
+    @ViewBuilder private func waiting(_ part: ItemDraft.Waiting, width: CGFloat, @ViewBuilder content: () -> some View) -> some View {
+        if draft.waiting.contains(part) { WaitingBar(width: width) } else { content() }
+    }
+
+    private var buyInPicker: some View {
+        Picker("Buy in", selection: $draft.fields.buyIn) {
+            ForEach(BuyIn.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.inline).labelsHidden()
+    }
+
+    private var editRows: some View {
+        Group {
             row("Name") { field("Name", $draft.fields.name) }
             row("Brand") { field("Brand", $draft.fields.brand) }
             row("Buy in") {
-                choice(draft.fields.buyIn.label, name: "Buy in") {
-                    Picker("Buy in", selection: $draft.fields.buyIn) {
-                        ForEach(BuyIn.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.inline).labelsHidden()
-                }
+                choice(draft.fields.buyIn.label, name: "Buy in") { buyInPicker }
             }
             row("Price") { priceRow }
             row("Type") { typeRow }
@@ -168,6 +236,7 @@ struct EditPage: View {
                 .padding(.horizontal, Theme.Space.s)
                 .frame(height: Theme.Size.priceField)
                 .border(Theme.Colors.ink, width: Theme.Size.line)
+                .task(id: draft.priceCurrency) { await draft.loadRate(ShopReader.live.rate) }
                 TextField("Price", text: $draft.priceText, prompt: Text(""))
                     .labelsHidden()
                     .textFieldStyle(.plain)
@@ -187,7 +256,7 @@ struct EditPage: View {
                         if !isFocused { draft.keepPrice() }
                     }
                 if case .some(.some(let price)) = draft.typedPrice, price.originalCurrency != "USD" {
-                    Text(price.usd.map { "is \(Prices.wholeDollars($0))" } ?? "Not converted to dollars yet")
+                    Text(price.usd.map { "is \(Prices.wholeDollars($0))" } ?? "Converts when you’re back online")
                         .font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
                 }
             }
@@ -216,9 +285,9 @@ struct EditPage: View {
             }
         } else {
             let value = [draft.fields.category, draft.fields.type].filter { !$0.isEmpty }.joined(separator: " › ")
-            choice(value, name: "Type") {
+            choice(value.isEmpty ? "Choose" : value, name: "Type") {
                 let types = Dictionary(grouping: items, by: \.category).mapValues { Set($0.map(\.type)).subtracting([""]).sorted() }
-                ForEach(types.keys.sorted(), id: \.self) { category in
+                ForEach(types.keys.filter { !$0.isEmpty }.sorted(), id: \.self) { category in
                     Menu(category) {
                         ForEach(types[category] ?? [], id: \.self) { type in
                             Button(type) { (draft.fields.category, draft.fields.type) = (category, type) }
@@ -233,23 +302,31 @@ struct EditPage: View {
 
     private var buttons: some View {
         HStack(spacing: Theme.Space.s) {
-            Button("Delete…") { isConfirmingDelete = true }
-                .buttonStyle(TextButtonStyle())
-                // Lines the word up with the form's labels.
-                .padding(.leading, -Theme.Space.l)
+            if !draft.isNew {
+                Button("Delete…") { isConfirmingDelete = true }
+                    .buttonStyle(TextButtonStyle())
+                    // Lines the word up with the form's labels.
+                    .padding(.leading, -Theme.Space.l)
+            }
             Spacer()
             Button("Cancel") {
                 draft.discard()
                 finish()
             }
             .buttonStyle(TextButtonStyle())
-            Button("Save") { if draft.save() { finish() } }
-                .buttonStyle(SolidButtonStyle())
-                .keyboardShortcut("s")
+            if let saved = draft.duplicate {
+                Button("Save again") { if draft.save() { finish() } }.buttonStyle(OutlineButtonStyle())
+                Button("Open saved item") { open(saved) }.buttonStyle(SolidButtonStyle())
+            } else {
+                Button("Save") { if draft.save() { finish() } }
+                    .buttonStyle(SolidButtonStyle())
+                    .keyboardShortcut("s")
+                    .disabled(!draft.canSave)
+            }
         }
         .padding(.top, Theme.Space.l)
         // The saved name, since that's the one Vivian knows it by.
-        .confirmationDialog("Delete “\(draft.item.name)”?", isPresented: $isConfirmingDelete) {
+        .confirmationDialog("Delete “\(draft.item?.name ?? "")”?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {

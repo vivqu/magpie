@@ -1,3 +1,4 @@
+import MagpieCore
 import SwiftUI
 
 struct MainWindow: View {
@@ -6,6 +7,7 @@ struct MainWindow: View {
     @State private var screen = Screen.all
     @State private var openItem: Item?
     @State private var draft: ItemDraft?
+    @Environment(\.modelContext) private var context
     /// Where to go once Vivian has decided about unsaved changes.
     @State private var nextScreen: Screen?
 
@@ -23,14 +25,15 @@ struct MainWindow: View {
                     .allowsHitTesting(isAllShowing)
                     .accessibilityHidden(!isAllShowing)
                 if let draft {
-                    EditPage(draft: draft, finish: { self.draft = nil }, delete: { delete(draft) })
+                    EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
+                        .id(ObjectIdentifier(draft))
                 } else if let openItem {
                     ItemPage(item: openItem, goBack: { self.openItem = nil }, edit: { draft = ItemDraft(openItem) })
                         .id(openItem.persistentModelID)
                 } else if screen == .explore {
                     PlaceholderScreen(text: "Explore comes in milestone 4.")
                 } else if screen == .add {
-                    PlaceholderScreen(text: "Adding from a link comes in milestone 3.")
+                    AddPage(addLink: { add(link: $0) }, addPhoto: { photo in Task { await add(photo: photo) } })
                 }
             }
         }
@@ -44,7 +47,7 @@ struct MainWindow: View {
         .toolbarBackground(Theme.Colors.paper, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         .confirmationDialog(
-            "Save your changes?", isPresented: Binding(get: { nextScreen != nil }, set: { if !$0 { nextScreen = nil } })
+            draft?.isNew == true ? "Save this item?" : "Save your changes?", isPresented: Binding(get: { nextScreen != nil }, set: { if !$0 { nextScreen = nil } })
         ) {
             Button("Save") { if draft?.save() == true { leave() } }
             Button("Don’t save", role: .destructive) {
@@ -55,13 +58,42 @@ struct MainWindow: View {
         }
     }
 
+    private func add(link: String) {
+        let new = ItemDraft(newIn: context, link: link)
+        new.startReading()
+        draft = new
+    }
+
+    private func add(photo: Data) async {
+        let new = ItemDraft(newIn: context)
+        draft = new
+        await new.add(photo)
+    }
+
+    /// After Save or Cancel. A new item that was saved opens on its own page.
+    private func finish(_ draft: ItemDraft) {
+        if draft.isNew {
+            screen = .all
+            openItem = draft.item
+        }
+        self.draft = nil
+        Task { try? await PriceConverter.run(in: context, rate: ShopReader.live.rate) }
+    }
+
+    private func open(_ item: Item, from draft: ItemDraft) {
+        draft.discard()
+        self.draft = nil
+        screen = .all
+        openItem = item
+    }
+
     /// Closes the item's pages before it goes, so nothing on screen is left showing it.
     private func delete(_ draft: ItemDraft) {
         draft.discard()
         self.draft = nil
         openItem = nil
         screen = .all
-        do { try draft.item.delete() } catch { deleteProblem = error.localizedDescription }
+        do { try draft.item?.delete() } catch { deleteProblem = error.localizedDescription }
     }
 
     private func go(to target: Screen) {
