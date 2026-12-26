@@ -172,10 +172,10 @@ struct CoverTile: View {
         Button { PhotoCleaner.start(create, orOpen: openSettings) } label: {
             VStack(spacing: 0) {
                 Group {
-                    if isWorking { WorkingRing(label: "Creating cover photo") } else { Image(systemName: PhotoMark.Symbol.sparkle.rawValue).font(.system(size: Theme.Size.workingRing)) }
+                    if isWorking { WorkingRing(label: "Creating cover") } else { Image(systemName: PhotoMark.Symbol.sparkle.rawValue).font(.system(size: Theme.Size.workingRing)) }
                 }
                 .frame(height: Theme.Size.coverMark)
-                Text("Create\ncover\nphoto").font(Theme.Fonts.small).multilineTextAlignment(.center).fixedSize()
+                Text("Create\ncover").font(Theme.Fonts.caption).multilineTextAlignment(.center).fixedSize()
             }
             .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
             .overlay { Rectangle().strokeBorder(Theme.Colors.edge, style: Theme.Size.dashed) }
@@ -184,10 +184,10 @@ struct CoverTile: View {
         .quiet()
         .disabled(isWorking)
         .help("Create a flat photo of the item from all its photos, with OpenAI")
-        .accessibilityLabel("Create cover photo")
+        .accessibilityLabel("Create cover")
         .overlay(alignment: .topTrailing) {
             if isWorking {
-                Button(action: stop) { PhotoMark(file: "") }.quiet().help("Stop creating the cover photo").accessibilityLabel("Stop creating the cover photo")
+                Button(action: stop) { PhotoMark(file: "") }.quiet().help("Stop creating the cover").accessibilityLabel("Stop creating the cover")
             }
         }
     }

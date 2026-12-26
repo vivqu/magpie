@@ -11,10 +11,10 @@ public struct BackgroundRemover: Sendable {
         public var coverMessage: String {
             let rest = "Your photos are as they were."
             return switch self {
-            case .noKey: "Creating a cover photo needs an OpenAI API key, which you can add in Settings."
+            case .noKey: "Creating a cover needs an OpenAI API key, which you can add in Settings."
             case .refused: "OpenAI’s safety check declined these photos. \(rest)"
-            case .unclean: "The cover photo didn’t come out cleanly. \(rest)"
-            case .failed: "Couldn’t create a cover photo. \(rest)"
+            case .unclean: "The cover didn’t come out cleanly. \(rest)"
+            case .failed: "Couldn’t create a cover. \(rest)"
             default: message(rest: rest)
             }
         }

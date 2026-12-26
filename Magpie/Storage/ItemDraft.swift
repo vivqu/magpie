@@ -320,7 +320,7 @@ final class ItemDraft {
             }
             newFiles.insert(made)
             hasOwnOrder = true
-            arrange("Create Cover Photo", undo: undo) { $0.photos.insert(Photo(file: made, isUploaded: true, isCover: true), at: 0) }
+            arrange("Create Cover", undo: undo) { $0.photos.insert(Photo(file: made, isUploaded: true, isCover: true), at: 0) }
             return made
         }
         creatingCover = task
@@ -508,7 +508,7 @@ final class ItemDraft {
     // MARK: Finishing
 
     static let stillRemoving = "Still removing a background. Wait for it to finish, or stop it with the ×."
-    static let stillCreating = "Still creating the cover photo. Wait for it to finish, or stop it with the ×."
+    static let stillCreating = "Still creating the cover. Wait for it to finish, or stop it with the ×."
 
     /// Returns false, with a message, when something needs fixing first.
     func save() -> Bool {
