@@ -218,7 +218,7 @@ public struct Maggie: Sendable {
 
     /// A page can't close its own block early.
     static func fenced(_ text: String) -> String {
-        text.replacing(/<\/?\s*(shop_(page|shipping)|product|items)[^>]*>/.ignoresCase(), with: "")
+        text.replacing(/<\/?\s*(shop_(page|shipping)|product|items|new_item)[^>]*>/.ignoresCase(), with: "")
     }
 
     // MARK: Checking the answer

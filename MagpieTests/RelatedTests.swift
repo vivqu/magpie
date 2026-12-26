@@ -73,6 +73,38 @@ import Testing
         #expect(new.item?.related.isEmpty == true)
     }
 
+    @Test func aNewItemIsLinkedAfterItsSaved() async throws {
+        let new = ItemDraft(newIn: context, link: "https://shop.example/tights")
+        new.fields.name = "Tights"
+        #expect(new.save())
+        let item = try #require(new.item)
+        items[3].unrelate(from: item)
+        #expect(item.suggest(items[1]))
+        item.unrelate(from: items[1])
+        // The new one comes first, so the others are asked about in their own order. One was removed by Vivian.
+        await RelatedFinder.run(for: item, in: context) { asked, others in
+            #expect(asked.name == "Tights" && others.map(\.name) == ["Boots", "Silk slip dress", "Blue dress", "Eole hoops"])
+            return [1, 0, 7]
+        }
+        #expect(item.related.map(\.name) == ["Boots"] && item.linksOut.filter { !$0.isRemoved }.allSatisfy(\.madeByMaggie))
+        #expect(!context.hasChanges)
+
+        // No answer, or an item that's gone by the time it comes, changes nothing.
+        await RelatedFinder.run(for: item, in: context) { _, _ in nil }
+        await RelatedFinder.run(for: item, in: context) { _, _ in
+            try? item.delete()
+            return [2]
+        }
+        #expect(items[2].related.isEmpty && items[0].related.isEmpty)
+    }
+
+    @Test func onlyItemsWithALinkAreAskedAbout() async throws {
+        await RelatedFinder.run(for: items[0], in: context) { _, _ in
+            Issue.record("Asked Claude")
+            return nil
+        }
+    }
+
     @Test func searching() {
         func found(_ text: String, leavingOut: [Item?] = []) -> [String] { ItemSearch.matches(text, in: items, leavingOut: leavingOut).map(\.name) }
         #expect(found("dress") == ["Silk slip dress", "Blue dress"])
@@ -104,7 +136,7 @@ import Testing
         let results = LinkPass.Results(pairs: [[end(items[0]), end(items[1])], [end(items[1]), .init(id: "", name: "Gone", brand: "")]], outcome: "read", dollars: 0)
         #expect(LinkPass.add(results, to: items) == 1 && LinkPass.add(results, to: items) == 0)
         #expect(try links().map(\.madeByMaggie) == [true])
-        #expect(LinkPass.sent(items[0]) == Maggie.SavedItem(name: "Boots", brand: "Jocie", category: "Any", type: "Boots", details: ""))
+        #expect(RelatedFinder.sent(items[0]) == Maggie.SavedItem(name: "Boots", brand: "Jocie", category: "Any", type: "Boots", details: ""))
     }
 }
 

@@ -61,7 +61,11 @@ struct MainWindow: View {
         .confirmationDialog(
             draft?.isNew == true ? "Save this item?" : "Save your changes?", isPresented: Binding(get: { nextScreen != nil }, set: { if !$0 { nextScreen = nil } })
         ) {
-            Button("Save") { if draft?.save() == true { leave() } }
+            Button("Save") {
+                guard let draft, draft.save() else { return }
+                findRelated(for: draft)
+                leave()
+            }
             Button("Don’t save", role: .destructive) {
                 draft?.discard()
                 leave()
@@ -82,11 +86,18 @@ struct MainWindow: View {
         await new.add(photos)
     }
 
+    /// Goes on by itself after the save, so nothing waits for it.
+    private func findRelated(for draft: ItemDraft) {
+        guard draft.isNew, let item = draft.item else { return }
+        Task { await RelatedFinder.run(for: item, in: context) }
+    }
+
     /// After Save or Cancel. A new item that was saved opens on its own page.
     private func finish(_ draft: ItemDraft) {
         if draft.isNew {
             screen = .all
             openItem = draft.item
+            findRelated(for: draft)
         }
         self.draft = nil
         Task { try? await PriceConverter.run(in: context, rate: ShopReader.live.rate) }

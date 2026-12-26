@@ -177,7 +177,7 @@ struct RelatedField: View {
             Text(item.name)
             Spacer(minLength: 0)
             Text(item.brand).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
-            Button { draft.fields.related.removeAll { $0 === item } } label: {
+            Button { draft.fields.related.removeAll { $0.isSame(as: item) } } label: {
                 Image(systemName: "xmark").font(Theme.Fonts.removeIcon)
                     .frame(width: Theme.Size.removeArea, height: Theme.Size.removeArea)
                     .contentShape(.rect)

@@ -410,8 +410,8 @@ final class ItemDraft {
         savePrice(of: item, in: context)
         // Only what changed here, so a link made in the meantime stays.
         let before = isNew ? [] : original.related
-        fields.related.filter { new in !before.contains { $0 === new } }.forEach(item.relate)
-        before.filter { old in !fields.related.contains { $0 === old } }.forEach(item.unrelate)
+        fields.related.filter { new in !before.contains { $0.isSame(as: new) } }.forEach(item.relate)
+        before.filter { old in !fields.related.contains { $0.isSame(as: old) } }.forEach(item.unrelate)
         let removed = savePhotos(of: item, adding: newPhotos, in: context)
 
         do {

@@ -17,12 +17,21 @@ enum LinkPass {
     private static let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
     private static var asking: String? { arguments["SuggestLinks"] as? String }
     private static var adding: String? { arguments["AddLinks"] as? String }
-    static var isAsked: Bool { asking != nil || adding != nil }
+    /// `-TryRelated <names, separated by semicolons>` asks about saved items as if they were new, and changes nothing.
+    private static var trying: String? { arguments["TryRelated"] as? String }
+    static var isAsked: Bool { asking != nil || adding != nil || trying != nil }
 
     static func run(in context: ModelContext) async {
         do {
             let items = try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
             if let asking { try await ask(about: items, writingTo: URL(filePath: asking)) }
+            for name in trying?.split(separator: ";").map(String.init) ?? [] {
+                guard let item = items.first(where: { $0.name == name }) else { continue }
+                let others = items.filter { !$0.isSame(as: item) }
+                let (before, start) = (UsageLog.shared.usage().dollars, Date.now)
+                let found = await RelatedFinder.live(RelatedFinder.sent(item), others.map(RelatedFinder.sent))
+                print("\(name): \(found.map { "\($0.map { others[$0].name })" } ?? "no answer"), $\(UsageLog.shared.usage().dollars - before), \(Int(Date.now.timeIntervalSince(start))) s")
+            }
             if let adding {
                 let results = try JSONDecoder().decode(Results.self, from: Data(contentsOf: URL(filePath: adding)))
                 print("Links added: \(add(results, to: items)) of \(results.pairs.count)")
@@ -31,15 +40,11 @@ enum LinkPass {
         } catch { print(error.localizedDescription) }
     }
 
-    static func sent(_ item: Item) -> Maggie.SavedItem {
-        Maggie.SavedItem(name: item.name, brand: item.brand, category: item.category, type: item.type, details: item.details)
-    }
-
     private static func end(_ item: Item) -> Results.End { Results.End(id: item.catalogID ?? "", name: item.name, brand: item.brand) }
 
     private static func ask(about items: [Item], writingTo file: URL) async throws {
         guard let key = try KeychainStore.claudeKey.read(), !key.isEmpty else { return print("No key") }
-        let (answer, usage) = await Maggie(patience: 400).link(items.map(sent), key: key)
+        let (answer, usage) = await Maggie(patience: 400).link(items.map(RelatedFinder.sent), key: key)
         try UsageLog.shared.add(usage)
         var results = Results(pairs: [], outcome: "read", dollars: usage.dollars)
         switch answer {

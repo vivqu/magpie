@@ -3,21 +3,24 @@ import SwiftData
 
 /// Links between saved items. A link counts both ways, whichever item it was made from.
 extension Item {
+    /// The database can give two objects for one item, so they're compared by what they stand for.
+    func isSame(as other: Item) -> Bool { persistentModelID == other.persistentModelID }
+
     private var links: [ItemLink] { linksOut + linksIn }
 
     /// The items linked to this one, in the collection's own order.
     var related: [Item] {
         var seen: Set<PersistentIdentifier> = [persistentModelID]
-        return links.filter { !$0.isRemoved }.compactMap { $0.from === self ? $0.to : $0.from }
+        return links.filter { !$0.isRemoved }.compactMap { $0.from?.isSame(as: self) == true ? $0.to : $0.from }
             .filter { seen.insert($0.persistentModelID).inserted }
             .sorted { $0.position < $1.position }
     }
 
-    private func links(with other: Item) -> [ItemLink] { links.filter { $0.from === other || $0.to === other } }
+    private func links(with other: Item) -> [ItemLink] { links.filter { $0.from?.isSame(as: other) == true || $0.to?.isSame(as: other) == true } }
 
     /// Links two items for Vivian, also when they were linked and removed before.
     func relate(to other: Item) {
-        guard other !== self else { return }
+        guard !other.isSame(as: self) else { return }
         guard let link = links(with: other).first else {
             modelContext?.insert(ItemLink(from: self, to: other, madeByMaggie: false))
             return
@@ -31,7 +34,7 @@ extension Item {
 
     /// Links two items for Maggie. A pair that was ever linked stays as it is. Returns true for a new link.
     func suggest(_ other: Item) -> Bool {
-        guard other !== self, let modelContext, links(with: other).isEmpty else { return false }
+        guard !other.isSame(as: self), let modelContext, links(with: other).isEmpty else { return false }
         modelContext.insert(ItemLink(from: self, to: other, madeByMaggie: true))
         return true
     }
