@@ -1,0 +1,228 @@
+import AppKit
+import MagpieCore
+import SwiftData
+import Testing
+@testable import Magpie
+
+/// A folder of its own for each test, removed afterwards.
+final class TemporaryFolder {
+    let url = FileManager.default.temporaryDirectory.appending(path: "MagpieTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    /// Items stop working once their container is gone, so it has to last as long as the test.
+    var containers: [ModelContainer] = []
+    init() throws { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+    deinit { try? FileManager.default.removeItem(at: url) }
+}
+
+func samplePNG(width: Int = 900, height: Int = 600) -> Data {
+    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+                                  hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    return bitmap.representation(using: .png, properties: [:])!
+}
+
+@MainActor @Suite struct EditingTests {
+    let folder: TemporaryFolder
+    var files: ImageFiles { ImageFiles(folder: folder.url.appending(path: "Images")) }
+
+    init() throws { folder = try TemporaryFolder() }
+
+    private func items(_ container: ModelContainer) throws -> [Item] {
+        try container.mainContext.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
+    }
+
+    private func open() throws -> ModelContainer {
+        let container = try Storage.open(in: folder.url)
+        try CatalogImporter.importBundledCatalog(into: container.mainContext)
+        folder.containers.append(container)
+        return container
+    }
+
+    @Test func everyFieldSurvivesARelaunch() async throws {
+        do {
+            let container = try open()
+            let draft = ItemDraft(try items(container)[2], files: files)
+            #expect(!draft.hasChanges)
+            draft.fields.name = " New name "
+            draft.fields.brand = "New brand"
+            draft.fields.buyIn = .europe
+            draft.fields.category = "Shoes"
+            draft.fields.type = "Clogs"
+            draft.fields.url = "example.com/clogs"
+            draft.fields.recommendedBy = "Maya"
+            draft.fields.recommendedByURL = "https://example.com/post"
+            draft.fields.details = "Wooden"
+            draft.fields.notes = "Try them on"
+            draft.startEditingPrice()
+            draft.priceText = "40"
+            await draft.add(samplePNG())
+            #expect(draft.hasChanges)
+            // Save keeps a price that's still being typed.
+            #expect(draft.save())
+        }
+        folder.containers = []
+        let reopened = try items(open())
+        let item = reopened[2]
+        #expect(reopened.count == 104)
+        #expect(item.name == "New name" && item.brand == "New brand" && item.buyIn == .europe)
+        #expect(item.category == "Shoes" && item.type == "Clogs" && item.url == "https://example.com/clogs")
+        #expect(item.recommendedBy == "Maya" && item.recommendedByURL == "https://example.com/post")
+        #expect(item.details == "Wooden" && item.notes == "Try them on")
+        #expect(item.price?.details.originalAmount == 40 && item.price?.details.originalCurrency == "GBP")
+        #expect(item.price?.usd == Decimal(string: "51.10"))
+        #expect(item.images.count == 1 && item.images[0].isUploaded && item.imageChosen)
+        #expect(files.load(item.images[0].originalFile, small: true)?.width == 640)
+    }
+
+    @Test func problemsStopTheSave() throws {
+        let item = try items(open())[0]
+        let draft = ItemDraft(item, files: files)
+        draft.fields.name = "  "
+        #expect(!draft.save() && !draft.message.isEmpty)
+        draft.fields.name = "Fine"
+        draft.fields.url = "not a link"
+        #expect(!draft.save())
+        draft.fields.url = ""
+        draft.startEditingPrice()
+        draft.priceText = "lots"
+        #expect(!draft.save())
+        #expect(item.name == "The Towel" && item.url != nil)
+        draft.priceText = ""
+        #expect(draft.save())
+        #expect(item.price == nil && item.url == nil)
+    }
+
+    @Test func aNewCurrencyWaitsForConversion() throws {
+        let item = try items(open())[0]
+        let draft = ItemDraft(item, files: files)
+        draft.startEditingPrice()
+        draft.priceCurrency = "EUR"
+        draft.priceText = "33,50"
+        #expect(draft.save())
+        #expect(item.price?.usd == nil)
+        #expect(item.price.map { Prices.main($0.details) } == "€33.50")
+    }
+
+    @Test func choosingRemovingAndCancelling() async throws {
+        let item = try items(open())[0]
+        let first = ItemDraft(item, files: files)
+        await first.add(samplePNG())
+        await first.add(samplePNG())
+        #expect(first.save())
+        let (main, other) = (item.orderedImages[0].originalFile, item.orderedImages[1].originalFile)
+
+        let second = ItemDraft(item, files: files)
+        second.fields.mainPhoto = other
+        #expect(second.save())
+        #expect(item.orderedImages.map(\.originalFile) == [other, main])
+
+        let cancelled = ItemDraft(item, files: files)
+        await cancelled.add(samplePNG())
+        let upload = try #require(cancelled.fields.mainPhoto)
+        #expect(FileManager.default.fileExists(atPath: files.original(upload).path))
+        cancelled.discard()
+        #expect(!FileManager.default.fileExists(atPath: files.original(upload).path))
+
+        let third = ItemDraft(item, files: files)
+        third.remove(third.fields.photos[0])
+        #expect(third.save())
+        #expect(item.orderedImages.map(\.originalFile) == [main])
+        #expect(!FileManager.default.fileExists(atPath: files.original(other).path))
+        #expect(FileManager.default.fileExists(atPath: files.small(main).path))
+    }
+
+    @Test func aFileThatIsNotAnImageIsRefused() async throws {
+        let draft = ItemDraft(try items(open())[0], files: files)
+        await draft.add(Data("<html>".utf8))
+        #expect(draft.fields.photos.isEmpty && !draft.message.isEmpty)
+    }
+
+    @Test func droppedFilesAreRead() async throws {
+        let file = folder.url.appending(path: "drop.png")
+        try samplePNG().write(to: file)
+        #expect(await DroppedImage.data(from: NSItemProvider(object: file as NSURL)) == samplePNG())
+        let provider = NSItemProvider(item: samplePNG() as NSData, typeIdentifier: "public.png")
+        #expect(await DroppedImage.data(from: provider) == samplePNG())
+    }
+
+    @Test func aVersion1CollectionIsBackedUpAndMoved() throws {
+        let store = folder.url.appending(path: "Magpie.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV1.self)
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store))
+            let item = SchemaV1.Item(catalogID: "item-001", position: 0, name: "Edited by hand", category: "Shoes")
+            old.mainContext.insert(item)
+            item.price = SchemaV1.Price(PriceDetails(originalAmount: 5, originalCurrency: "USD", usd: 5))
+            old.mainContext.insert(SchemaV1.CatalogImport(date: .now, itemCount: 1, failures: []))
+            try old.mainContext.save()
+        }
+        let moved = try items(open())
+        #expect(moved.map(\.name) == ["Edited by hand"])
+        #expect(moved.first?.price?.usd == 5)
+        let backups = folder.url.appending(path: "Backups")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+        _ = try open()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+    }
+}
+
+@MainActor @Suite struct PhotoFetcherTests {
+    let folder: TemporaryFolder
+    let container: ModelContainer
+    init() throws {
+        folder = try TemporaryFolder()
+        container = try Storage.open(inMemory: true)
+    }
+
+    private func fetcher(status: Int? = 200, image: @escaping @Sendable (URL) async -> Data?) -> PhotoFetcher {
+        var fetcher = PhotoFetcher(context: container.mainContext)
+        fetcher.files = ImageFiles(folder: folder.url)
+        fetcher.pause = .zero
+        fetcher.pauseForSameShop = .zero
+        fetcher.page = { url in
+            var page = WebFetcher.Page()
+            page.status = status
+            page.finalURL = url.absoluteString
+            page.html = #"<script type="application/ld+json">{"@type":"Product","name":"Shop name","image":["/a.png","/tiny.png","/b.png"],"offers":{"price":"99","priceCurrency":"EUR"}}</script>"#
+            return page
+        }
+        fetcher.image = image
+        return fetcher
+    }
+
+    private func addItem() throws -> Item {
+        let item = Item(catalogID: "x", position: 0, name: "My name", category: "Home", url: "https://shop.example/x")
+        container.mainContext.insert(item)
+        try container.mainContext.save()
+        return item
+    }
+
+    @Test func takesPhotosAndNothingElse() async throws {
+        let item = try addItem()
+        try await fetcher { $0.lastPathComponent == "tiny.png" ? samplePNG(width: 10, height: 10) : samplePNG() }.run()
+        #expect(item.orderedImages.map(\.sourceURL) == ["https://shop.example/a.png", "https://shop.example/b.png"])
+        #expect(item.name == "My name" && item.price == nil && item.photosTried != nil)
+        // Never asked twice, even after the photos are gone.
+        item.images = []
+        try await fetcher { _ in Issue.record("Asked again"); return nil }.run()
+    }
+
+    @Test func leavesAnUploadedImageAlone() async throws {
+        let container = container
+        let item = try addItem()
+        let files = ImageFiles(folder: folder.url)
+        try await fetcher { _ in
+            await MainActor.run {
+                guard let item = try? container.mainContext.fetch(FetchDescriptor<Item>()).first else { return }
+                if item.images.isEmpty { item.images.append(ItemImage(originalFile: "mine.png", order: 0, isUploaded: true)) }
+            }
+            return samplePNG()
+        }.run()
+        #expect(item.images.map(\.originalFile) == ["mine.png"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.path) == ["Small"])
+    }
+
+    @Test(arguments: [nil, 503, 429]) func triesAgainLaterWhenTheShopWasNotReached(status: Int?) async throws {
+        let item = try addItem()
+        try await fetcher(status: status) { _ in nil }.run()
+        #expect(item.photosTried == nil)
+    }
+}

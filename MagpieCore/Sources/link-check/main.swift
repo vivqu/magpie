@@ -7,12 +7,7 @@ import MagpieCore
 //
 // A page that's already in the folder is read from there, so a parser change can be checked without asking the shop again.
 
-struct Page: Codable {
-    var status: Int?
-    var finalURL: String?
-    var error: String?
-    var html = ""
-}
+typealias Page = WebFetcher.Page
 
 struct Outcome {
     let item: CatalogItem
@@ -39,26 +34,7 @@ guard arguments.count == 4 else {
 let folder = URL(filePath: arguments[3])
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-let configuration = URLSessionConfiguration.ephemeral
-configuration.timeoutIntervalForRequest = 20
-configuration.timeoutIntervalForResource = 45
-configuration.httpAdditionalHeaders = [
-    "User-Agent": "Mozilla/5.0 (compatible; ProductPageReader/1.0)",
-    "Accept": "text/html,application/xhtml+xml",
-    "Accept-Language": "en",
-]
-let session = URLSession(configuration: configuration)
-
-func fetch(_ url: URL) async -> Page {
-    do {
-        let (data, response) = try await session.data(from: url)
-        return Page(status: (response as? HTTPURLResponse)?.statusCode, finalURL: response.url?.absoluteString,
-                    html: String(decoding: data.prefix(10_000_000), as: UTF8.self))
-    } catch {
-        return Page(error: (error as? URLError)?.localizedDescription ?? "Request failed")
-    }
-}
-
+let fetcher = WebFetcher()
 let catalog = Catalog.parse(try String(contentsOf: URL(filePath: arguments[1]), encoding: .utf8))
 let links = catalog.items.compactMap { item in item.url.flatMap { URL(string: $0) }.map { (item, $0) } }
 var lastVisit: [String: ContinuousClock.Instant] = [:]
@@ -73,17 +49,16 @@ for (item, url) in links {
         // One at a time, and at least five seconds between visits to the same shop.
         let host = url.host() ?? ""
         if let last = lastVisit[host] { try await Task.sleep(until: last + .seconds(5)) }
-        page = await fetch(url)
+        page = await fetcher.page(url)
         lastVisit[host] = .now
         try JSONEncoder().encode(page).write(to: file)
         try await Task.sleep(for: .milliseconds(500))
     }
     let finalURL = page.finalURL.flatMap { URL(string: $0) } ?? url
-    let ok = page.status.map { (200..<300).contains($0) } ?? false
     let outcome = Outcome(
         item: item, url: url, page: page,
-        sources: ok ? ProductPage.readBySource(html: page.html, url: finalURL) : [],
-        details: ok ? ProductPage.read(html: page.html, url: finalURL) : ProductDetails())
+        sources: page.isOK ? ProductPage.readBySource(html: page.html, url: finalURL) : [],
+        details: page.isOK ? ProductPage.read(html: page.html, url: finalURL) : ProductDetails())
     outcomes.append(outcome)
     print("\(item.id) \(outcome.shop): \(outcome.problem ?? "ok") | \(outcome.details.name ?? "-") | "
         + "\(outcome.details.price.map { "\($0)" } ?? "-") \(outcome.details.currency ?? "-") | \(outcome.details.imageURLs.count) images")

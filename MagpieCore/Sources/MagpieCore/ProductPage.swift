@@ -45,6 +45,7 @@ public enum ProductPage {
     public static func read(html: String, url: URL) -> ProductDetails {
         let sources = readBySource(html: html, url: url)
         var result = sources.reduce(ProductDetails()) { $0.filled(from: $1.details) }
+        result.imageURLs = uniqueImages(sources.flatMap(\.details.imageURLs))
         // Some shops write JSON-LD prices in cents, or name the shop's home currency beside a converted price.
         // When another source has the same amount, it settles the scale and the currency.
         if sources.first?.source == .jsonLD, let price = result.price {
@@ -71,6 +72,25 @@ public enum ProductPage {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let product = root["product"] as? [String: Any] else { return ProductDetails() }
         return shopifyProduct(product, inCents: false, base: url)
+    }
+
+    /// The same photo often appears more than once, in different sizes.
+    static func uniqueImages(_ urls: [URL]) -> [URL] {
+        var seen: Set<String> = []
+        return urls.map(fullSize).filter {
+            // Without a file name to go by, compare the whole address.
+            seen.insert($0.pathExtension.isEmpty ? $0.absoluteString : $0.lastPathComponent.lowercased()).inserted
+        }
+    }
+
+    /// Shopify makes smaller and cropped copies on request. This asks for the whole photo, up to 2000 wide.
+    static func fullSize(_ url: URL) -> URL {
+        guard url.host() == "cdn.shopify.com" || url.path().contains("/cdn/shop/"),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
+        parts.path = parts.path.replacing(/_(\d+x\d*|x\d+|grande|large|medium|small|compact)(_crop_[a-z]+)?(@\dx)?(\.\w+)$/) { $0.4 }
+        parts.queryItems = (parts.queryItems ?? []).filter { !["width", "height", "crop"].contains($0.name) }
+            + [URLQueryItem(name: "width", value: "2000")]
+        return parts.url ?? url
     }
 
     // MARK: JSON-LD

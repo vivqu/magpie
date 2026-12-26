@@ -96,3 +96,23 @@ import Testing
         #expect(ProductPage.read(html: html, url: url).imageURLs.isEmpty)
     }
 }
+
+@Suite struct ImageLinkTests {
+    @Test func onlyPublicWebLinks() {
+        #expect(WebFetcher.publicLink(URL(string: "http://cdn.example.com/a.jpg")!)?.absoluteString == "https://cdn.example.com/a.jpg")
+        for bad in ["http://localhost/a.jpg", "http://192.168.1.1/a.jpg", "http://[::1]/a.jpg", "http://printer.local/a.jpg",
+                    "https://example.com:8080/a.jpg", "file:///a.jpg", "https://user@example.com/a.jpg", "http://router/a.jpg"] {
+            #expect(WebFetcher.publicLink(URL(string: bad)!) == nil, "\(bad)")
+        }
+    }
+
+    @Test func shopifyPhotosAreFullSizeAndNotRepeated() {
+        let urls = ["https://shop.example/cdn/shop/files/a_1200x630_crop_center.jpg?v=1", "https://cdn.shopify.com/s/files/a.jpg?v=1&width=100&crop=top",
+                    "https://shop.example/cdn/shop/files/b_grande.png", "https://other.example/c_100x100.jpg"].map { URL(string: $0)! }
+        #expect(ProductPage.uniqueImages(urls).map(\.absoluteString) == [
+            "https://shop.example/cdn/shop/files/a.jpg?v=1&width=2000",
+            "https://shop.example/cdn/shop/files/b.png?width=2000",
+            "https://other.example/c_100x100.jpg",
+        ])
+    }
+}

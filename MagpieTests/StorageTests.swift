@@ -9,7 +9,7 @@ import Testing
     var context: ModelContext { container.mainContext }
 
     static let bandCounts: [PriceBand: Int] = [
-        .under50: 17, .from50: 18, .from100: 25, .from250: 9, .from500: 9, .noPrice: 26
+        .under50: 17, .from50: 18, .from100: 25, .from250: 9, .from500: 9
     ]
     static let clothes100To250UK = 2
 
@@ -55,7 +55,7 @@ import Testing
     @Test func filterCounts() throws {
         _ = try importCatalog()
         let all = try items()
-        func count(_ filter: ItemFilter) -> Int { all.count(where: filter.includes) }
+        func count(_ filter: ItemFilter) -> Int { filter.apply(to: all).count }
 
         let categories = [
             "Clothes": 39, "Home": 26, "Jewelry": 16, "Beauty": 11, "Shoes": 4,
@@ -67,6 +67,18 @@ import Testing
         #expect(count(ItemFilter(buyIn: .uk)) == 8)
         #expect(count(ItemFilter(buyIn: .europe)) == 5)
         #expect(count(ItemFilter(category: "Clothes", price: .from100, buyIn: .uk)) == Self.clothes100To250UK)
+    }
+
+    /// Nothing in the catalog is tagged USA, so this uses made-up items.
+    @Test func usaFilter() throws {
+        let lamp = Item(position: 0, name: "Lamp", category: "Home", buyIn: .usa)
+        let mug = Item(position: 1, name: "Mug", category: "Home", buyIn: .uk)
+        let rug = Item(position: 2, name: "Rug", category: "Home")
+        #expect(ItemFilter(buyIn: .usa).apply(to: [lamp, mug, rug]).map(\.name) == ["Lamp"])
+        #expect(ItemFilter(buyIn: .uk).apply(to: [lamp, mug, rug]).map(\.name) == ["Mug"])
+        #expect(ItemFilter().apply(to: [lamp, mug, rug]).count == 3)
+        #expect(lamp.buyIn.tag == "US" && lamp.buyIn.label == "USA")
+        #expect(BuyIn.allCases.map(\.label) == ["Anywhere", "UK", "Europe", "USA"])
     }
 
     @Test func deletingAnItemRemovesItsPriceImagesAndLinks() throws {
@@ -86,5 +98,29 @@ import Testing
         #expect(try context.fetchCount(FetchDescriptor<Price>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<ItemImage>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<ItemLink>()) == 0)
+    }
+}
+
+@MainActor @Suite struct SortTests {
+    @Test func catalogSortsByDollars() throws {
+        let container = try Storage.open(inMemory: true)
+        _ = try CatalogImporter.importBundledCatalog(into: container.mainContext)
+        let items = try container.mainContext.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
+
+        let low = ItemFilter(priceOrder: .lowToHigh).apply(to: items)
+        let high = ItemFilter(priceOrder: .highToLow).apply(to: items)
+        #expect(low.count == 104 && high.count == 104)
+        #expect(low.first?.price?.usd == 10 && high.first?.price?.usd == 2814)
+        let prices = low.compactMap { $0.price?.usd }
+        #expect(prices == prices.sorted())
+        // The 26 without a price are last both ways, in the collection's order.
+        let unpriced = items.filter { $0.price == nil }.map(\.catalogID)
+        #expect(low.suffix(26).map(\.catalogID) == unpriced && high.suffix(26).map(\.catalogID) == unpriced)
+
+        let both = ItemFilter(price: .from500, priceOrder: .lowToHigh)
+        #expect(both.apply(to: items).count == 9)
+        #expect(both.priceLabel == "$500 and up, low to high")
+        #expect(ItemFilter(priceOrder: .highToLow).priceLabel == "Any, high to low")
+        #expect(ItemFilter().apply(to: items).map(\.catalogID) == items.map(\.catalogID))
     }
 }

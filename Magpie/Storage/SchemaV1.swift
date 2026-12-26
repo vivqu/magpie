@@ -1,0 +1,128 @@
+import Foundation
+import MagpieCore
+import SwiftData
+
+/// The first shape of the stored data, kept only so an older collection can still be opened. Never change it.
+enum SchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
+    static let models: [any PersistentModel.Type] = [
+        Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
+    ]
+
+    @Model
+    final class Item {
+        /// The id from catalog.csv. Nil for items added in the app.
+        var catalogID: String?
+        /// Position in the collection. The import follows the order of the file.
+        var position: Int
+        var name: String
+        var brand: String
+        var category: String
+        var type: String
+        var url: String?
+        var details: String
+        var notes: String
+        var recommendedBy: String
+        var recommendedByURL: String?
+        private(set) var buyInValue: String
+        /// Nil when nobody knows, as for everything in the first import.
+        var dateAdded: Date?
+
+        @Relationship(deleteRule: .cascade, inverse: \Price.item) var price: Price?
+        @Relationship(deleteRule: .cascade, inverse: \ItemImage.item) var images: [ItemImage] = []
+        @Relationship(deleteRule: .cascade, inverse: \ItemLink.from) var linksOut: [ItemLink] = []
+        @Relationship(deleteRule: .cascade, inverse: \ItemLink.to) var linksIn: [ItemLink] = []
+
+        var buyIn: BuyIn {
+            get { BuyIn(rawValue: buyInValue) ?? .anywhere }
+            set { buyInValue = newValue.rawValue }
+        }
+
+        init(
+            catalogID: String? = nil, position: Int, name: String, brand: String = "", category: String, type: String = "",
+            url: String? = nil, details: String = "", notes: String = "", recommendedBy: String = "",
+            recommendedByURL: String? = nil, buyIn: BuyIn = .anywhere, dateAdded: Date? = nil
+        ) {
+            self.catalogID = catalogID
+            self.position = position
+            self.name = name
+            self.brand = brand
+            self.category = category
+            self.type = type
+            self.url = url
+            self.details = details
+            self.notes = notes
+            self.recommendedBy = recommendedBy
+            self.recommendedByURL = recommendedByURL
+            self.buyInValue = buyIn.rawValue
+            self.dateAdded = dateAdded
+        }
+    }
+
+    @Model
+    final class Price {
+        var originalAmount: Decimal
+        var originalCurrency: String
+        var exchangeRate: Decimal?
+        /// yyyy-MM-dd
+        var rateDay: String?
+        var usd: Decimal
+        var item: Item?
+
+        init(_ details: PriceDetails) {
+            originalAmount = details.originalAmount
+            originalCurrency = details.originalCurrency
+            exchangeRate = details.exchangeRate
+            rateDay = details.rateDay
+            usd = details.usd ?? 0
+        }
+    }
+
+    /// The files themselves live in the app's Images folder. Only their names are stored here.
+    @Model
+    final class ItemImage {
+        var originalFile: String
+        var cutoutFile: String?
+        var sourceURL: String?
+        var order: Int
+        var isGenerated: Bool
+        var item: Item?
+
+        init(originalFile: String, cutoutFile: String? = nil, sourceURL: String? = nil, order: Int, isGenerated: Bool = false) {
+            self.originalFile = originalFile
+            self.cutoutFile = cutoutFile
+            self.sourceURL = sourceURL
+            self.order = order
+            self.isGenerated = isGenerated
+        }
+    }
+
+    /// A link between two related items.
+    @Model
+    final class ItemLink {
+        var madeByMaggie: Bool
+        var from: Item?
+        var to: Item?
+
+        init(from: Item, to: Item, madeByMaggie: Bool) {
+            self.from = from
+            self.to = to
+            self.madeByMaggie = madeByMaggie
+        }
+    }
+
+    /// Marks that the catalog has been imported, so it never runs again on the same storage.
+    @Model
+    final class CatalogImport {
+        var date: Date
+        var itemCount: Int
+        /// One line for each row that was left out.
+        var failures: [String]
+
+        init(date: Date, itemCount: Int, failures: [String]) {
+            self.date = date
+            self.itemCount = itemCount
+            self.failures = failures
+        }
+    }
+}

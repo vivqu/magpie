@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import SwiftData
 
@@ -6,12 +7,39 @@ enum Storage {
     static var folder: URL { .applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory) }
 
     static func open(inMemory: Bool = false) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV1.self)
-        guard !inMemory else {
-            return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
-        }
+        guard inMemory else { return try open(in: folder) }
+        let schema = Schema(versionedSchema: SchemaV2.self)
+        return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
+    }
+
+    static func open(in folder: URL) throws -> ModelContainer {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = folder.appending(path: "Magpie.store")
+        try backUpBeforeMigration(store, in: folder)
+        let schema = Schema(versionedSchema: SchemaV2.self)
         return try ModelContainer(
-            for: schema, configurations: ModelConfiguration(schema: schema, url: folder.appending(path: "Magpie.store")))
+            for: schema, migrationPlan: MigrationPlan.self, configurations: ModelConfiguration(schema: schema, url: store))
+    }
+
+    /// Copies the collection to Backups when this version of the app is about to change its shape.
+    private static func backUpBeforeMigration(_ store: URL, in folder: URL) throws {
+        let files = FileManager.default
+        guard files.fileExists(atPath: store.path) else { return }
+        let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: store)
+        let versions = (metadata[NSStoreModelVersionIdentifiersKey] as? [String]) ?? []
+        let current = SchemaV2.versionIdentifier
+        guard !versions.contains("\(current.major).\(current.minor).\(current.patch)") else { return }
+
+        let stamp = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash)
+            .time(includingFractionalSeconds: false).timeSeparator(.omitted))
+        let backup = folder.appending(path: "Backups/\(stamp) from version \(versions.first ?? "unknown")", directoryHint: .isDirectory)
+        try files.createDirectory(at: backup, withIntermediateDirectories: true)
+        // Recent changes can still be in the files beside the store.
+        for ending in ["", "-wal", "-shm"] {
+            let file = URL(filePath: store.path + ending)
+            if files.fileExists(atPath: file.path) {
+                try files.copyItem(at: file, to: backup.appending(path: file.lastPathComponent))
+            }
+        }
     }
 }

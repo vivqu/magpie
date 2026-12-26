@@ -11,6 +11,7 @@ struct MagpieApp: App {
             Group {
                 if let container = startup.container {
                     MainWindow().modelContainer(container)
+                        .task { await startup.fetchPhotos() }
                 } else {
                     Theme.Colors.paper
                 }
@@ -36,9 +37,11 @@ final class Startup {
     private(set) var message = ""
     var hasMessage = false
 
+    // Tests run inside the app, and must never touch the real collection or contact a shop.
+    private let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    private var isFetchingPhotos = false
+
     init() {
-        // Tests run inside the app, and must never touch the real collection.
-        let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         do {
             let container = try Storage.open(inMemory: isTesting)
             self.container = container
@@ -49,6 +52,14 @@ final class Startup {
         } catch {
             show("Magpie couldn’t open your collection. \(error.localizedDescription)")
         }
+    }
+
+    func fetchPhotos() async {
+        guard !isTesting, !isFetchingPhotos, let container else { return }
+        isFetchingPhotos = true
+        // Photos are a nicety. A failure leaves the placeholder, and the rest is tried the next time the app opens.
+        try? await PhotoFetcher(context: container.mainContext).run()
+        isFetchingPhotos = false
     }
 
     private func show(_ text: String) {

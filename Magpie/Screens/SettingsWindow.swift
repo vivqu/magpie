@@ -24,12 +24,6 @@ struct SettingsWindow: View {
     }
 }
 
-private struct RowLine: View {
-    var body: some View {
-        Theme.Colors.line.frame(height: Theme.Size.line)
-    }
-}
-
 private struct ClaudeKeyRow: View {
     @State private var isSaved = false
     @State private var isReplacing = false

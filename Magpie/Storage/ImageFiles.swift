@@ -1,0 +1,66 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// The image files. Each original is kept as it came, with a small copy beside it for grids and photo rows.
+struct ImageFiles: Sendable {
+    static let shared = ImageFiles(folder: Storage.folder.appending(path: "Images", directoryHint: .isDirectory))
+
+    static let smallSide = 640
+    static let fullSide = 2000
+
+    let folder: URL
+
+    func original(_ name: String) -> URL { folder.appending(path: name) }
+    func small(_ name: String) -> URL { folder.appending(path: "Small/\(name)") }
+
+    /// Checks that the data really is an image, then saves it. Returns the new file's name, or nil.
+    func save(_ data: Data, minimumSide: Int = 1) throws -> String? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let typeName = CGImageSourceGetType(source) as String?, let type = UTType(typeName), type.conforms(to: .image),
+              let ending = type.preferredFilenameExtension,
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = info[kCGImagePropertyPixelWidth] as? Int, let height = info[kCGImagePropertyPixelHeight] as? Int,
+              min(width, height) >= minimumSide, width <= 20_000, height <= 20_000, width * height <= 100_000_000,
+              let copy = Self.scaled(source, to: Self.smallSide) else { return nil }
+
+        let name = "\(UUID().uuidString).\(ending)"
+        try FileManager.default.createDirectory(at: folder.appending(path: "Small"), withIntermediateDirectories: true)
+        // The small copy keeps the same name whatever its format. Readers go by its contents.
+        let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(copy.alphaInfo)
+        let format: UTType = isOpaque ? .jpeg : .png
+        guard let destination = CGImageDestinationCreateWithURL(small(name) as CFURL, format.identifier as CFString, 1, nil)
+        else { throw CocoaError(.fileWriteUnknown) }
+        CGImageDestinationAddImage(destination, copy, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+        do {
+            try data.write(to: original(name), options: .atomic)
+        } catch {
+            delete(name)
+            throw error
+        }
+        return name
+    }
+
+    func delete(_ name: String) {
+        try? FileManager.default.removeItem(at: original(name))
+        try? FileManager.default.removeItem(at: small(name))
+    }
+
+    /// Reads an image no larger than it needs to be on screen.
+    func load(_ name: String, small isSmall: Bool) -> CGImage? {
+        let url = isSmall ? small(name) : original(name)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return Self.scaled(source, to: isSmall ? Self.smallSide : Self.fullSide)
+    }
+
+    private static func scaled(_ source: CGImageSource, to side: Int) -> CGImage? {
+        CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: side,
+        ] as CFDictionary)
+    }
+}

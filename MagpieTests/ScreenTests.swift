@@ -11,7 +11,7 @@ import Testing
         (ItemFilter(), 104),
         (ItemFilter(category: "Clothes"), 39),
         (ItemFilter(price: .under50), 17),
-        (ItemFilter(price: .noPrice), 26),
+        (ItemFilter(price: .from500, priceOrder: .highToLow), 9),
         (ItemFilter(buyIn: .uk), 8),
         (ItemFilter(buyIn: .europe), 5),
     ])

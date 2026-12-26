@@ -1,25 +1,68 @@
 import SwiftUI
 
-enum Screen: Hashable {
-    case explore, all, add
-}
-
 struct MainWindow: View {
+    enum Screen: Hashable { case explore, all, add }
+
     @State private var screen = Screen.all
+    @State private var openItem: Item?
+    @State private var draft: ItemDraft?
+    /// Where to go once Vivian has decided about unsaved changes.
+    @State private var nextScreen: Screen?
+
+    private var isAllShowing: Bool { screen == .all && openItem == nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            (screen == .all ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
-            switch screen {
-            case .explore: PlaceholderScreen(text: "Explore comes in milestone 4.")
-            case .all: AllScreen()
-            case .add: PlaceholderScreen(text: "Adding from a link comes in milestone 3.")
+            (isAllShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
+            ZStack {
+                // Stays in place under an open item, so going back keeps the filters and the scroll position.
+                AllScreen { openItem = $0 }
+                    .opacity(isAllShowing ? 1 : 0)
+                    .allowsHitTesting(isAllShowing)
+                    .accessibilityHidden(!isAllShowing)
+                if let draft {
+                    EditPage(draft: draft) { self.draft = nil }
+                } else if let openItem {
+                    ItemPage(item: openItem, goBack: { self.openItem = nil }, edit: { draft = ItemDraft(openItem) })
+                        .id(openItem.persistentModelID)
+                } else if screen == .explore {
+                    PlaceholderScreen(text: "Explore comes in milestone 4.")
+                } else if screen == .add {
+                    PlaceholderScreen(text: "Adding from a link comes in milestone 3.")
+                }
             }
         }
         .background(Theme.Colors.paper)
         .toolbar { header }
         .toolbarBackground(Theme.Colors.paper, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+        .confirmationDialog(
+            "Save your changes?", isPresented: Binding(get: { nextScreen != nil }, set: { if !$0 { nextScreen = nil } })
+        ) {
+            Button("Save") { if draft?.save() == true { leave() } }
+            Button("Don’t save", role: .destructive) {
+                draft?.discard()
+                leave()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func go(to target: Screen) {
+        if let draft, draft.hasChanges {
+            nextScreen = target
+        } else {
+            draft?.discard()
+            nextScreen = target
+            leave()
+        }
+    }
+
+    private func leave() {
+        if let nextScreen { screen = nextScreen }
+        nextScreen = nil
+        openItem = nil
+        draft = nil
     }
 
     @ToolbarContentBuilder private var header: some ToolbarContent {
@@ -31,7 +74,7 @@ struct MainWindow: View {
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .primaryAction) {
-            Button { screen = .add } label: {
+            Button { go(to: .add) } label: {
                 Image(systemName: "plus")
                     .font(Theme.Fonts.plusIcon)
                     .foregroundStyle(Theme.Colors.ink)
@@ -45,8 +88,8 @@ struct MainWindow: View {
     }
 
     private func tab(_ title: String, _ target: Screen) -> some View {
-        let isSelected = screen == target
-        return Button { screen = target } label: {
+        let isSelected = screen == target && openItem == nil
+        return Button { go(to: target) } label: {
             // The hidden bold copy keeps the tabs from shifting when the selection changes.
             Text(title).font(Theme.Fonts.controlSelected).hidden()
                 .overlay {

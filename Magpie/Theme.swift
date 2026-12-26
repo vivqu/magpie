@@ -7,6 +7,8 @@ enum Theme {
         static let paper = Color(hex: 0xFFFFFF)
         static let tile = Color(hex: 0xF4F4F6)
         static let line = Color(hex: 0xD6D6DA)
+        /// Behind the large image in Edit.
+        static let imageArea = Color(hex: 0xECECEF)
         static let edge = Color(hex: 0x8D8D92)
         static let inkSoft = Color(hex: 0x5F5F64)
         static let ink = Color(hex: 0x1D1D1F)
@@ -14,6 +16,9 @@ enum Theme {
 
     enum Fonts {
         static let price = Font.system(size: 18).monospacedDigit()
+        static let title = Font.system(size: 30, weight: .semibold)
+        static let itemPrice = Font.system(size: 20).monospacedDigit()
+        static let formPrice = Font.system(size: 20, weight: .semibold).monospacedDigit()
         static let body = Font.system(size: 15)
         static let filterLabel = Font.system(size: 17)
         static let filterValue = Font.system(size: 17, weight: .semibold)
@@ -22,6 +27,7 @@ enum Theme {
         static let caption = Font.system(size: 13)
         static let tag = Font.system(size: 11, weight: .semibold)
         static let plusIcon = Font.system(size: 18)
+        static let backIcon = Font.system(size: 16, weight: .medium)
         static let chevronIcon = Font.system(size: 12, weight: .semibold)
     }
 
@@ -32,17 +38,29 @@ enum Theme {
         static let l: CGFloat = 16
         static let xl: CGFloat = 20
         static let xxl: CGFloat = 28
+        static let form: CGFloat = 40
+        static let section: CGFloat = 56
     }
 
     enum Size {
         static let window = CGSize(width: 1280, height: 800)
         static let minimumWindow = CGSize(width: 900, height: 600)
         static let line: CGFloat = 1
+        /// Around the photo that's showing, and a field being typed in.
+        static let outline: CGFloat = 2
+        static let button: CGFloat = 44
         static let filterBar: CGFloat = 60
         static let cellHeight: CGFloat = 283
         /// Gives five columns at 1280, more in a wider window and fewer in a narrower one.
         static let minimumCellWidth: CGFloat = 230
         static let placeholder: CGFloat = 120
+        static let cellImage = CGSize(width: 200, height: 160)
+        static let detailsColumn: CGFloat = 364
+        static let missingImage = CGSize(width: 360, height: 440)
+        static let photoTile = CGSize(width: 68, height: 78)
+        static let formLabel: CGFloat = 144
+        static let formRow: CGFloat = 52
+        static let priceField: CGFloat = 34
         static let settingsWidth: CGFloat = 660
         static let settingsLabel: CGFloat = 150
     }

@@ -66,10 +66,55 @@ import Testing
 
     @Test func everyPriceFallsInExactlyOneBand() throws {
         let bands = PriceBand.allCases.filter { $0 != .any }
-        for item in try CatalogTests.realCatalog().items {
-            #expect(bands.count { $0.contains(item.price?.usd) } == 1)
+        for item in try CatalogTests.realCatalog().items where item.price != nil {
+            #expect(bands.count { $0.contains(item.price) } == 1)
         }
-        #expect(PriceBand.from50.contains(50) && !PriceBand.from50.contains(100))
-        #expect(PriceBand.from500.contains(500) && !PriceBand.under50.contains(nil))
+        func usd(_ amount: Decimal) -> PriceDetails { PriceDetails(originalAmount: amount, originalCurrency: "USD", usd: amount) }
+        #expect(PriceBand.from50.contains(usd(50)) && !PriceBand.from50.contains(usd(100)))
+        #expect(PriceBand.from500.contains(usd(500)))
+        #expect(PriceBand.allCases.filter { $0.contains(nil) } == [.any])
+        let unconverted = PriceDetails(originalAmount: 20, originalCurrency: "GBP", usd: nil)
+        #expect(PriceBand.allCases.filter { $0.contains(unconverted) } == [.any])
+    }
+
+    @Test func editingAPrice() {
+        let old = PriceDetails(originalAmount: 245, originalCurrency: "GBP", exchangeRate: Decimal(string: "1.2775"),
+                               rateDay: "2026-12-24", usd: Decimal(string: "312.99"))
+        #expect(Prices.main(old) == "$313")
+        #expect(Prices.conversionNote(old) == "£245 at 1.2775, 24 Dec")
+
+        let cheaper = Prices.edited(old, amount: 223, currency: "GBP")
+        #expect(Prices.main(cheaper) == "$285")
+        #expect(Prices.conversionNote(cheaper) == "£223 at 1.2775, 24 Dec")
+
+        let euros = Prices.edited(old, amount: Decimal(string: "33.5")!, currency: "EUR")
+        #expect(euros.usd == nil && euros.exchangeRate == nil)
+        #expect(Prices.main(euros) == "€33.50")
+
+        let dollars = Prices.edited(old, amount: 268, currency: "USD")
+        #expect(dollars.usd == 268 && Prices.conversionNote(dollars) == nil)
+        #expect(Prices.edited(old, amount: 245, currency: "GBP") == old)
+    }
+
+    @Test func typedPrices() {
+        #expect(Prices.typed("1,299") == 1299)
+        #expect(Prices.typed("£33.50") == Decimal(string: "33.5"))
+        for bad in ["", "about 20", "-5", "0", "."] { #expect(Prices.typed(bad) == nil) }
+    }
+}
+
+@Suite struct SortingTests {
+    @Test func noPriceStaysLastAndTiesKeepTheirOrder() {
+        let items: [(String, Decimal?)] = [("a", 50), ("none1", nil), ("b", 20), ("c", 50), ("none2", nil), ("d", 100)]
+        #expect(PriceOrder.lowToHigh.sorted(items) { $0.1 }.map(\.0) == ["b", "a", "c", "d", "none1", "none2"])
+        #expect(PriceOrder.highToLow.sorted(items) { $0.1 }.map(\.0) == ["d", "a", "c", "b", "none1", "none2"])
+    }
+}
+
+@Suite struct WebLinkTests {
+    @Test func tidying() {
+        #expect(WebLink.tidy(" example.com/a ") == "https://example.com/a")
+        #expect(WebLink.tidy("http://example.com") == "http://example.com")
+        for bad in ["", "hello", "javascript:alert(1)", "file:///etc/passwd", "two words.com"] { #expect(WebLink.tidy(bad) == nil, "\(bad)") }
     }
 }

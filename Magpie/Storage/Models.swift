@@ -2,15 +2,15 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-typealias Item = SchemaV1.Item
-typealias Price = SchemaV1.Price
-typealias ItemImage = SchemaV1.ItemImage
-typealias ItemLink = SchemaV1.ItemLink
-typealias CatalogImport = SchemaV1.CatalogImport
+typealias Item = SchemaV2.Item
+typealias Price = SchemaV2.Price
+typealias ItemImage = SchemaV2.ItemImage
+typealias ItemLink = SchemaV2.ItemLink
+typealias CatalogImport = SchemaV2.CatalogImport
 
-/// The first shape of the stored data. A later change gets its own version and a migration from this one.
-enum SchemaV1: VersionedSchema {
-    static let versionIdentifier = Schema.Version(1, 0, 0)
+/// The current shape of the stored data. Once a version is in use, a change gets a new version and a step in MigrationPlan.
+enum SchemaV2: VersionedSchema {
+    static let versionIdentifier = Schema.Version(2, 0, 0)
     static let models: [any PersistentModel.Type] = [
         Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
     ]
@@ -33,11 +33,18 @@ enum SchemaV1: VersionedSchema {
         private(set) var buyInValue: String
         /// Nil when nobody knows, as for everything in the first import.
         var dateAdded: Date?
+        /// When the item's page was last asked for photos. Nil means never, so it's only done once.
+        var photosTried: Date?
+        /// True once Vivian has uploaded an image or picked which one goes first.
+        var imageChosen: Bool = false
 
         @Relationship(deleteRule: .cascade, inverse: \Price.item) var price: Price?
+        /// In no particular order. Use orderedImages.
         @Relationship(deleteRule: .cascade, inverse: \ItemImage.item) var images: [ItemImage] = []
         @Relationship(deleteRule: .cascade, inverse: \ItemLink.from) var linksOut: [ItemLink] = []
         @Relationship(deleteRule: .cascade, inverse: \ItemLink.to) var linksIn: [ItemLink] = []
+
+        var orderedImages: [ItemImage] { images.sorted { $0.order < $1.order } }
 
         var buyIn: BuyIn {
             get { BuyIn(rawValue: buyInValue) ?? .anywhere }
@@ -72,8 +79,14 @@ enum SchemaV1: VersionedSchema {
         var exchangeRate: Decimal?
         /// yyyy-MM-dd
         var rateDay: String?
-        var usd: Decimal
+        /// Nil until the price has been converted.
+        var usd: Decimal?
         var item: Item?
+
+        var details: PriceDetails {
+            PriceDetails(originalAmount: originalAmount, originalCurrency: originalCurrency,
+                         exchangeRate: exchangeRate, rateDay: rateDay, usd: usd)
+        }
 
         init(_ details: PriceDetails) {
             originalAmount = details.originalAmount
@@ -84,7 +97,7 @@ enum SchemaV1: VersionedSchema {
         }
     }
 
-    /// The files themselves live in the app's Images folder. Only their names are stored here.
+    /// The files themselves live in the app's Images folder, see ImageFiles. Only their names are stored here.
     @Model
     final class ItemImage {
         var originalFile: String
@@ -92,14 +105,18 @@ enum SchemaV1: VersionedSchema {
         var sourceURL: String?
         var order: Int
         var isGenerated: Bool
+        /// True for an image Vivian uploaded, false for one from the shop's page.
+        var isUploaded: Bool = false
         var item: Item?
 
-        init(originalFile: String, cutoutFile: String? = nil, sourceURL: String? = nil, order: Int, isGenerated: Bool = false) {
+        init(originalFile: String, cutoutFile: String? = nil, sourceURL: String? = nil, order: Int, isGenerated: Bool = false,
+             isUploaded: Bool = false) {
             self.originalFile = originalFile
             self.cutoutFile = cutoutFile
             self.sourceURL = sourceURL
             self.order = order
             self.isGenerated = isGenerated
+            self.isUploaded = isUploaded
         }
     }
 
@@ -131,4 +148,9 @@ enum SchemaV1: VersionedSchema {
             self.failures = failures
         }
     }
+}
+
+enum MigrationPlan: SchemaMigrationPlan {
+    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self]
+    static let stages: [MigrationStage] = [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)]
 }

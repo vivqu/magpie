@@ -6,10 +6,22 @@ struct ItemFilter: Hashable {
     /// Nil shows every category.
     var category: String?
     var price = PriceBand.any
+    /// Nil keeps the collection's own order.
+    var priceOrder: PriceOrder?
     var buyIn = BuyIn.anywhere
 
+    /// What the Price control shows: "Any", or "Any, low to high" when sorting is on.
+    var priceLabel: String {
+        [price.label, priceOrder?.label.lowercased()].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    func apply(to items: [Item]) -> [Item] {
+        let matching = items.filter(includes)
+        return priceOrder?.sorted(matching) { $0.price?.usd } ?? matching
+    }
+
     func includes(_ item: Item) -> Bool {
-        (category == nil || item.category == category) && price.contains(item.price?.usd) && buyIn.includes(item.buyIn)
+        (category == nil || item.category == category) && price.contains(item.price?.details) && buyIn.includes(item.buyIn)
     }
 }
 
@@ -18,18 +30,21 @@ struct AllScreen: View {
     @Query(sort: \Item.position) private var items: [Item]
     @State private var filter: ItemFilter
 
-    init(filter: ItemFilter = ItemFilter()) {
+    private let open: (Item) -> Void
+
+    init(filter: ItemFilter = ItemFilter(), open: @escaping (Item) -> Void = { _ in }) {
+        self.open = open
         _filter = State(initialValue: filter)
     }
 
     var body: some View {
-        let shown = items.filter(filter.includes)
+        let shown = filter.apply(to: items)
         VStack(spacing: 0) {
             FilterBar(filter: $filter, categories: Set(items.map(\.category)).sorted())
             if shown.isEmpty {
                 PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
             } else {
-                ItemGrid(items: shown)
+                ItemGrid(items: shown, open: open)
                     // A new set of results starts from the top.
                     .id(filter)
             }
@@ -48,8 +63,17 @@ private struct FilterBar: View {
                 ForEach(categories, id: \.self) { Text($0).tag(String?.some($0)) }
             }
             divider
-            FilterMenu(label: "Price", value: filter.price.label, selection: $filter.price) {
+            FilterMenu(label: "Price", value: filter.priceLabel, selection: $filter.price) {
                 ForEach(PriceBand.allCases) { Text($0.label).tag($0) }
+            } more: {
+                Divider()
+                Section("Sort by") {
+                    ForEach(PriceOrder.allCases) { order in
+                        // Choosing the checked one turns sorting off.
+                        Toggle(order.label, isOn: Binding(
+                            get: { filter.priceOrder == order }, set: { filter.priceOrder = $0 ? order : nil }))
+                    }
+                }
             }
             divider
             FilterMenu(label: "Buy in", value: filter.buyIn.label, selection: $filter.buyIn) {
@@ -68,17 +92,19 @@ private struct FilterBar: View {
     }
 }
 
-private struct FilterMenu<Selection: Hashable, Options: View>: View {
+private struct FilterMenu<Selection: Hashable, Options: View, More: View>: View {
     let label: String
     let value: String
     @Binding var selection: Selection
     @ViewBuilder let options: Options
+    @ViewBuilder var more: More
 
     var body: some View {
         Menu {
             Picker(label, selection: $selection) { options }
                 .pickerStyle(.inline)
                 .labelsHidden()
+            more
         } label: {
             HStack(spacing: Theme.Space.s) {
                 Text(label).font(Theme.Fonts.filterLabel)
@@ -101,8 +127,15 @@ private struct FilterMenu<Selection: Hashable, Options: View>: View {
     }
 }
 
+extension FilterMenu where More == EmptyView {
+    init(label: String, value: String, selection: Binding<Selection>, @ViewBuilder options: () -> Options) {
+        self.init(label: label, value: value, selection: selection, options: options, more: { EmptyView() })
+    }
+}
+
 private struct ItemGrid: View {
     let items: [Item]
+    let open: (Item) -> Void
 
     var body: some View {
         GeometryReader { proxy in
@@ -110,7 +143,8 @@ private struct ItemGrid: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
-                        ItemCell(item: item)
+                        Button { open(item) } label: { ItemCell(item: item) }
+                            .buttonStyle(.plain)
                             .overlay(alignment: .trailing) {
                                 // No line against the window's edge.
                                 if (index + 1) % count != 0 {
@@ -129,8 +163,7 @@ private struct ItemCell: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            MissingImage()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            picture.frame(maxWidth: .infinity, maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: Theme.Space.m) {
                     ViewThatFits(in: .horizontal) {
@@ -143,7 +176,7 @@ private struct ItemCell: View {
                 .font(Theme.Fonts.caption)
                 Spacer()
                 if let price = item.price {
-                    Text(Prices.wholeDollars(price.usd)).font(Theme.Fonts.price)
+                    Text(Prices.main(price.details)).font(Theme.Fonts.price)
                 }
             }
             .padding(.horizontal, Theme.Space.l)
@@ -153,43 +186,23 @@ private struct ItemCell: View {
         .foregroundStyle(Theme.Colors.ink)
         .frame(height: Theme.Size.cellHeight)
         .overlay(alignment: .bottom) { Theme.Colors.ink.frame(height: Theme.Size.line) }
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let file = item.orderedImages.first?.originalFile {
+            StoredImage(file: file)
+                .frame(width: Theme.Size.cellImage.width, height: Theme.Size.cellImage.height)
+                // Centered between the name and the price.
+                .offset(y: Theme.Space.m)
+        } else {
+            MissingImage().frame(width: Theme.Size.placeholder, height: Theme.Size.placeholder)
+        }
     }
 
     @ViewBuilder private var maker: some View {
         if !item.brand.isEmpty { Text(item.brand).lineLimit(2) }
         if let tag = item.buyIn.tag { TagLabel(text: tag) }
-    }
-}
-
-struct TagLabel: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(Theme.Fonts.tag)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .border(Theme.Colors.ink, width: Theme.Size.line)
-    }
-}
-
-/// Holds the space of an image that hasn't been found yet, drawn like the empty boxes in the mocks.
-struct MissingImage: View {
-    var body: some View {
-        Theme.Colors.tile
-            .overlay {
-                GeometryReader { proxy in
-                    Path { path in
-                        path.move(to: .zero)
-                        path.addLine(to: CGPoint(x: proxy.size.width, y: proxy.size.height))
-                        path.move(to: CGPoint(x: proxy.size.width, y: 0))
-                        path.addLine(to: CGPoint(x: 0, y: proxy.size.height))
-                    }
-                    .stroke(Theme.Colors.line, lineWidth: Theme.Size.line)
-                }
-            }
-            .frame(width: Theme.Size.placeholder, height: Theme.Size.placeholder)
-            .accessibilityHidden(true)
     }
 }
