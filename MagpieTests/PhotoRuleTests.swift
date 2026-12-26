@@ -53,6 +53,38 @@ import Testing
         #expect(await WallTile.all(in: container, files: files).map(\.photo.file) == [item.orderedImages[0].originalFile])
     }
 
+    @Test func ownPhotosFromTheAddPageComeAfterTheShops() async throws {
+        let (counter, own) = (Counter(), [samplePNG(width: 300, height: 100), samplePNG(width: 100, height: 300)])
+        let draft = ItemDraft(newIn: context, link: "https://shop.example/towel", files: files)
+        draft.startReading(with: reader { photos, _ in
+            await counter.add()
+            // Only the shop's photos are sent, once.
+            #expect(photos.count == 3)
+            return .success(Maggie.PhotoChoice(keep: [1]))
+        }, adding: own)
+        await draft.finishReading()
+        #expect(await counter.count == 1)
+        #expect(draft.fields.photos.map(\.isUploaded).suffix(2) == [true, true] && draft.fields.photos.dropLast(2).allSatisfy { !$0.isUploaded })
+        #expect(draft.fields.photos.suffix(2).map { files.shape($0.file).map { $0 > 1 } } == [true, false])
+        #expect(draft.save())
+
+        // The same link again: what's saved, then the new photos.
+        let again = ItemDraft(newIn: context, link: "https://shop.example/towel", files: files)
+        again.startReading(with: reader { _, _ in nil }, adding: own)
+        await again.finishReading()
+        #expect(again.duplicate === draft.item && again.fields.photos.count == draft.fields.photos.count + 2 && again.message == "You already saved this.")
+    }
+
+    @Test func ownPhotosStayWhenTheLinkCantBeRead() async throws {
+        let draft = ItemDraft(newIn: context, link: "https://shop.example/closed", files: files)
+        let closed = ShopReader(page: { WebFetcher.Page(status: 403, finalURL: $0.absoluteString, html: "") }, image: { _ in nil }, rate: { _ in nil }, ask: { _ in nil }, choose: { _, _ in nil })
+        draft.startReading(with: closed, adding: [samplePNG(), samplePNG(width: 100)])
+        await draft.finishReading()
+        #expect(draft.fields.photos.count == 2 && draft.isUnread && draft.message.hasPrefix("This shop’s page couldn’t be read."))
+        draft.fields.name = "Towel"
+        #expect(draft.save() && draft.item?.orderedImages.count == 2 && draft.item?.url == "https://shop.example/closed")
+    }
+
     @Test func aPhotoLeftOutCanBeAddedBeforeSaving() async throws {
         // Cancelling a new item leaves no files at all.
         let cancelled = await newDraft { _, _ in .success(Maggie.PhotoChoice(keep: [0])) }
@@ -283,4 +315,9 @@ private extension ImageFiles {
 
 private extension CGImageAlphaInfo {
     var isSeeThrough: Bool { ![.none, .noneSkipFirst, .noneSkipLast].contains(self) }
+}
+
+private actor Counter {
+    private(set) var count = 0
+    func add() { count += 1 }
 }

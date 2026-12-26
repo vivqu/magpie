@@ -14,6 +14,7 @@ struct MainWindow: View {
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
+    @State private var find = NewFind()
     @Environment(\.modelContext) private var context
     /// Where to go once Vivian has decided about unsaved changes.
     @State private var nextScreen: Screen?
@@ -42,7 +43,7 @@ struct MainWindow: View {
                     ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) }, open: { trail.append($0) })
                         .id(openItem.persistentModelID)
                 } else if screen == .add {
-                    AddPage(addLink: { add(link: $0) }, addPhotos: { photos in Task { await add(photos: photos) } })
+                    AddPage(find: find) { start(link: $0) }
                 }
             }
         }
@@ -67,6 +68,7 @@ struct MainWindow: View {
         ) {
             Button("Save") {
                 guard let draft, draft.save() else { return }
+                if draft.isNew { find.clear() }
                 findRelated(for: draft)
                 leave()
             }
@@ -78,16 +80,12 @@ struct MainWindow: View {
         }
     }
 
-    private func add(link: String) {
-        let new = ItemDraft(newIn: context, link: link)
-        new.startReading()
+    /// Goes on from the first add page. What's there stays until the item is saved.
+    private func start(link: String?) {
+        let new = ItemDraft(newIn: context, link: link ?? "")
+        let photos = find.photos.map(\.data)
+        if link != nil { new.startReading(adding: photos) } else { Task { await new.add(photos) } }
         draft = new
-    }
-
-    private func add(photos: [Data]) async {
-        let new = ItemDraft(newIn: context)
-        draft = new
-        await new.add(photos)
     }
 
     /// Goes on by itself after the save, so nothing waits for it.
@@ -101,6 +99,7 @@ struct MainWindow: View {
         if draft.isNew {
             screen = .all
             openItem = draft.item
+            if draft.item != nil { find.clear() }
             findRelated(for: draft)
         }
         self.draft = nil
@@ -109,6 +108,8 @@ struct MainWindow: View {
 
     private func open(_ item: Item, from draft: ItemDraft) {
         draft.discard()
+        // That link is dealt with. Photos that came with it stay on the add page.
+        find.link = ""
         self.draft = nil
         screen = .all
         openItem = item

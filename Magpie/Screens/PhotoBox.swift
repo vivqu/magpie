@@ -1,66 +1,168 @@
-import ImageIO
 import SwiftUI
 
-/// The box on the first add page. The magpie looks up at the link until a photo is dropped in, then peeks out from
-/// behind the box's left side.
+/// Where the photos on the first add page sit: one centered row, with a line of text under it.
+struct FindPlaces: Equatable {
+    /// How many photos show. The rest are counted at the end of the row.
+    static let most = 5
+    static let gap = Theme.Space.m
+    /// Beside five photos, for "+ 12 more".
+    static let moreWidth: CGFloat = 72
+
+    let photos: [CGRect]
+    /// Where the count goes, when some don't show.
+    let more: CGRect?
+    let hint: CGRect
+
+    /// `shapes` are every photo's width over its height, in order.
+    init(shapes: [CGFloat], in box: CGSize) {
+        let shown = shapes.prefix(Self.most)
+        let hasMore = shapes.count > shown.count
+        let gaps = Self.gap * CGFloat(max(shown.count - 1, 0))
+        let room = box.width - 2 * Theme.Space.m - gaps - (hasMore ? Self.gap + Self.moreWidth : 0)
+        func fit(_ shape: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGSize {
+            shape > width / height ? CGSize(width: width, height: width / shape) : CGSize(width: height * shape, height: height)
+        }
+        // Up to three have the height of one photo by itself, or less to fit. From four on, each has a square of its own.
+        var sizes = shown.map { fit($0, box.width / 2, box.height * 0.77) }
+        var slots = sizes.map(\.width)
+        if shown.count > 3 {
+            let side = min(Theme.Size.findTile, room / CGFloat(shown.count))
+            sizes = shown.map { fit($0, side, side) }
+            slots = shown.map { _ in side }
+        } else if slots.reduce(0, +) > room {
+            let scale = room / slots.reduce(0, +)
+            sizes = sizes.map { CGSize(width: $0.width * scale, height: $0.height * scale) }
+            slots = sizes.map(\.width)
+        }
+        let height = shown.count > 3 ? slots[0] : sizes.map(\.height).max() ?? 0
+        let width = slots.reduce(0, +) + gaps + (hasMore ? Self.gap + Self.moreWidth : 0)
+        let top = (box.height - height - Theme.Space.s - Theme.Size.hintLine) / 2
+        var x = (box.width - width) / 2
+        var frames: [CGRect] = []
+        for (size, slot) in zip(sizes, slots) {
+            frames.append(CGRect(x: x + (slot - size.width) / 2, y: top + (height - size.height) / 2, width: size.width, height: size.height))
+            x += slot + Self.gap
+        }
+        photos = frames
+        more = hasMore ? CGRect(x: x, y: top, width: Self.moreWidth, height: height) : nil
+        hint = CGRect(x: 0, y: top + height + Theme.Space.s, width: box.width, height: Theme.Size.hintLine)
+    }
+
+    /// The place nearest a photo that's being dragged.
+    func nearest(to x: CGFloat) -> Int { photos.indices.min { abs(photos[$0].midX - x) < abs(photos[$1].midX - x) } ?? 0 }
+}
+
+/// The box on the first add page. The magpie looks up at the link until there's a photo, then peeks out from behind the
+/// box's left side for as long as there is one.
 struct PhotoBox: View {
-    /// The photo that was just dropped in.
-    let photo: CGImage?
+    let find: NewFind
     let isTarget: Bool
     let choose: () -> Void
+    @State private var drag: (id: UUID, start: CGRect, moved: CGSize)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// How long a dropped photo stays here before the next page opens.
-    static let pause = Duration.seconds(1)
-
     var body: some View {
-        DropArea(text: photo == nil ? "Or drop a photo here" : "", isTarget: isTarget, choose: choose)
-            .allowsHitTesting(photo == nil)
+        let isEmpty = find.photos.isEmpty
+        DropArea(text: isEmpty ? "Or drop a photo here" : "", isTarget: isTarget, choose: choose)
+            .accessibilityLabel(isEmpty ? "Choose photos" : "Choose more photos")
             .overlay {
                 GeometryReader { box in
-                    let place = Self.place(for: photo, in: box.size)
-                    let ground = box.size.height - Theme.Size.line
                     ZStack(alignment: .topLeading) {
-                        Bird.lookingUp.view(feet: CGPoint(x: Bird.lookingUpX, y: ground)).opacity(photo == nil ? 1 : 0)
-                            .animation(Movement.magpieLeaving(reduceMotion: reduceMotion), value: photo == nil)
-                        // Cut off at the box's edge, as if the box were solid. It starts out of sight behind it.
-                        Bird.peeking.view(feet: CGPoint(x: Bird.peekingRoom + Theme.Size.line + (photo == nil ? Bird.peekingRoom : Bird.peekingX), y: ground))
-                            .frame(width: Bird.peekingRoom, height: box.size.height + Theme.Space.s, alignment: .topLeading)
-                            .clipped()
-                            .offset(x: -Bird.peekingRoom - Theme.Size.line)
-                        if let photo {
-                            Image(decorative: photo, scale: 1).resizable().interpolation(.high)
-                                .frame(width: place.width, height: place.height)
-                                .background(Theme.Colors.tile)
-                                .offset(x: place.minX, y: place.minY)
-                                .transition(.opacity)
-                        }
+                        birds(ground: box.size.height - Theme.Size.line, height: box.size.height)
+                        if !isEmpty { photos(in: box.size).transition(.opacity) }
                     }
                 }
-                .animation(Movement.photoDropped(reduceMotion: reduceMotion), value: photo == nil)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                .animation(Movement.photoDropped(reduceMotion: reduceMotion), value: isEmpty)
             }
     }
 
-    /// Whole and centered, up to 77% of the box's height and half its width.
-    static func place(for photo: CGImage?, in box: CGSize) -> CGRect {
-        guard let photo, photo.width > 0, photo.height > 0 else { return CGRect(x: box.width / 2, y: box.height / 2, width: 0, height: 0) }
-        let scale = min(box.height * 0.77 / CGFloat(photo.height), box.width / 2 / CGFloat(photo.width))
-        let size = CGSize(width: CGFloat(photo.width) * scale, height: CGFloat(photo.height) * scale)
-        return CGRect(x: (box.width - size.width) / 2, y: (box.height - size.height) / 2, width: size.width, height: size.height)
-    }
-
-    /// The first photo that can be read, no larger than the box needs.
-    @concurrent static func preview(_ photos: [Data]) async -> CGImage? {
-        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                       kCGImageSourceThumbnailMaxPixelSize: 960] as CFDictionary
-        for data in photos {
-            if let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) {
-                return image
-            }
+    private func birds(ground: CGFloat, height: CGFloat) -> some View {
+        let isEmpty = find.photos.isEmpty
+        return ZStack(alignment: .topLeading) {
+            Bird.lookingUp.view(feet: CGPoint(x: Bird.lookingUpX, y: ground)).opacity(isEmpty ? 1 : 0)
+                .animation(Movement.magpieLeaving(reduceMotion: reduceMotion), value: isEmpty)
+            // Cut off at the box's edge, as if the box were solid. It starts out of sight behind it.
+            Bird.peeking.view(feet: CGPoint(x: Bird.peekingRoom + Theme.Size.line + (isEmpty ? Bird.peekingRoom : Bird.peekingX), y: ground))
+                .frame(width: Bird.peekingRoom, height: height + Theme.Space.s, alignment: .topLeading)
+                .clipped()
+                .offset(x: -Bird.peekingRoom - Theme.Size.line)
         }
-        return nil
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Photos
+
+    /// The order as it looks while dragging, with the others moved aside.
+    private func order(in box: CGSize) -> [NewFind.Photo] {
+        var order = find.photos
+        guard let drag, let from = order.firstIndex(where: { $0.id == drag.id }) else { return order }
+        order.insert(order.remove(at: from), at: target(of: drag.start.midX + drag.moved.width, in: box))
+        return order
+    }
+
+    private func target(of x: CGFloat, in box: CGSize) -> Int { FindPlaces(shapes: find.photos.map(\.shape), in: box).nearest(to: x) }
+
+    private func photos(in box: CGSize) -> some View {
+        let order = order(in: box)
+        let places = FindPlaces(shapes: order.map(\.shape), in: box)
+        let hidden = order.count - places.photos.count
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(zip(order, places.photos).enumerated()), id: \.element.0.id) { index, pair in
+                let (photo, place) = pair
+                let lifted = drag?.id == photo.id ? drag : nil
+                let frame = lifted.map { $0.start.offsetBy(dx: $0.moved.width, dy: $0.moved.height) } ?? place
+                tile(photo, index, frame.size, in: box, start: place)
+                    .scaleEffect(lifted == nil ? 1 : Movement.liftedScale(reduceMotion: reduceMotion))
+                    .opacity(lifted == nil ? 1 : 0.9)
+                    .offset(x: frame.minX, y: frame.minY)
+                    .zIndex(lifted == nil ? 0 : 1)
+                    // The dragged photo follows the pointer exactly. The others glide.
+                    .animation(lifted == nil ? Movement.photosMakingRoom(reduceMotion: reduceMotion) : nil, value: order.map(\.id))
+                    .transition(.opacity)
+            }
+            if let more = places.more {
+                Text("+ \(hidden) more")
+                    .frame(width: more.width, height: more.height, alignment: .leading)
+                    .offset(x: more.minX, y: more.minY)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("\(hidden) more photo\(hidden == 1 ? "" : "s")")
+            }
+            Text("Drop more photos, or paste a link")
+                .frame(width: places.hint.width, height: places.hint.height)
+                .offset(y: places.hint.minY)
+                .allowsHitTesting(false)
+        }
+        .font(Theme.Fonts.control)
+        .foregroundStyle(Theme.Colors.inkSoft)
+        .lineLimit(1)
+        .coordinateSpace(.named("find"))
+    }
+
+    private func tile(_ photo: NewFind.Photo, _ index: Int, _ size: CGSize, in box: CGSize, start: CGRect) -> some View {
+        let last = min(find.photos.count, FindPlaces.most) - 1
+        return Image(photo.image, scale: 1, label: Text(index == 0 ? "Photo 1, main" : "Photo \(index + 1)"))
+            .resizable().interpolation(.high)
+            .frame(width: size.width, height: size.height)
+            .background(Theme.Colors.tile)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("find"))
+                .onChanged { drag = (photo.id, drag?.id == photo.id ? drag!.start : start, $0.translation) }
+                .onEnded { value in
+                    find.move(photo, to: target(of: (drag?.start ?? start).midX + value.translation.width, in: box))
+                    drag = nil
+                })
+            .accessibilityActions {
+                if index > 0 { Button("Make main photo") { find.move(photo, to: 0) } }
+                if index > 0 { Button("Move left") { find.move(photo, to: index - 1) } }
+                if index < last { Button("Move right") { find.move(photo, to: index + 1) } }
+            }
+            .overlay(alignment: .topTrailing) {
+                Button { find.remove(photo) } label: { RemoveMark(image: photo.image, tile: size) }
+                    .quiet()
+                    .help("Remove photo")
+                    .accessibilityLabel("Remove photo \(index + 1)")
+            }
     }
 }
 

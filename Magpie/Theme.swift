@@ -81,6 +81,9 @@ enum Theme {
         static let waitingBar: CGFloat = 14
         static let addColumn: CGFloat = 640
         static let addDropArea: CGFloat = 200
+        /// The space each photo has on the first add page once there are four or more.
+        static let findTile: CGFloat = 96
+        static let hintLine: CGFloat = 18
         /// The height of the magpie's drawing on the first add page.
         static let addBird: CGFloat = 172
         /// Four columns at 1280.

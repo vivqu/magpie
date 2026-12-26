@@ -63,6 +63,8 @@ final class ItemDraft {
     private var hasArrangedPhotos = false
     /// True once Vivian has moved or removed one, so the order is theirs.
     private var hasOwnOrder = false
+    /// True when Vivian's photos came along with the link. They go after the shop's.
+    private var ownPhotosGoLast = false
     private var undoManagers: [UndoManager] = []
 
     // The price row while it's being typed over.
@@ -169,13 +171,16 @@ final class ItemDraft {
         }
         newFiles.formUnion(saved)
         arrange(saved.count == 1 ? "Add Photo" : "Add Photos", undo: undo) { $0.photos += saved.map { Photo(file: $0, isUploaded: true) } }
-        let unread = names.count - saved.count
-        message = switch unread {
+        message = Self.unreadMessage(names.count - saved.count, of: names.count)
+        return saved.last
+    }
+
+    static func unreadMessage(_ unread: Int, of count: Int) -> String {
+        switch unread {
         case 0: ""
-        case 1: names.count == 1 ? "That file isn’t an image Magpie can read." : "One of those files isn’t an image Magpie can read."
+        case 1: count == 1 ? "That file isn’t an image Magpie can read." : "One of those files isn’t an image Magpie can read."
         default: "\(unread) of those files aren’t images Magpie can read."
         }
-        return saved.last
     }
 
     /// Deletes a photo and its web address once the item is saved. Until then it can be undone.
@@ -244,11 +249,20 @@ final class ItemDraft {
     // MARK: Reading a link
 
     /// Fills in the form from the shop's page, then from Maggie. Only blanks are filled, so nothing typed is lost.
-    func startReading(with reader: ShopReader = .live) {
+    /// `photos` are Vivian's own, added along with the link. They're always kept, after the shop's.
+    func startReading(with reader: ShopReader = .live, adding photos: [Data] = []) {
         guard isNew, reading == nil, let link = URL(string: fields.url).flatMap(WebFetcher.publicLink) else { return }
-        if let saved = savedItem(with: fields.url) { return show(saved) }
+        if photos.isEmpty, let saved = savedItem(with: fields.url) { return show(saved) }
         waiting = [.name, .brand, .price, .type, .details, .photos]
-        reading = Task { await read(link, with: reader) }
+        ownPhotosGoLast = !photos.isEmpty
+        reading = Task {
+            if !photos.isEmpty {
+                await add(photos)
+                guard !isClosed else { return }
+                if let saved = savedItem(with: fields.url) { return show(saved) }
+            }
+            await read(link, with: reader)
+        }
     }
 
     func finishReading() async { await reading?.value }
@@ -277,7 +291,9 @@ final class ItemDraft {
                 break
             }
             newFiles.insert(name)
-            fields.photos.append(Photo(file: name, source: url.absoluteString))
+            let photo = Photo(file: name, source: url.absoluteString)
+            let place = ownPhotosGoLast && !hasOwnOrder ? fields.photos.firstIndex(where: \.isUploaded) : nil
+            fields.photos.insert(photo, at: place ?? fields.photos.count)
         }
         await sortPhotos(of: product, with: reader)
         waiting.remove(.photos)
@@ -315,7 +331,7 @@ final class ItemDraft {
         guard !isClosed, !hasOwnOrder else { return }
         // Photos may have been added while Maggie was choosing. Nothing goes in front of the main one.
         let added = fields.photos.filter(\.isUploaded)
-        let isOwnFirst = fields.photos.first?.isUploaded == true
+        let isOwnFirst = !ownPhotosGoLast && fields.photos.first?.isUploaded == true
         let sorted = shop.enumerated().map { index, photo in
             var photo = photo
             photo.hasBadge = choice.badges.contains(index)
@@ -341,8 +357,10 @@ final class ItemDraft {
     /// Shows what's already saved. The shop's page and Claude aren't needed for it.
     private func show(_ saved: Item) {
         let (notes, recommendedBy) = (fields.notes, fields.recommendedBy)
+        let own = fields.photos.filter(\.isUploaded)
         fields = Self.fields(of: saved)
         original = fields
+        fields.photos += own
         if !notes.isEmpty { fields.notes = notes }
         if !recommendedBy.isEmpty { fields.recommendedBy = recommendedBy }
         filledPrice = (fields.price, saved.price?.isEnteredByHand ?? true)

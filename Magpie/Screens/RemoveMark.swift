@@ -3,10 +3,18 @@ import SwiftUI
 /// A fine × over the corner of a small photo, with nothing behind it.
 /// It's dark over anything light and white over anything dark.
 struct RemoveMark: View {
-    let file: String
+    /// Only the first is used when both are given.
+    private var image: CGImage?
+    private var file = ""
+    private var tile = Theme.Size.photoTile
     /// The part of the drawing area that a dark photo covers. Beside a narrow photo, the light tile shows.
     @State private var dark = CGRect.zero
     @State private var isHovering = false
+
+    init(file: String) { self.file = file }
+
+    /// For a photo that isn't in the collection yet, filling a tile of its own shape.
+    init(image: CGImage, tile: CGSize) { (self.image, self.tile) = (image, tile) }
 
     var body: some View {
         let style = StrokeStyle(lineWidth: isHovering ? Theme.Size.removeLineHover : Theme.Size.removeLine, lineCap: .round)
@@ -32,18 +40,17 @@ struct RemoveMark: View {
         .frame(width: area.width, height: area.height)
         .contentShape(.rect)
         .onHover { isHovering = $0 }
-        .task(id: "\(file) \(ImageCache.arrivals.count)") {
-            var image = ImageCache.shared.cached(file, .small)
+        .task(id: "\(file) \(image == nil ? ImageCache.arrivals.count : 0) \(tile)") {
+            var image = image ?? ImageCache.shared.cached(file, .small)
             if image == nil { image = await ImageCache.shared.load(file, .small) }
-            dark = image.map(Self.darkPart) ?? .zero
+            dark = image.map { Self.darkPart($0, in: tile) } ?? .zero
         }
     }
 
     nonisolated private static var area: CGSize { CGSize(width: Theme.Size.removeArea, height: Theme.Size.removeArea) }
 
     /// Where a dark photo is under the ×, measured from the top left of the click area. Empty when it's light there.
-    nonisolated static func darkPart(_ image: CGImage) -> CGRect {
-        let tile = Theme.Size.photoTile
+    nonisolated static func darkPart(_ image: CGImage, in tile: CGSize = Theme.Size.photoTile) -> CGRect {
         let side = Theme.Size.removeMark
         // The photo as the tile shows it, whole and centered.
         let scale = min(tile.width / CGFloat(image.width), tile.height / CGFloat(image.height))
