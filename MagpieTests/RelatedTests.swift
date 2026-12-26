@@ -117,6 +117,13 @@ import Testing
         #expect(ItemSearch.matches("dress", in: many, leavingOut: []).count == 20)
     }
 
+    @Test func cookbooksCanBeChosenBeforeAnythingIsOne() {
+        #expect(EditPage.types(of: items) == ["Any": ["Boots", "Dresses", "Earrings"], "Hobbies": ["Cookbooks"]])
+        let book = Item(position: 9, name: "Korean Home Cooking", category: "Hobbies", type: "Cookbooks")
+        #expect(EditPage.types(of: [book])["Hobbies"] == ["Cookbooks"])
+        #expect(ItemSearch.matches("cookbook", in: items + [book], leavingOut: []).map(\.name) == ["Korean Home Cooking"])
+    }
+
     @Test func arrowKeysKeepTheMatchInTheBox() {
         #expect(MatchList.height == 208)
         #expect(MatchList.offset(showing: 0, from: 0) == nil && MatchList.offset(showing: 3, from: 0) == nil)

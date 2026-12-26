@@ -23,6 +23,7 @@ import Testing
         let html = #"<title>Mix &amp; Match</title><main><img alt="Ziggy and Etta mixed cat boots"><img alt="Logo"><p>8cm heel</p></main>"#
         #expect(PageText.product(html).contains("Photos: Ziggy and Etta mixed cat boots\n"))
         #expect(Maggie.instructions.contains("a boot is Boots, whatever its heel"))
+        #expect(Maggie.instructions.contains("- Hobbies: Books, Cookbooks, Stationery") && Maggie.instructions.contains("about cooking is Cookbooks"))
     }
 
     @Test func robotChecksAreNotProducts() {

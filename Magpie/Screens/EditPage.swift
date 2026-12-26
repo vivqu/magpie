@@ -288,6 +288,13 @@ struct EditPage: View {
 
     // MARK: Type
 
+    /// The types in the collection, and Cookbooks, which Vivian asked for before anything had it.
+    static func types(of items: [Item]) -> [String: [String]] {
+        var types = Dictionary(grouping: items, by: \.category).mapValues { Set($0.map(\.type)).subtracting([""]) }
+        types["Hobbies", default: []].insert("Cookbooks")
+        return types.mapValues { $0.sorted() }
+    }
+
     @ViewBuilder private var typeRow: some View {
         if isNamingType {
             HStack(spacing: Theme.Space.s) {
@@ -298,7 +305,7 @@ struct EditPage: View {
         } else {
             let value = [draft.fields.category, draft.fields.type].filter { !$0.isEmpty }.joined(separator: " › ")
             choice(value.isEmpty ? "Choose" : value, name: "Type") {
-                let types = Dictionary(grouping: items, by: \.category).mapValues { Set($0.map(\.type)).subtracting([""]).sorted() }
+                let types = Self.types(of: items)
                 ForEach(types.keys.filter { !$0.isEmpty }.sorted(), id: \.self) { category in
                     Menu(category) {
                         ForEach(types[category] ?? [], id: \.self) { type in
