@@ -37,6 +37,7 @@ struct MagpieApp: App {
         // Test runs start the app too. They don't need its window.
         .defaultLaunchBehavior(Startup.isTesting || Startup.isTrial ? .suppressed : .automatic)
         .windowToolbarStyle(.unified(showsTitle: false))
+        .commands { ShuffleCommand() }
 
         Settings { SettingsWindow(container: startup.container) }
     }

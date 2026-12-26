@@ -91,6 +91,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Put cutouts on five light shades on Explore
 - [x] Keep one photo for each angle and one of a person, or a front and a back for clothes shown only on a person. The save screen offers the rest until the item is saved, and then they're deleted
 - [x] Use only square and portrait tiles on Explore
+- [x] Shuffle Explore by pulling it down, or with View > Shuffle Explore. The order stays the same until the next pull
 
 ## Milestone 5 tasks
 

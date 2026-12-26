@@ -5,6 +5,9 @@ enum Movement {
     /// The main picture and the related ones around it.
     static func related(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.4) }
 
+    /// Explore's new order fading in over the old one.
+    static func wallShuffled(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeInOut(duration: 0.25) }
+
     // Photos in Edit.
     static func photosMakingRoom(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.2) }
     static func photoLifting(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.15) }

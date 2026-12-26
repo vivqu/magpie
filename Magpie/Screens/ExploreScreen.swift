@@ -101,6 +101,8 @@ struct WallTile: Equatable, Identifiable, Sendable {
     let label: String
     let photo: WallLayout.Photo
     let fit: PhotoFit?
+    /// The item's place in the collection.
+    let position: Int
 
     /// Every item with a photo, in the collection's order. Read away from the main thread.
     @concurrent static func all(in container: ModelContainer, files: ImageFiles = .shared) async -> [WallTile] {
@@ -116,7 +118,7 @@ struct WallTile: Equatable, Identifiable, Sendable {
             guard let shape = image.shape ?? files.shape(file) else { return nil }
             let fit = image.tileFit.flatMap(PhotoFit.init)
             let label = item.brand.isEmpty ? item.name : "\(item.brand), \(item.name)"
-            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape, isCutout: fit == .spaced, product: image.nearColor.flatMap { ProductColor($0) }), fit: fit)
+            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape, isCutout: fit == .spaced, product: image.nearColor.flatMap { ProductColor($0) }), fit: fit, position: item.position)
         }
     }
 }
@@ -130,7 +132,13 @@ struct ExploreScreen: View {
     var progress: (Double) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// In the wall's order.
     @State private var tiles: [WallTile]?
+    @State private var seed = ExploreOrder.seed()
+    @State private var pulling = PullState()
+    @State private var isShuffling = false
+    @State private var place = ScrollPosition()
     @State private var layout = WallLayout.empty
     @State private var visible = 0
     @State private var changes = 0
@@ -143,7 +151,23 @@ struct ExploreScreen: View {
             if tiles?.isEmpty == true {
                 PlaceholderScreen(text: "Nothing here yet")
             } else {
-                ScrollView { wall(height: proxy.size.height).accessibilityHidden(!isShowing) }
+                ScrollView {
+                    // Two walls for a moment, while a new order fades in over the old one.
+                    ZStack(alignment: .top) { wall(height: proxy.size.height).id(seed).transition(.opacity) }
+                        .accessibilityHidden(!isShowing)
+                }
+                    .scrollPosition($place)
+                    .scrollBounceBehavior(.always, axes: .vertical)
+                    // Zero except above the top, so ordinary scrolling doesn't come through here.
+                    .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulling.pull.move(to: $1) }
+                    .onScrollPhaseChange { _, phase in
+                        if pulling.pull.change(to: phase) { shuffle(size: proxy.size) }
+                    }
+                    .overlay(alignment: .top) { PullRing(state: pulling) }
+                    .focusedSceneValue(\.shuffleExplore, isShowing && tiles != nil ? {
+                        place.scrollTo(edge: .top)
+                        shuffle(size: proxy.size)
+                    } : nil)
                     .onScrollGeometryChange(for: Int.self) { Int(max(0, $0.visibleRect.minY) / Self.step) } action: { visible = $1 }
             }
             Color.clear
@@ -177,24 +201,47 @@ struct ExploreScreen: View {
     private func load(size: CGSize) async {
         let found = await WallTile.all(in: context.container)
         guard !Task.isCancelled else { return }
-        guard found != tiles else { return progress(1) }
-        let new = WallLayout(photos: found.map(\.photo), width: size.width)
+        let sorted = ExploreOrder.sorted(found, seed: seed, position: \.position)
+        guard sorted != tiles else { return progress(1) }
+        let new = WallLayout(photos: sorted.map(\.photo), width: size.width)
         if tiles == nil {
             progress(0.3)
             // The first view's photos are read before it shows, so it never appears half empty.
-            let first = zip(found, new.frames).filter { $1.minY < size.height }.map { $0.0.photo.file }
-            await withTaskGroup { group in
-                for file in first { group.addTask { _ = await ImageCache.shared.load(file, .small) } }
-                var done = 0.0
-                for await _ in group {
-                    done += 1
-                    progress(0.3 + 0.7 * done / Double(first.count))
-                }
-            }
+            await readFirst(sorted, new, height: size.height) { progress(0.3 + 0.7 * $0) }
         }
-        (tiles, layout) = (found, new)
+        (tiles, layout) = (sorted, new)
         Task.detached { LoadingPhotos.save(LoadingPhotos.pick(from: found)) }
         progress(1)
+    }
+
+    /// Reads the photos at the top of the wall.
+    private func readFirst(_ tiles: [WallTile], _ layout: WallLayout, height: CGFloat, progress: (Double) -> Void = { _ in }) async {
+        let first = zip(tiles, layout.frames).filter { $1.minY < height }.map { $0.0.photo.file }
+        await withTaskGroup { group in
+            for file in first { group.addTask { _ = await ImageCache.shared.load(file, .small) } }
+            var done = 0.0
+            for await _ in group {
+                done += 1
+                progress(done / Double(first.count))
+            }
+        }
+    }
+
+    /// The only thing that changes the order.
+    private func shuffle(size: CGSize) {
+        guard !isShuffling, let old = tiles, !old.isEmpty else { return }
+        isShuffling = true
+        Task {
+            defer { isShuffling = false }
+            let new = ExploreOrder.shuffle()
+            let sorted = ExploreOrder.sorted(old, seed: new, position: \.position)
+            await readFirst(sorted, WallLayout(photos: sorted.map(\.photo), width: size.width), height: size.height)
+            // The collection or the window may have changed in the meantime.
+            let latest = ExploreOrder.sorted(tiles ?? old, seed: new, position: \.position)
+            withAnimation(Movement.wallShuffled(reduceMotion: reduceMotion)) {
+                (seed, tiles, layout) = (new, latest, WallLayout(photos: latest.map(\.photo), width: size.width))
+            }
+        }
     }
 
     /// Looked up again, in case the item has just been deleted.
