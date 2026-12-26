@@ -6,7 +6,11 @@ Maggie is the agent inside the app. Maggie reads shop pages, fills in and tags n
 
 ## Status
 
-Nothing is built yet. The screens are designed and the plan is written. Milestone 1 puts the existing list of 104 items in a window.
+Milestone 1 is built: the list of 104 items in a window, with filters, and a Settings window for the Claude API key. Explore, the item page and adding items come next.
+
+## Opening it
+
+Open `Magpie.xcodeproj` in Xcode and press Cmd+R. Items are stored in `~/Library/Application Support/Magpie`. The catalog is imported the first time only.
 
 ## What the first version does
 
@@ -22,5 +26,6 @@ Everything is stored on this Mac. There's no server and no account.
 ## Documents
 
 - [PLAN.md](PLAN.md): how it gets built, in seven milestones.
+- [LINK-TEST.md](LINK-TEST.md): what the 103 shop links gave when read automatically.
 - [DESIGN.md](DESIGN.md): colors, type, components and UX principles. Follow it for anything on screen.
 - [Mocks](https://claude.ai/artifact/UcN3q9wGMeXjW8d6E1YzDv#page-page-kffqic): every screen in the first version (private link).

@@ -49,13 +49,13 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 
 ## First tasks
 
-- [ ] Create the Xcode project, theme file and test target
-- [ ] Add the item, price, image and link models
-- [ ] Import `catalog.csv` and report any row that fails
-- [ ] Build the window header with Explore, All and the plus button
-- [ ] Build the All grid
-- [ ] Add the Category, Price and Buy in filters
-- [ ] Test page reading on all 103 links and write up the results
+- [x] Create the Xcode project, theme file and test target
+- [x] Add the item, price, image and link models
+- [x] Import `catalog.csv` and report any row that fails
+- [x] Build the window header with Explore, All and the plus button
+- [x] Build the All grid
+- [x] Add the Category, Price and Buy in filters
+- [x] Test page reading on all 103 links and write up the results ([LINK-TEST.md](LINK-TEST.md))
 
 The last task doesn't depend on any screen, so it can run alongside the others.
 
