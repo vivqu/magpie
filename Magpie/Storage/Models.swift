@@ -153,6 +153,23 @@ enum SchemaV3: VersionedSchema {
     }
 }
 
+extension Item {
+    /// Removes the item with its price, links and photos. Backups aren't touched.
+    func delete(files: ImageFiles = .shared) throws {
+        guard let context = modelContext else { return }
+        let photos = images.flatMap { [$0.originalFile, $0.cutoutFile].compactMap { $0 } }
+        context.delete(self)
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+        // Files go only once the change is safely stored.
+        photos.forEach(files.delete)
+    }
+}
+
 enum MigrationPlan: SchemaMigrationPlan {
     static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self]
     static let stages: [MigrationStage] = [

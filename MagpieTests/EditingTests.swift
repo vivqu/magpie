@@ -130,6 +130,28 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(FileManager.default.fileExists(atPath: files.small(main).path))
     }
 
+    @Test func deletingTakesEverythingAndStaysDeleted() async throws {
+        do {
+            let context = try open().mainContext
+            let all = try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
+            let draft = ItemDraft(all[0], files: files)
+            await draft.add(samplePNG())
+            #expect(draft.save())
+            let photo = all[0].orderedImages[0].originalFile
+            context.insert(ItemLink(from: all[0], to: all[1], madeByMaggie: false))
+            try all[0].delete(files: files)
+            #expect(!FileManager.default.fileExists(atPath: files.original(photo).path))
+            #expect(!FileManager.default.fileExists(atPath: files.small(photo).path))
+            #expect(try context.fetchCount(FetchDescriptor<ItemLink>()) == 0)
+            #expect(try context.fetchCount(FetchDescriptor<Price>()) == 95)
+        }
+        folder.containers = []
+        let context = try open().mainContext
+        try CatalogImporter.addMissingPrices(into: context)
+        let left = try context.fetch(FetchDescriptor<Item>())
+        #expect(left.count == 103 && !left.contains { $0.catalogID == "item-001" })
+    }
+
     @Test func aFileThatIsNotAnImageIsRefused() async throws {
         let draft = ItemDraft(try items(open())[0], files: files)
         await draft.add(Data("<html>".utf8))

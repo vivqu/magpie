@@ -9,6 +9,8 @@ struct MainWindow: View {
     /// Where to go once Vivian has decided about unsaved changes.
     @State private var nextScreen: Screen?
 
+    @State private var deleteProblem: String?
+
     private var isAllShowing: Bool { screen == .all && openItem == nil }
 
     var body: some View {
@@ -21,7 +23,7 @@ struct MainWindow: View {
                     .allowsHitTesting(isAllShowing)
                     .accessibilityHidden(!isAllShowing)
                 if let draft {
-                    EditPage(draft: draft) { self.draft = nil }
+                    EditPage(draft: draft, finish: { self.draft = nil }, delete: { delete(draft) })
                 } else if let openItem {
                     ItemPage(item: openItem, goBack: { self.openItem = nil }, edit: { draft = ItemDraft(openItem) })
                         .id(openItem.persistentModelID)
@@ -33,6 +35,11 @@ struct MainWindow: View {
             }
         }
         .background(Theme.Colors.paper)
+        .alert("Couldn’t delete the item", isPresented: Binding(get: { deleteProblem != nil }, set: { if !$0 { deleteProblem = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(deleteProblem ?? "")
+        }
         .toolbar { header }
         .toolbarBackground(Theme.Colors.paper, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
@@ -46,6 +53,15 @@ struct MainWindow: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    /// Closes the item's pages before it goes, so nothing on screen is left showing it.
+    private func delete(_ draft: ItemDraft) {
+        draft.discard()
+        self.draft = nil
+        openItem = nil
+        screen = .all
+        do { try draft.item.delete() } catch { deleteProblem = error.localizedDescription }
     }
 
     private func go(to target: Screen) {

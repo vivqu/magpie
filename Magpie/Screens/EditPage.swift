@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct EditPage: View {
     @Bindable var draft: ItemDraft
     let finish: () -> Void
+    let delete: () -> Void
+    @State private var isConfirmingDelete = false
     @Query private var items: [Item]
     @State private var isNamingType = false
     @State private var isChoosingFile = false
@@ -231,6 +233,10 @@ struct EditPage: View {
 
     private var buttons: some View {
         HStack(spacing: Theme.Space.s) {
+            Button("Delete…") { isConfirmingDelete = true }
+                .buttonStyle(TextButtonStyle())
+                // Lines the word up with the form's labels.
+                .padding(.leading, -Theme.Space.l)
             Spacer()
             Button("Cancel") {
                 draft.discard()
@@ -242,6 +248,13 @@ struct EditPage: View {
                 .keyboardShortcut("s")
         }
         .padding(.top, Theme.Space.l)
+        // The saved name, since that's the one Vivian knows it by.
+        .confirmationDialog("Delete “\(draft.item.name)”?", isPresented: $isConfirmingDelete) {
+            Button("Delete", role: .destructive, action: delete)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its photos and notes are deleted too. This can’t be undone.")
+        }
     }
 }
 
