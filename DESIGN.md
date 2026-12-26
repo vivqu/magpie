@@ -19,6 +19,11 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 | `ink-soft` | #5F5B55 | Labels, unselected tab, old prices | 6.5:1 |
 | `ink` | #1D1D1F | Text, Ledger lines, solid buttons | 16.3:1 |
 | `yellow` | #FEE079 | The accent. Behind a price that has dropped | |
+| `yellow-light` | #FBEDBE | Behind cutouts on Explore | |
+| `green-light` | #CFEFE3 | Behind cutouts on Explore | |
+| `pink-light` | #FBDBDF | Behind cutouts on Explore | |
+| `purple-light` | #E2E0F9 | Behind cutouts on Explore | |
+| `blue-light` | #D1EAFC | Behind cutouts on Explore | |
 | `green` | #03725A | Reserved | 5.7:1 |
 | `pink` | #ECB5BC | Reserved | |
 | `purple` | #9CACD7 | Reserved | |
@@ -26,7 +31,8 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 
 - Text uses `ink` or `ink-soft` only. Both pass 4.5:1 on `paper` and `tile`. On `yellow`, use `ink` only.
 - `yellow` is the only accent in use. Use `ink` for all other emphasis, buttons included.
-- `green`, `pink`, `purple` and `blue` are reserved. Only Vivian decides where they go. Don't use one, or suggest it in a mock, until this file gives it a use.
+- The five light colors go behind cutouts on Explore and nowhere else. Tiles side by side, or one above the other, never share one. All five appear about equally, in no visible order. Where there's a choice, a product isn't on the light color closest to its own.
+- The full-strength `green`, `pink`, `purple` and `blue` are reserved. Only Vivian decides where they go. Don't use one, or suggest it in a mock, until this file gives it a use.
 - Light appearance only.
 
 ## Type
@@ -57,7 +63,7 @@ Sentence case everywhere. Prices use tabular figures in columns.
 
 ## Images
 - Items are flat cutouts, front on, evenly lit, with the background removed.
-- On All, cutouts sit directly on `paper`. On Explore, they sit on `tile`.
+- On All, cutouts sit directly on `paper`. On Explore, they sit on the light colors. A photo with a plain background of its own sits on `tile`.
 - Cutouts need a transparent background. A white box around an item shows on warm paper.
 - Photos of an item being worn or in a room fill their tile edge to edge. Never put text over them.
 - Never stretch or recolor a product. Mark generated images as generated.
@@ -85,7 +91,7 @@ Sentence case everywhere. Prices use tabular figures in columns.
 
 ## Do and don't
 - Do leave empty space empty. Don't fill it with badges, counts or tips.
-- Do use weight and position for emphasis. Don't use a reserved color.
+- Do use weight and position for emphasis. Don't use a reserved color, or a light color outside Explore.
 - Do ask only for what the app can't work out.
 - Do keep the same header on every screen. Don't add a sidebar.
 - Don't show category sections on Explore.

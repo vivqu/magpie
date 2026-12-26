@@ -8,9 +8,14 @@ struct WallLayout: Equatable, Sendable {
         let file: String
         /// Width over height.
         let shape: Double
+        /// True for a cutout, whose tile gets a color.
+        var isCutout = false
+        var near: TileColor?
     }
 
     private(set) var frames: [CGRect] = []
+    /// Nil for a photo with a background of its own.
+    private(set) var colors: [TileColor?] = []
     private(set) var height: CGFloat = 0
 
     static let empty = WallLayout(photos: [], width: 0)
@@ -54,6 +59,10 @@ struct WallLayout: Equatable, Sendable {
             }
         }
         waiting.forEach(placeNarrow)
+        let cutouts = photos.indices.filter { photos[$0].isCutout }
+        let picked = TileColors.pick(for: cutouts.map { TileColors.Tile(file: photos[$0].file, frame: frames[$0], near: photos[$0].near) }, gap: gap)
+        colors = Array(repeating: nil, count: photos.count)
+        for (index, color) in zip(cutouts, picked) { colors[index] = color }
         height = (frames.map(\.maxY).max() ?? 0) + margin
     }
 
@@ -105,9 +114,9 @@ struct WallTile: Equatable, Identifiable, Sendable {
         return first.values.sorted { $0.item.position < $1.item.position }.compactMap { item, image in
             let file = image.shownFile
             guard let shape = image.shape ?? files.shape(file) else { return nil }
+            let fit = image.tileFit.flatMap(PhotoFit.init)
             let label = item.brand.isEmpty ? item.name : "\(item.brand), \(item.name)"
-            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape),
-                            fit: image.tileFit.flatMap(PhotoFit.init))
+            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape, isCutout: fit == .spaced, near: image.nearColor.flatMap(TileColor.init)), fit: fit)
         }
     }
 }
@@ -151,9 +160,9 @@ struct ExploreScreen: View {
             Color.clear.frame(height: layout.height)
             // The first check covers a layout made for an earlier set of tiles.
             if layout.frames.count == tiles.count {
-                ForEach(tiles.indices.filter { layout.frames[$0].maxY > shown.lowerBound && layout.frames[$0].minY < shown.upperBound }.map { (tiles[$0], layout.frames[$0]) }, id: \.0.id) { tile, frame in
+                ForEach(tiles.indices.filter { layout.frames[$0].maxY > shown.lowerBound && layout.frames[$0].minY < shown.upperBound }.map { (tiles[$0], layout.frames[$0], layout.colors[$0]) }, id: \.0.id) { tile, frame, color in
                     Button { show(tile) } label: {
-                        TilePhoto(file: tile.photo.file, size: frame.size, fit: tile.fit)
+                        TilePhoto(file: tile.photo.file, size: frame.size, fit: tile.fit, color: color.map(Theme.Colors.light) ?? Theme.Colors.tile)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)

@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import MagpieCore
 import SwiftData
@@ -65,20 +65,6 @@ import Testing
         #expect(letters(draft.fields.photos) == "cab" && draft.fields.unused.isEmpty && draft.save())
         let item = try #require(draft.item)
         #expect(item.orderedImages.count == 3 && item.imageChosen && item.orderedImages.allSatisfy { files.exists($0.originalFile) })
-    }
-
-    @Test func deletingUnusedPhotosLeavesTheRow() async throws {
-        let item = try itemWithPhotos([photo(0), photo(1), photo(2, isUploaded: true), photo(3)])
-        let row = item.orderedImages.map(\.originalFile)
-        // One unused photo has a file of its own. The other shares its file with a photo in the row.
-        let shared = ItemImage(originalFile: row[0], sourceURL: "https://shop.example/5.png", order: 5)
-        item.images.append(shared)
-        (shared.isUnused, item.orderedImages[3].isUnused) = (true, true)
-        try context.save()
-        #expect(try UnusedPhotos.delete(in: context, files: files) == (2, 1))
-        #expect(item.orderedImages.map(\.originalFile) == Array(row.prefix(3)) && item.images.count == 3)
-        #expect(row.prefix(3).allSatisfy(files.exists) && !files.exists(row[3]) && files.load(row[3], small: true) == nil)
-        #expect(try context.fetch(FetchDescriptor<ItemImage>()).count == 3)
     }
 
     @Test func removingAPhotoDeletesItOnceSaved() async throws {
@@ -170,7 +156,6 @@ import Testing
     private func worker(cuts: Bool = true) -> PhotoWorker {
         let worker = PhotoWorker()
         worker.files = files
-        worker.makesCutouts = true
         worker.cut = { _ in cuts ? ImageFiles.sample(300, 500) : nil }
         return worker
     }
@@ -189,20 +174,23 @@ import Testing
     }
 
     private func photo(_ order: Int, isUploaded: Bool = false, hasBadge: Bool = false) throws -> ItemImage {
-        ItemImage(originalFile: try #require(try files.save(samplePNG())), sourceURL: "https://shop.example/\(order).png", order: order,
+        ItemImage(originalFile: try #require(try files.save(solidPNG())), sourceURL: "https://shop.example/\(order).png", order: order,
                   isUploaded: isUploaded, hasBadge: hasBadge)
     }
 
-    @Test func onlyShopPhotosWithoutABadgeAreCutOut() async throws {
-        let item = try itemWithPhotos([photo(0), photo(1, isUploaded: true), photo(2, hasBadge: true)])
+    @Test func onlyAnUntouchedMainPhotoIsCutOut() async throws {
+        let item = try itemWithPhotos([photo(0), photo(1)])
+        let left = try [itemWithPhotos([photo(0), photo(1, isUploaded: true)]), itemWithPhotos([photo(0, hasBadge: true)]), itemWithPhotos([photo(0)]),
+                        itemWithPhotos([ItemImage(originalFile: #require(try files.save(samplePNG())), order: 0)])]
+        left[2].imageChosen = true
         await work(worker())
         let photos = item.orderedImages
         let cutout = try #require(photos[0].cutoutFile)
-        #expect(photos.map { $0.cutoutFile != nil } == [true, false, false] && photos.allSatisfy(\.cutoutChecked))
-        #expect(photos[0].shownFile == cutout && photos[0].tileFit == "spaced" && photos[0].shape == 0.6)
+        #expect(photos[1].cutoutFile == nil && left.flatMap(\.images).allSatisfy { $0.cutoutFile == nil && $0.tileFit != nil })
+        #expect(photos[0].shownFile == cutout && photos[0].tileFit == "spaced" && photos[0].shape == 0.6 && photos[0].nearColor == "none")
         // The original stays, and the new file is see-through.
         #expect(files.exists(photos[0].originalFile) && files.load(cutout, small: false)?.alphaInfo.isSeeThrough == true)
-        #expect(await WallTile.all(in: container, files: files).first?.photo.file == cutout)
+        #expect(await WallTile.all(in: container, files: files).contains { $0.photo.file == cutout && $0.photo.isCutout })
 
         // It's only tried once, but a cutout whose file is gone is made again.
         await work(worker(cuts: false))
@@ -210,6 +198,27 @@ import Testing
         files.delete(cutout)
         await work(worker())
         #expect(photos[0].cutoutFile == cutout && files.exists(cutout))
+    }
+
+    @Test func aChangeMadeWhileCuttingWins() async throws {
+        let item = try itemWithPhotos([photo(0), photo(1)])
+        let worker = worker()
+        let (started, go) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+        worker.cut = { _ in
+            started.signal()
+            go.wait()
+            return ImageFiles.sample(300, 500)
+        }
+        worker.start(context)
+        await Task.detached { waitFor(started) }.value
+        let edit = ItemDraft(item, files: files)
+        edit.move(edit.fields.photos[1], to: 0)
+        #expect(edit.save())
+        let order = item.orderedImages.map(\.originalFile)
+        go.signal()
+        await worker.finish()
+        #expect(item.orderedImages.map(\.originalFile) == order && item.images.allSatisfy { $0.cutoutFile == nil })
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.path).allSatisfy { !$0.contains("cutout") })
     }
 
     @Test func theOriginalCanBeUsedInstead() async throws {
@@ -239,6 +248,16 @@ import Testing
         let file = try #require(try files.save(samplePNG()))
         #expect(Cutout.make(from: files.original(file)).image == nil)
     }
+}
+
+private nonisolated func waitFor(_ semaphore: DispatchSemaphore) { semaphore.wait() }
+
+private func solidPNG() -> Data {
+    let context = CGContext(data: nil, width: 900, height: 600, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    context.setFillColor(gray: 0.9, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: 900, height: 600))
+    return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
 }
 
 private extension ImageFiles {

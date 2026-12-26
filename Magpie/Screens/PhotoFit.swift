@@ -115,6 +115,7 @@ struct TilePhoto: View {
     let size: CGSize
     /// Nil for a photo that hasn't been looked at yet.
     let fit: PhotoFit?
+    var color = Theme.Colors.tile
     @State private var image: CGImage?
     @State private var foundFit: PhotoFit?
     @State private var isMissing = false
@@ -122,7 +123,7 @@ struct TilePhoto: View {
     var body: some View {
         let fit = fit ?? foundFit ?? .whole
         ZStack {
-            if isMissing { MissingImage() } else { Theme.Colors.tile }
+            if isMissing { MissingImage() } else { color }
             if let image {
                 Image(decorative: image, scale: 1).resizable().interpolation(.high)
                     .aspectRatio(contentMode: fit == .fills ? .fill : .fit)

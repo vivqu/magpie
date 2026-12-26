@@ -483,7 +483,7 @@ final class ItemDraft {
             image.order = places[image.originalFile] ?? image.order
             let showsOriginal = fields.photos.first { $0.file == image.originalFile }?.showsOriginal ?? false
             // Looked at again, because the other picture has another shape.
-            if image.showsOriginal != showsOriginal { (image.showsOriginal, image.shape, image.tileFit) = (showsOriginal, nil, nil) }
+            if image.showsOriginal != showsOriginal { (image.showsOriginal, image.shape, image.tileFit, image.nearColor) = (showsOriginal, nil, nil, nil) }
         }
         item.imageChosen = !isNew || hasArrangedPhotos || fields.photos.contains(where: \.isUploaded)
         return gone

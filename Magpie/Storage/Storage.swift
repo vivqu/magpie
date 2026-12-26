@@ -12,7 +12,7 @@ enum Storage {
 
     static func open(inMemory: Bool = false) throws -> ModelContainer {
         guard inMemory else { return try open(in: folder) }
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
     }
 
@@ -20,7 +20,7 @@ enum Storage {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = folder.appending(path: "Magpie.store")
         try backUpBeforeMigration(store, in: folder)
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         return try ModelContainer(
             for: schema, migrationPlan: MigrationPlan.self, configurations: ModelConfiguration(schema: schema, url: store))
     }
@@ -31,7 +31,7 @@ enum Storage {
         guard files.fileExists(atPath: store.path) else { return }
         let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: store)
         let versions = (metadata[NSStoreModelVersionIdentifiersKey] as? [String]) ?? []
-        let current = SchemaV4.versionIdentifier
+        let current = SchemaV5.versionIdentifier
         guard !versions.contains("\(current.major).\(current.minor).\(current.patch)") else { return }
 
         let stamp = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash)

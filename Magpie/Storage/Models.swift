@@ -2,15 +2,15 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-typealias Item = SchemaV4.Item
-typealias Price = SchemaV4.Price
-typealias ItemImage = SchemaV4.ItemImage
-typealias ItemLink = SchemaV4.ItemLink
-typealias CatalogImport = SchemaV4.CatalogImport
+typealias Item = SchemaV5.Item
+typealias Price = SchemaV5.Price
+typealias ItemImage = SchemaV5.ItemImage
+typealias ItemLink = SchemaV5.ItemLink
+typealias CatalogImport = SchemaV5.CatalogImport
 
 /// The current shape of the stored data. Once a version is in use, a change gets a new version and a step in MigrationPlan.
-enum SchemaV4: VersionedSchema {
-    static let versionIdentifier = Schema.Version(4, 0, 0)
+enum SchemaV5: VersionedSchema {
+    static let versionIdentifier = Schema.Version(5, 0, 0)
     static let models: [any PersistentModel.Type] = [
         Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
     ]
@@ -111,13 +111,15 @@ enum SchemaV4: VersionedSchema {
         var isGenerated: Bool
         /// True for an image Vivian uploaded, false for one from the shop's page.
         var isUploaded: Bool = false
-        /// True for a photo Maggie left out, from when Magpie still kept those. See UnusedPhotos.
+        /// True for a photo Maggie left out, from when Magpie still kept those. An old backup can have some.
         var isUnused: Bool = false
         /// True when the shop put an award badge or a sticker on the photo, which a cutout would keep.
         var hasBadge: Bool = false
         /// Width over height, and how it sits on Explore. Nil until it's been looked at.
         var shape: Double?
         var tileFit: String?
+        /// The tile color closest to the product's own, or "none". Nil until it's been looked at.
+        var nearColor: String?
         /// True once removing the background has been tried.
         var cutoutChecked: Bool = false
         /// True when Vivian prefers the photo as it came.
@@ -189,10 +191,11 @@ extension Item {
 }
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self]
+    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self]
     static let stages: [MigrationStage] = [
         .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
         .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
         .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
+        .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
     ]
 }

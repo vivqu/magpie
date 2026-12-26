@@ -52,8 +52,9 @@ final class Startup {
     // Tests run inside the app, and must never touch the real collection or contact a shop.
     nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     #if DEBUG
-    static var deletesUnused: Bool { UserDefaults.standard.bool(forKey: "DeleteUnused") }
-    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || deletesUnused || SpeedTest.itemsToMake > 0 }
+    /// `-DontCut <catalog ids>` keeps the background of main photos whose cutouts came out badly.
+    static var uncut: String? { UserDefaults.standard.string(forKey: "DontCut") }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || uncut != nil || SpeedTest.itemsToMake > 0 }
     #else
     static let isTrial = false
     #endif
@@ -96,8 +97,8 @@ final class Startup {
             Task { await LinkTrial.run(links, in: container.mainContext) }
         } else if let file = USACheck.results {
             Task { await USACheck.run(file, in: container.mainContext) }
-        } else if Startup.deletesUnused {
-            print("Deleted \(try UnusedPhotos.delete(in: container.mainContext))")
+        } else if let ids = Startup.uncut {
+            print("Left alone \(try PhotoWorker.leaveAlone(Set(ids.split(separator: ",").map(String.init)), in: container.mainContext))")
             Task { NSApp.terminate(nil) }
         } else if let file = USACheck.chosen {
             let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)

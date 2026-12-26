@@ -12,6 +12,8 @@ enum Theme {
         static let edge = Color(hex: 0x8D8D92)
         static let inkSoft = Color(hex: 0x5F5F64)
         static let ink = Color(hex: 0x1D1D1F)
+        /// Behind cutouts on Explore, and nowhere else.
+        static func light(_ color: TileColor) -> Color { Color(hex: color.hex) }
     }
 
     enum Fonts {

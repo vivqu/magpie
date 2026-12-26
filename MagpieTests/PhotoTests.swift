@@ -109,6 +109,59 @@ import Testing
         }
     }
 
+    /// Photos of every kind, about two in three of them cutouts.
+    private func mixed(_ count: Int, seed: Int) -> [WallLayout.Photo] {
+        let shapes = [0.67, 0.8, 1, 1, 0.75, 1.5, 1]
+        let near: [TileColor?] = [nil, .yellow, nil, .pink, .yellow, .blue, nil, nil, .green]
+        return (0..<count).map {
+            let mix = ($0 &* 7919 &+ seed &* 104_729) % 1009
+            return WallLayout.Photo(file: "\(seed)-\($0).png", shape: shapes[mix % 7], isCutout: mix % 3 > 0, near: near[mix % 9])
+        }
+    }
+
+    @Test(arguments: [500.0, 700, 900, 1111, 1280, 1500, 1900, 2560, 3440]) func neighborsNeverShareAColor(width: Double) {
+        for seed in 0..<12 {
+            let photos = mixed(150, seed: seed).map { photo in
+                // Every other wall is all cutouts, the hardest kind.
+                var photo = photo
+                photo.isCutout = photo.isCutout || seed % 2 == 0
+                return photo
+            }
+            let wall = WallLayout(photos: photos, width: width)
+            #expect(wall == WallLayout(photos: photos, width: width))
+            #expect(zip(photos, wall.colors).allSatisfy { $0.isCutout == ($1 != nil) })
+            for (index, frame) in wall.frames.enumerated() {
+                for other in 0..<index where wall.colors[index] != nil && wall.colors[index] == wall.colors[other] {
+                    let next = wall.frames[other]
+                    let isBeside = frame.insetBy(dx: -15, dy: 1).intersects(next.insetBy(dx: -15, dy: 1))
+                    let isBelow = frame.insetBy(dx: 1, dy: -15).intersects(next.insetBy(dx: 1, dy: -15))
+                    #expect(!isBeside && !isBelow)
+                }
+            }
+            // About as many of each, and hardly ever the color of the product itself.
+            let uses = TileColor.allCases.map { color in wall.colors.count { $0 == color } }
+            #expect(uses.max()! - uses.min()! <= max(4, uses.max()! / 4), "\(uses)")
+            let same = zip(photos, wall.colors).count { $0.near != nil && $0.near == $1 }
+            #expect(same <= photos.count / 30, "\(same)")
+        }
+    }
+
+    @Test func colorsClosestToAProduct() throws {
+        func product(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) throws -> CGImage {
+            let context = try #require(CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(srgbRed: red, green: green, blue: blue, alpha: 1))
+            context.fillEllipse(in: CGRect(x: 40, y: 40, width: 120, height: 120))
+            return try #require(context.makeImage())
+        }
+        #expect(try TileColor.nearest(to: product(0.95, 0.8, 0.3)) == .yellow)
+        #expect(try TileColor.nearest(to: product(0.1, 0.5, 0.35)) == .green)
+        #expect(try TileColor.nearest(to: product(0.9, 0.4, 0.5)) == .pink)
+        #expect(try TileColor.nearest(to: product(0.4, 0.35, 0.8)) == .purple)
+        #expect(try TileColor.nearest(to: product(0.1, 0.5, 0.8)) == .blue)
+        #expect(try TileColor.nearest(to: product(0.1, 0.1, 0.1)) == nil && TileColor.nearest(to: product(0.95, 0.95, 0.94)) == nil)
+    }
+
     /// A plain studio photo with a dark product in part of it, measured in hundredths.
     private func studio(_ width: Int, _ height: Int, product: CGRect, background: CGFloat? = 0.96) throws -> CGImage {
         let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
