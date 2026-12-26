@@ -86,9 +86,17 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Build the loading screen, with two animations to choose between
 - [x] Measure opening and scrolling with 2,000 made-up items
 - [ ] Choose a loading animation, and remove the other
-- [ ] Remove photo backgrounds with Vision, and try it on 20 real photos
+- [x] Remove photo backgrounds with Vision, and try it on 20 real photos
+- [x] Put cutouts on the light colors on Explore
 - [x] Keep one photo for each angle and one of a person, or a front and a back for clothes shown only on a person. The save screen offers the rest until the item is saved, and then they're deleted
 - [x] Use only square and portrait tiles on Explore
+
+## Milestone 5 tasks
+
+- [x] Link items by hand in Edit and on the save screen. A link works both ways
+- [x] Show the numbered list on the item page, with the eye that shows and hides the pictures
+- [x] Skip every animation when Reduce Motion is on
+- [x] Have Maggie suggest links across the collection once. A link Vivian removes never comes back
 
 ## Milestone 7 tasks
 
