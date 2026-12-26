@@ -156,6 +156,7 @@ import Testing
     private func worker(cuts: Bool = true) -> PhotoWorker {
         let worker = PhotoWorker()
         worker.files = files
+        worker.cutsNew = true
         worker.cut = { _ in cuts ? ImageFiles.sample(300, 500) : nil }
         return worker
     }
@@ -198,6 +199,16 @@ import Testing
         files.delete(cutout)
         await work(worker())
         #expect(photos[0].cutoutFile == cutout && files.exists(cutout))
+    }
+
+    @Test func newPhotosKeepTheirBackgroundUnlessItsSwitchedOn() async throws {
+        #expect(!PhotoWorker().cutsNew)
+        let item = try itemWithPhotos([photo(0)])
+        let worker = worker()
+        worker.cutsNew = false
+        await work(worker)
+        let photo = try #require(item.orderedImages.first)
+        #expect(photo.cutoutFile == nil && photo.tileFit != nil && !photo.cutoutChecked)
     }
 
     @Test func aChangeMadeWhileCuttingWins() async throws {

@@ -2,13 +2,17 @@ import CoreGraphics
 import Foundation
 import SwiftData
 
-/// Looks at each new photo once, after it's saved. It removes a plain background from an item's main photo, and keeps what Explore needs to know.
+/// Looks at each new photo once, after it's saved, and keeps what Explore needs to know.
+/// It can also remove a plain background from an item's main photo. That's off, because Vivian cleans up the photos.
 /// It works out what's left each time it runs, so it can be stopped at any time.
 @MainActor
 final class PhotoWorker {
     static let shared = PhotoWorker()
 
     var files = ImageFiles.shared
+    /// `defaults write com.vivqu.Magpie CutsOutNewPhotos -bool YES` switches it on. A cutout that's already there is made again either way if its file is lost.
+    static let cutsNewKey = "CutsOutNewPhotos"
+    var cutsNew = UserDefaults.standard.bool(forKey: cutsNewKey)
     var cut: @Sendable (URL) -> CGImage? = { Cutout.make(from: $0).image }
     private var task: Task<Void, Never>?
     private var isWanted = false
@@ -42,7 +46,7 @@ final class PhotoWorker {
         for photo in photos where !photo.isDeleted && photo.modelContext != nil {
             // Cutouts have no web address, so on a new Mac they're made again.
             let isLost = photo.cutoutFile.map { !files.exists($0) } ?? false
-            let cuts = (!photo.cutoutChecked || isLost) && canCut(photo)
+            let cuts = (cutsNew && !photo.cutoutChecked || isLost) && canCut(photo)
             guard photo.tileFit == nil || !hasColor(photo) || cuts else { continue }
             let (file, showsOriginal) = (photo.originalFile, photo.showsOriginal)
             guard let result = await Self.look(at: file, cutout: isLost ? nil : photo.cutoutFile, showsOriginal: showsOriginal, cut: cuts ? cut : nil, in: files)
