@@ -116,7 +116,7 @@ struct EditPage: View {
     private var form: some View {
         VStack(spacing: 0) {
             if !notice.isEmpty {
-                Text(notice).font(Theme.Fonts.filterLabel)
+                Text(notice).font(Theme.Fonts.notice)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Theme.Space.m)
@@ -243,7 +243,7 @@ struct EditPage: View {
                 TextField("Price", text: $draft.priceText, prompt: Text(""))
                     .labelsHidden()
                     .textFieldStyle(.plain)
-                    .font(Theme.Fonts.filterValue)
+                    .font(Theme.Fonts.formButton)
                     .padding(.horizontal, Theme.Space.s)
                     .frame(width: 100, height: Theme.Size.priceField)
                     .border(Theme.Colors.ink, width: Theme.Size.outline)

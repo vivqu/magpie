@@ -115,12 +115,13 @@ private struct FilterMenu<Selection: Hashable, Options: View, More: View>: View 
             more
         } label: {
             HStack(spacing: Theme.Space.s) {
-                Text(label).font(Theme.Fonts.filterLabel)
-                Spacer()
-                Text(value).font(Theme.Fonts.filterValue)
-                Image(systemName: "chevron.down").font(Theme.Fonts.chevronIcon)
+                Text(label).foregroundStyle(Theme.Colors.inkSoft)
+                Spacer(minLength: 0)
+                Text(value).foregroundStyle(Theme.Colors.ink)
+                Image(systemName: "chevron.down").font(Theme.Fonts.filterChevron).foregroundStyle(Theme.Colors.inkSoft)
             }
-            .foregroundStyle(Theme.Colors.ink)
+            .font(Theme.Fonts.filter)
+            .lineLimit(1)
             .padding(.horizontal, Theme.Space.l)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)

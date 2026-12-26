@@ -29,7 +29,7 @@ struct AddPage: View {
                     .onSubmit(go)
                 Button("Continue", action: go)
                     .buttonStyle(.plain)
-                    .font(Theme.Fonts.filterValue)
+                    .font(Theme.Fonts.formButton)
                     .foregroundStyle(isEmpty ? Theme.Colors.edge : Theme.Colors.ink)
                     .disabled(isEmpty)
             }

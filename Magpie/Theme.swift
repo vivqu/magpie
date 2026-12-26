@@ -24,8 +24,10 @@ enum Theme {
         static let itemPrice = Font.system(size: 20).monospacedDigit()
         static let formPrice = Font.system(size: 20, weight: .semibold).monospacedDigit()
         static let body = Font.system(size: 15)
-        static let filterLabel = Font.system(size: 17)
-        static let filterValue = Font.system(size: 17, weight: .semibold)
+        static let filter = Font.system(size: 13)
+        static let filterChevron = Font.system(size: 9)
+        static let notice = Font.system(size: 17)
+        static let formButton = Font.system(size: 17, weight: .semibold)
         static let control = Font.system(size: 14)
         static let controlSelected = Font.system(size: 14, weight: .semibold)
         static let caption = Font.system(size: 13)
@@ -53,7 +55,7 @@ enum Theme {
         /// Around the photo that's showing, and a field being typed in.
         static let outline: CGFloat = 2
         static let button: CGFloat = 44
-        static let filterBar: CGFloat = 60
+        static let filterBar: CGFloat = 44
         static let cellHeight: CGFloat = 283
         /// Gives five columns at 1280, more in a wider window and fewer in a narrower one.
         static let minimumCellWidth: CGFloat = 230
