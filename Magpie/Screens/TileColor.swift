@@ -1,60 +1,74 @@
 import CoreGraphics
+import Foundation
 import simd
 
-/// The light colors behind cutouts on Explore.
+/// The five shades behind cutouts on Explore. To change them, change the values here.
 nonisolated enum TileColor: String, CaseIterable, Sendable {
-    case yellow, green, pink, purple, blue
+    case one, two, three, four, five
 
     var hex: UInt32 {
         switch self {
-        case .yellow: 0xFBEDBE
-        case .green: 0xCFEFE3
-        case .pink: 0xFBDBDF
-        case .purple: 0xE2E0F9
-        case .blue: 0xD1EAFC
+        case .one: 0xF6F0E2
+        case .two: 0xF3E9CF
+        case .three: 0xEFDFB5
+        case .four: 0xF6E5AE
+        case .five: 0xE9DFCB
         }
     }
 
-    /// Where it sits on the color wheel, in degrees.
-    private var hue: Double { Self.hue(SIMD3(Double(hex >> 16 & 0xFF), Double(hex >> 8 & 0xFF), Double(hex & 0xFF)) / 255)! }
+    /// How much each shade should be avoided behind a product, from 0 to 1. Only shades it could be lost against count,
+    /// so a pale product goes on a deeper shade, and a dark or strong one can go on any.
+    static func closeness(to product: ProductColor) -> [TileColor: Double] {
+        let apart = allCases.map { ($0, simd_distance(ProductColor(hex: $0.hex).lab, product.lab)) }
+        let (least, most) = (apart.map(\.1).min()!, apart.map(\.1).max()!)
+        let risk = min(max((50 - least) / 25, 0), 1)
+        return Dictionary(uniqueKeysWithValues: apart.map { ($0, risk * (most - $1) / max(most - least, 0.001)) })
+    }
+}
 
-    /// Nil for a gray.
-    private static func hue(_ color: SIMD3<Double>) -> Double? {
-        let (most, least) = (color.max(), color.min())
-        guard most > least else { return nil }
-        let part = if color.x == most { (color.y - color.z) / (most - least) }
-            else if color.y == most { 2 + (color.z - color.x) / (most - least) }
-            else { 4 + (color.x - color.y) / (most - least) }
-        return (part * 60 + 360).truncatingRemainder(dividingBy: 360)
+/// A cutout's own color, the middle of all of it. It's kept with the photo, so the shades can change without looking again.
+nonisolated struct ProductColor: Equatable, Sendable {
+    let hex: UInt32
+    var text: String { "#" + String(format: "%06X", hex) }
+
+    init(hex: UInt32) { self.hex = hex }
+
+    init?(_ text: String) {
+        guard text.count == 7, text.hasPrefix("#"), let hex = UInt32(text.dropFirst(), radix: 16) else { return nil }
+        self.hex = hex
     }
 
-    /// The color closest to a cutout's own main color. Nil when it's mostly black, white or gray.
-    static func nearest(to image: CGImage) -> TileColor? {
+    /// White for a picture with nothing solid in it.
+    init(of image: CGImage) {
         let side = 48
         var data = [UInt8](repeating: 0, count: side * side * 4)
-        let isDrawn = data.withUnsafeMutableBytes { bytes in
+        data.withUnsafeMutableBytes { bytes in
             guard let context = CGContext(data: bytes.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
             context.interpolationQuality = .medium
             context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
         }
-        guard isDrawn else { return nil }
-        var (solid, colorful) = (0, 0)
-        var weights: [TileColor: Double] = [:]
-        let hues = allCases.map { ($0, $0.hue) }
+        var (sum, count) = (SIMD3<Double>.zero, 0.0)
         for start in stride(from: 0, to: data.count, by: 4) where data[start + 3] > 200 {
-            solid += 1
-            let color = SIMD3(Double(data[start]), Double(data[start + 1]), Double(data[start + 2])) / 255
-            let strength = color.max() - color.min()
-            guard strength > 0.1, let hue = hue(color) else { continue }
-            colorful += 1
-            func apart(_ other: Double) -> Double { min(abs(hue - other), 360 - abs(hue - other)) }
-            weights[hues.min { apart($0.1) < apart($1.1) }!.0, default: 0] += strength
+            sum += SIMD3(Double(data[start]), Double(data[start + 1]), Double(data[start + 2])) * 255 / Double(data[start + 3])
+            count += 1
         }
-        guard Double(colorful) > Double(solid) * 0.3 else { return nil }
-        // Compared in a fixed order, so a tie always goes the same way.
-        return allCases.max { weights[$0, default: 0] < weights[$1, default: 0] }
+        let color = count == 0 ? SIMD3(repeating: 255) : simd_min(sum / count, SIMD3(repeating: 255))
+        hex = UInt32(color.x.rounded()) << 16 | UInt32(color.y.rounded()) << 8 | UInt32(color.z.rounded())
+    }
+
+    /// CIE Lab, where distance is about how different two colors look.
+    var lab: SIMD3<Double> {
+        func linear(_ shift: UInt32) -> Double {
+            let value = Double(hex >> shift & 0xFF) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        func curve(_ value: Double) -> Double { value > 0.008856 ? cbrt(value) : 7.787 * value + 16.0 / 116 }
+        let (r, g, b) = (linear(16), linear(8), linear(0))
+        let x = curve((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505)
+        let y = curve(0.2126 * r + 0.7152 * g + 0.0722 * b)
+        let z = curve((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089)
+        return SIMD3(116 * y - 16, 500 * (x - y), 200 * (y - z))
     }
 }
 
@@ -63,8 +77,7 @@ nonisolated enum TileColors {
     struct Tile {
         let file: String
         let frame: CGRect
-        /// The color to keep away from when there's a choice.
-        let near: TileColor?
+        let product: ProductColor?
     }
 
     /// The same tiles always get the same colors.
@@ -94,13 +107,14 @@ nonisolated enum TileColors {
         }
 
         let all = TileColor.allCases
+        let closeness = tiles.map { $0.product.map(TileColor.closeness) ?? [:] }
         var chosen = [TileColor?](repeating: nil, count: tiles.count)
         var uses = Dictionary(uniqueKeysWithValues: all.map { ($0, 0) })
         func cost(_ color: TileColor, _ index: Int) -> Double {
             let least = uses.values.min()!
             // Swift's own hash changes at every launch.
             let chance = "\(tiles[index].file) \(color.rawValue)".utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-            return Double(uses[color]! - least) + (tiles[index].near == color ? 5 : 0)
+            return Double(uses[color]! - least) + closeness[index][color, default: 0] * 5
                 + Double(corners[index].count { chosen[$0] == color }) * 1.5 + Double(chance >> 8 & 0xFFFF) / 0xFFFF * 1.5
         }
         func free(_ index: Int) -> [TileColor] { all.filter { color in !beside[index].contains { chosen[$0] == color } } }

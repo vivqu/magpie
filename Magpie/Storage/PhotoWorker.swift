@@ -43,7 +43,7 @@ final class PhotoWorker {
             // Cutouts have no web address, so on a new Mac they're made again.
             let isLost = photo.cutoutFile.map { !files.exists($0) } ?? false
             let cuts = (!photo.cutoutChecked || isLost) && canCut(photo)
-            guard photo.tileFit == nil || photo.nearColor == nil || cuts else { continue }
+            guard photo.tileFit == nil || !hasColor(photo) || cuts else { continue }
             let (file, showsOriginal) = (photo.originalFile, photo.showsOriginal)
             guard let result = await Self.look(at: file, cutout: isLost ? nil : photo.cutoutFile, showsOriginal: showsOriginal, cut: cuts ? cut : nil, in: files)
             else { continue }
@@ -66,6 +66,11 @@ final class PhotoWorker {
         if unsaved > 0 { try? context.save() }
     }
 
+    /// Only a cutout has a color of its own to keep.
+    private func hasColor(_ photo: ItemImage) -> Bool {
+        photo.tileFit == PhotoFit.spaced.rawValue ? photo.nearColor.flatMap { ProductColor($0) } != nil : photo.nearColor != nil
+    }
+
     /// Only an item's main photo is cut out, and only while the photos are as the shop had them.
     /// A badge would be cut out along with the product.
     private func canCut(_ photo: ItemImage) -> Bool {
@@ -85,7 +90,7 @@ final class PhotoWorker {
         guard let image = files.load(showsOriginal ? file : cutout ?? file, small: true) else { return nil }
         let shape = Double(image.width) / Double(image.height)
         let fit = cutout != nil && !showsOriginal ? .spaced : await PhotoFit.of(image, in: WallLayout.tileShape(for: shape))
-        return Found(cutout: cutout, shape: shape, fit: fit, near: (fit == .spaced ? TileColor.nearest(to: image) : nil)?.rawValue ?? "none")
+        return Found(cutout: cutout, shape: shape, fit: fit, near: fit == .spaced ? ProductColor(of: image).text : "none")
     }
 
     #if DEBUG

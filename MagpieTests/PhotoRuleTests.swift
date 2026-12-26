@@ -187,7 +187,7 @@ import Testing
         let photos = item.orderedImages
         let cutout = try #require(photos[0].cutoutFile)
         #expect(photos[1].cutoutFile == nil && left.flatMap(\.images).allSatisfy { $0.cutoutFile == nil && $0.tileFit != nil })
-        #expect(photos[0].shownFile == cutout && photos[0].tileFit == "spaced" && photos[0].shape == 0.6 && photos[0].nearColor == "none")
+        #expect(photos[0].shownFile == cutout && photos[0].tileFit == "spaced" && photos[0].shape == 0.6 && photos[0].nearColor?.hasPrefix("#") == true)
         // The original stays, and the new file is see-through.
         #expect(files.exists(photos[0].originalFile) && files.load(cutout, small: false)?.alphaInfo.isSeeThrough == true)
         #expect(await WallTile.all(in: container, files: files).contains { $0.photo.file == cutout && $0.photo.isCutout })

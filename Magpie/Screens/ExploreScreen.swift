@@ -10,7 +10,7 @@ struct WallLayout: Equatable, Sendable {
         let shape: Double
         /// True for a cutout, whose tile gets a color.
         var isCutout = false
-        var near: TileColor?
+        var product: ProductColor?
     }
 
     private(set) var frames: [CGRect] = []
@@ -60,7 +60,7 @@ struct WallLayout: Equatable, Sendable {
         }
         waiting.forEach(placeNarrow)
         let cutouts = photos.indices.filter { photos[$0].isCutout }
-        let picked = TileColors.pick(for: cutouts.map { TileColors.Tile(file: photos[$0].file, frame: frames[$0], near: photos[$0].near) }, gap: gap)
+        let picked = TileColors.pick(for: cutouts.map { TileColors.Tile(file: photos[$0].file, frame: frames[$0], product: photos[$0].product) }, gap: gap)
         colors = Array(repeating: nil, count: photos.count)
         for (index, color) in zip(cutouts, picked) { colors[index] = color }
         height = (frames.map(\.maxY).max() ?? 0) + margin
@@ -116,7 +116,7 @@ struct WallTile: Equatable, Identifiable, Sendable {
             guard let shape = image.shape ?? files.shape(file) else { return nil }
             let fit = image.tileFit.flatMap(PhotoFit.init)
             let label = item.brand.isEmpty ? item.name : "\(item.brand), \(item.name)"
-            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape, isCutout: fit == .spaced, near: image.nearColor.flatMap(TileColor.init)), fit: fit)
+            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape, isCutout: fit == .spaced, product: image.nearColor.flatMap { ProductColor($0) }), fit: fit)
         }
     }
 }
@@ -162,7 +162,7 @@ struct ExploreScreen: View {
             if layout.frames.count == tiles.count {
                 ForEach(tiles.indices.filter { layout.frames[$0].maxY > shown.lowerBound && layout.frames[$0].minY < shown.upperBound }.map { (tiles[$0], layout.frames[$0], layout.colors[$0]) }, id: \.0.id) { tile, frame, color in
                     Button { show(tile) } label: {
-                        TilePhoto(file: tile.photo.file, size: frame.size, fit: tile.fit, color: color.map(Theme.Colors.light) ?? Theme.Colors.tile)
+                        TilePhoto(file: tile.photo.file, size: frame.size, fit: tile.fit, color: color.map(Theme.Colors.shade) ?? Theme.Colors.tile)
                             .contentShape(.rect)
                     }
                     .quiet()

@@ -112,10 +112,10 @@ import Testing
     /// Photos of every kind, about two in three of them cutouts.
     private func mixed(_ count: Int, seed: Int) -> [WallLayout.Photo] {
         let shapes = [0.67, 0.8, 1, 1, 0.75, 1.5, 1]
-        let near: [TileColor?] = [nil, .yellow, nil, .pink, .yellow, .blue, nil, nil, .green]
+        let products: [UInt32?] = [nil, 0xE6C15A, 0x202020, 0xF4F4F2, 0xC98A7A, 0x2B5DA8, nil, 0x8A8A8C, 0xEDE6D8]
         return (0..<count).map {
             let mix = ($0 &* 7919 &+ seed &* 104_729) % 1009
-            return WallLayout.Photo(file: "\(seed)-\($0).png", shape: shapes[mix % 7], isCutout: mix % 3 > 0, near: near[mix % 9])
+            return WallLayout.Photo(file: "\(seed)-\($0).png", shape: shapes[mix % 7], isCutout: mix % 3 > 0, product: products[mix % 9].map(ProductColor.init(hex:)))
         }
     }
 
@@ -141,8 +141,10 @@ import Testing
             // About as many of each, and hardly ever the color of the product itself.
             let uses = TileColor.allCases.map { color in wall.colors.count { $0 == color } }
             #expect(uses.max()! - uses.min()! <= max(4, uses.max()! / 4), "\(uses)")
-            let same = zip(photos, wall.colors).count { $0.near != nil && $0.near == $1 }
-            #expect(same <= photos.count / 30, "\(same)")
+            let same = zip(photos, wall.colors).count { photo, color in
+                photo.isCutout && color != nil && photo.product.map { TileColor.closeness(to: $0)[color!]! > 0.99 } ?? false
+            }
+            #expect(same <= photos.count / 15, "\(same)")
         }
     }
 
@@ -154,12 +156,16 @@ import Testing
             context.fillEllipse(in: CGRect(x: 40, y: 40, width: 120, height: 120))
             return try #require(context.makeImage())
         }
-        #expect(try TileColor.nearest(to: product(0.95, 0.8, 0.3)) == .yellow)
-        #expect(try TileColor.nearest(to: product(0.1, 0.5, 0.35)) == .green)
-        #expect(try TileColor.nearest(to: product(0.9, 0.4, 0.5)) == .pink)
-        #expect(try TileColor.nearest(to: product(0.4, 0.35, 0.8)) == .purple)
-        #expect(try TileColor.nearest(to: product(0.1, 0.5, 0.8)) == .blue)
-        #expect(try TileColor.nearest(to: product(0.1, 0.1, 0.1)) == nil && TileColor.nearest(to: product(0.95, 0.95, 0.94)) == nil)
+        let gold = try ProductColor(of: product(0.8, 0.6, 0.2))
+        #expect(gold == ProductColor(hex: 0xCC9933) && ProductColor(gold.text) == gold)
+        #expect(ProductColor("none") == nil && ProductColor("yellow") == nil)
+
+        // White belongs on a deeper shade, and black can go on any.
+        let white = TileColor.closeness(to: ProductColor(hex: 0xF7F7F5))
+        #expect(white[.one] == 1 && white[.three]! < 0.3 && white[.four]! < 0.3)
+        #expect(TileColor.closeness(to: ProductColor(hex: 0x1A1A1A)).values.allSatisfy { $0 == 0 })
+        let sand = TileColor.closeness(to: ProductColor(hex: 0xE8D9A8))
+        #expect(sand[.three] == 1 || sand[.four] == 1)
     }
 
     /// A plain studio photo with a dark product in part of it, measured in hundredths.
