@@ -114,8 +114,8 @@ private struct RelatedRow: View {
     }
 }
 
-/// The Related items row in the form: a field that finds items, over a box that never changes size. The box lists the
-/// matches, or the linked items while nothing is typed. Choosing one turns its link on or off, and it stays in the list.
+/// The Related items row in both forms: a field that finds items, its matches in a box that never changes size, and the
+/// linked items under that, so linking one doesn't move the field. Choosing a match turns its link on or off.
 struct RelatedField: View {
     let draft: ItemDraft
     let items: [Item]
@@ -124,8 +124,6 @@ struct RelatedField: View {
     @State private var text = ""
     /// Nil until something is typed or pointed at, so Return in an empty field does nothing.
     @State private var highlighted: Int?
-    /// What was linked when the search was last cleared. One that's turned off stays listed, to be turned back on.
-    @State private var listed: [Item] = []
     @State private var place = ScrollPosition()
     @State private var offset: CGFloat = 0
     /// Where the pointer was when an arrow key was pressed. Rows sliding under a still pointer don't take the highlight.
@@ -133,10 +131,9 @@ struct RelatedField: View {
     @FocusState private var isFocused: Bool
 
     private var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
-    private var linked: [Item] { listed + draft.fields.related.filter { new in !listed.contains { $0.isSame(as: new) } } }
 
     var body: some View {
-        let matches = isBlank ? linked : ItemSearch.matches(text, in: items, leavingOut: [draft.item])
+        let matches = isBlank ? [] : ItemSearch.matches(text, in: items, leavingOut: [draft.item])
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             TextField("Related items", text: $text, prompt: Text("Search your items").foregroundStyle(Theme.Colors.inkSoft))
                 .textFieldStyle(.plain)
@@ -152,13 +149,12 @@ struct RelatedField: View {
                 }
                 .onChange(of: text) {
                     highlighted = isBlank ? nil : 0
-                    listed = draft.fields.related
                     place.scrollTo(edge: .top)
                 }
                 .onChange(of: isFocused) { if isFocused { started() } }
             box(matches)
+            ForEach(draft.fields.related, id: \.persistentModelID) { item in chosen(item) }
         }
-        .onAppear { listed = draft.fields.related }
     }
 
     private func box(_ matches: [Item]) -> some View {
@@ -214,6 +210,25 @@ struct RelatedField: View {
     private func toggle(_ item: Item) {
         draft.toggleRelated(item)
         isFocused = true
+    }
+
+    private func chosen(_ item: Item) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+            Text(item.name)
+            Spacer(minLength: 0)
+            Text(item.brand).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+            Button { draft.fields.related.removeAll { $0.isSame(as: item) } } label: {
+                Image(systemName: "xmark").font(Theme.Fonts.removeIcon)
+                    .frame(width: Theme.Size.removeArea, height: Theme.Size.removeArea)
+                    .contentShape(.rect)
+            }
+            .quiet()
+            .help("Remove the link")
+            .accessibilityLabel("Remove \(item.name)")
+            // The click area is taller than the text, and the row shouldn't grow for it.
+            .padding(.vertical, -Theme.Space.xs)
+        }
+        .lineLimit(1)
     }
 
     private func match(_ item: Item, isHighlighted: Bool) -> some View {
