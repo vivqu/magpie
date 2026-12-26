@@ -28,11 +28,12 @@ public struct WebFetcher: Sendable {
             "User-Agent": "Mozilla/5.0 (compatible; ProductPageReader/1.0)",
             "Accept-Language": "en",
         ]
-        session = URLSession(configuration: configuration)
+        session = URLSession(configuration: configuration, delegate: PublicRedirects(), delegateQueue: nil)
     }
 
     /// A page with no status means the shop was never reached.
     public func page(_ url: URL) async -> Page {
+        guard Self.publicLink(url) != nil else { return Page(error: "Not a public web address") }
         var request = URLRequest(url: url)
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
         do {
@@ -57,8 +58,8 @@ public struct WebFetcher: Sendable {
         return try? Data(contentsOf: file)
     }
 
-    /// A page chooses its own image links, so one could point at a device on the home network. Only ordinary
-    /// web addresses are allowed, and always over https.
+    /// A page chooses its own image links and redirects, so one could point at a device on the home network. Only
+    /// ordinary web addresses are allowed, and always over https.
     public static func publicLink(_ url: URL) -> URL? {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true),
               ["http", "https"].contains(parts.scheme?.lowercased()),
@@ -70,5 +71,17 @@ public struct WebFetcher: Sendable {
         parts.scheme = "https"
         parts.port = nil
         return parts.url
+    }
+}
+
+/// Every address a shop sends a request on to gets the same check as the first one. The fetch stops at one that fails,
+/// with the redirect itself as the answer.
+final class PublicRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        guard let link = request.url.flatMap(WebFetcher.publicLink) else { return nil }
+        var request = request
+        request.url = link
+        return request
     }
 }
