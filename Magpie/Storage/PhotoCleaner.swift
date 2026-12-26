@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import MagpieCore
+import os
 import UniformTypeIdentifiers
 
 /// Takes a photo's background away with OpenAI, or has it make a cover photo. It's only ever started by a click.
@@ -26,6 +27,16 @@ struct PhotoCleaner: Sendable {
         await MainActor.run { try? UsageLog.images.add(usage) }
         return result
     }
+
+    /// Why nothing came of it, also written to the Mac's log. Only the kind of problem goes there, nothing about the item.
+    static func noted(_ result: Result<Data, Problem>, for action: String) -> Problem {
+        // A picture that came back but couldn't be saved counts as failed.
+        let problem = if case .failure(let problem) = result { problem } else { Problem.failed }
+        log.notice("\(action, privacy: .public) changed nothing: \(String(describing: problem), privacy: .public)")
+        return problem
+    }
+
+    private static let log = Logger(subsystem: "com.vivqu.Magpie", category: "OpenAI")
 
     private static let remover = BackgroundRemover()
 

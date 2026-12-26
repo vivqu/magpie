@@ -11,6 +11,8 @@ enum Theme {
         static let edge = Color(hex: 0x8C877E)
         static let inkSoft = Color(hex: 0x5F5B55)
         static let ink = Color(hex: 0x1D1D1F)
+        /// Around a photo that OpenAI couldn't change.
+        static let problem = Color(hex: 0xC62F21)
         /// Behind cutouts on Explore, and nowhere else.
         static func shade(_ color: TileColor) -> Color { Color(hex: color.hex) }
     }
@@ -99,6 +101,8 @@ enum Theme {
         /// Four columns at 1280.
         static let minimumTile: CGFloat = 270
         static let wallGap: CGFloat = 20
+        /// How large a unit of the eye's drawing is.
+        static let pullEye: CGFloat = 0.5
         /// Room around a cutout on the wall, as a share of its tile.
         static let tileInset: CGFloat = 0.12
         static let loadingTile: CGFloat = 156

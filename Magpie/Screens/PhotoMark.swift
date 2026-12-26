@@ -102,6 +102,17 @@ struct PhotoMark: View {
     }
 }
 
+extension View {
+    /// A red box around a photo when OpenAI couldn't change it. Pointing at it says why.
+    func problemOutline(_ reason: String?) -> some View {
+        overlay {
+            if reason != nil { Rectangle().strokeBorder(Theme.Colors.problem, lineWidth: Theme.Size.outline).allowsHitTesting(false) }
+        }
+        .help(reason ?? "")
+        .accessibilityHint(reason ?? "")
+    }
+}
+
 /// The mark at the top left of a small photo. The sparkle removes the photo's background, a ring turns while that's
 /// happening, and then an arrow brings the original back. A photo without a background has no sparkle.
 struct BackgroundMark: View {
@@ -164,6 +175,7 @@ extension PhotoCleaner {
 /// The box before Upload that has a cover photo made from all the others. The ring turns while that's happening.
 struct CoverTile: View {
     let isWorking: Bool
+    var problem: String?
     let create: () -> Void
     let stop: () -> Void
     @Environment(\.openSettings) private var openSettings
@@ -178,12 +190,13 @@ struct CoverTile: View {
                 Text("Create\ncover").font(Theme.Fonts.caption).multilineTextAlignment(.center).fixedSize()
             }
             .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
-            .overlay { Rectangle().strokeBorder(Theme.Colors.edge, style: Theme.Size.dashed) }
+            .overlay { if problem == nil { Rectangle().strokeBorder(Theme.Colors.edge, style: Theme.Size.dashed) } }
             .contentShape(.rect)
         }
         .quiet()
         .disabled(isWorking)
-        .help("Create a flat photo of the item from all its photos, with OpenAI")
+        .problemOutline(problem)
+        .help(problem ?? "Create a flat photo of the item from all its photos, with OpenAI")
         .accessibilityLabel("Create cover")
         .overlay(alignment: .topTrailing) {
             if isWorking {

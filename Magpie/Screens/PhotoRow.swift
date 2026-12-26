@@ -135,7 +135,7 @@ struct PhotoRow: View {
                     .animation(isLifted ? nil : Movement.photosMakingRoom(reduceMotion: reduceMotion), value: ids)
             }
             if hasCoverTile {
-                CoverTile(isWorking: draft.isCreatingCover) {
+                CoverTile(isWorking: draft.isCreatingCover, problem: draft.coverProblem?.coverMessage) {
                     let task = draft.createCover(undo: undo)
                     Task { if let new = await task?.value { present(new) } }
                 } stop: { draft.stopCreatingCover() }
@@ -164,6 +164,7 @@ struct PhotoRow: View {
             if photo.cutout != nil { Button(photo.showsOriginal ? "Remove background" : "Use original photo") { draft.toggleOriginal(photo, undo: undo) } }
             Button("Remove photo") { draft.remove(photo, undo: undo) }
         }
+        .problemOutline(draft.photoProblems[photo.id]?.message)
         .accessibilityLabel(index == 0 ? "Photo 1, main" : "Photo \(index + 1)")
         .accessibilityAddTraits(photo.file == shown ? .isSelected : [])
         .accessibilityActions {

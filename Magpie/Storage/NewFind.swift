@@ -25,6 +25,8 @@ final class NewFind {
     private var loads = 0
     /// Photos whose background is being removed.
     private var cleaning: [UUID: Task<Void, Never>] = [:]
+    /// Why OpenAI's last try at a photo changed nothing, by photo, until the next try.
+    private(set) var photoProblems: [UUID: PhotoCleaner.Problem] = [:]
 
     /// Nothing goes on while photos are still being read, so none are left behind.
     var canContinue: Bool { loads == 0 && !(hasNoLink && photos.isEmpty) }
@@ -64,6 +66,7 @@ final class NewFind {
     func clear() {
         cleaning.values.forEach { $0.cancel() }
         cleaning = [:]
+        photoProblems = [:]
         (link, photos, message) = ("", [], "")
     }
 
@@ -77,6 +80,7 @@ final class NewFind {
     func removeBackground(of photo: Photo, with cleaner: PhotoCleaner = .live) -> Task<Void, Never>? {
         guard cleaning[photo.id] == nil else { return nil }
         message = ""
+        photoProblems[photo.id] = nil
         let task = Task {
             let result = await cleaner.clean(photo.data)
             guard !Task.isCancelled else { return }
@@ -87,10 +91,9 @@ final class NewFind {
             if let new, let index = photos.firstIndex(where: { $0.id == photo.id }) {
                 photos[index].original = (photo.data, photo.image)
                 (photos[index].data, photos[index].image) = (new.data, new.image)
-            } else if case .failure(let problem) = result {
-                message = problem.message
             } else {
-                message = PhotoCleaner.Problem.failed.message
+                let problem = PhotoCleaner.noted(result, for: "Remove background")
+                (message, photoProblems[photo.id]) = (problem.message, problem)
             }
         }
         cleaning[photo.id] = task

@@ -147,6 +147,7 @@ struct PhotoBox: View {
             .frame(width: size.width, height: size.height)
             .background(Theme.Colors.tile)
             .opacity(isWorking ? Theme.Size.workingOpacity : 1)
+            .problemOutline(find.photoProblems[photo.id]?.message)
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("find"))
                 .onChanged { drag = (photo.id, drag?.id == photo.id ? drag!.start : start, $0.translation) }

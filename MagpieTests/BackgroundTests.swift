@@ -287,11 +287,21 @@ import UniformTypeIdentifiers
         let draft = ItemDraft(item, files: files)
         #expect(await draft.removeBackground(of: draft.fields.photos[0], with: PhotoCleaner { _ in .failure(problem) })?.value == nil)
         #expect(draft.message == problem.message && !draft.hasChanges)
+        // The red box is around that photo only, and goes with the next try.
+        #expect(draft.photoProblems == [draft.fields.photos[0].id: problem] && draft.coverProblem == nil)
+        let again = draft.removeBackground(of: draft.fields.photos[0], with: PhotoCleaner { _ in .success(Self.picture(isClear: true)) })
+        #expect(draft.photoProblems.isEmpty)
+        #expect(await again?.value != nil && draft.photoProblems.isEmpty)
+        _ = await draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { _, _ in .failure(problem) })?.value
+        #expect(draft.coverProblem == problem && draft.message == problem.coverMessage)
+        draft.discard()
+        #expect(draft.coverProblem == nil)
 
         let find = NewFind()
         await find.add { [Self.picture()] }.value
         await find.removeBackground(of: find.photos[0], with: PhotoCleaner { _ in .failure(problem) })?.value
         #expect(find.message == problem.message && find.photos[0].original == nil)
+        #expect(find.photoProblems == [find.photos[0].id: problem])
     }
 
     @Test func savingWaitsAndStoppingLeavesThePhoto() async throws {

@@ -80,6 +80,9 @@ final class ItemDraft {
     /// Photos whose background is being removed.
     private var cleaning: [String: Task<String?, Never>] = [:]
     private var creatingCover: Task<String?, Never>?
+    /// Why OpenAI's last try at a photo changed nothing, by photo, until the next try.
+    private(set) var photoProblems: [String: PhotoCleaner.Problem] = [:]
+    private(set) var coverProblem: PhotoCleaner.Problem?
 
     // The price row while it's being typed over.
     private(set) var isEditingPrice = false
@@ -253,6 +256,7 @@ final class ItemDraft {
     func removeBackground(of photo: Photo, undo: UndoManager? = nil, with cleaner: PhotoCleaner = .live) -> Task<String?, Never>? {
         guard !isClosed, cleaning[photo.id] == nil else { return nil }
         message = ""
+        photoProblems[photo.id] = nil
         let files = files
         let task = Task<String?, Never> {
             let data = await Task.detached { try? Data(contentsOf: files.original(photo.file)) }.value
@@ -267,7 +271,8 @@ final class ItemDraft {
             }
             cleaning[photo.id] = nil
             guard let made else {
-                message = if case .failure(let problem) = result { problem.message } else { PhotoCleaner.Problem.failed.message }
+                let problem = PhotoCleaner.noted(result, for: "Remove background")
+                (message, photoProblems[photo.id]) = (problem.message, problem)
                 return nil
             }
             newFiles.insert(made)
@@ -300,6 +305,7 @@ final class ItemDraft {
         let photos = (fields.photos + fields.unused).filter { !$0.isCover }.map(\.shown)
         guard !isClosed, creatingCover == nil, !photos.isEmpty else { return nil }
         message = ""
+        coverProblem = nil
         let product = BackgroundRemover.Product(name: fields.name, type: fields.type, details: fields.details)
         let files = files
         let task = Task<String?, Never> {
@@ -315,7 +321,8 @@ final class ItemDraft {
             }
             creatingCover = nil
             guard let made else {
-                message = if case .failure(let problem) = result { problem.coverMessage } else { PhotoCleaner.Problem.failed.coverMessage }
+                let problem = PhotoCleaner.noted(result, for: "Create cover")
+                (message, coverProblem) = (problem.coverMessage, problem)
                 return nil
             }
             newFiles.insert(made)
@@ -609,6 +616,7 @@ final class ItemDraft {
         waiting = []
         cleaning.values.forEach { $0.cancel() }
         cleaning = [:]
+        (photoProblems, coverProblem) = ([:], nil)
         stopCreatingCover()
         undoManagers.forEach { $0.removeAllActions(withTarget: self) }
     }
