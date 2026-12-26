@@ -24,6 +24,8 @@ struct MagpieApp: App {
             }
         }
         .defaultSize(Theme.Size.window)
+        // Test runs start the app too. They don't need its window.
+        .defaultLaunchBehavior(Startup.isTesting ? .suppressed : .automatic)
         .windowToolbarStyle(.unified(showsTitle: false))
 
         Settings { SettingsWindow() }
@@ -38,12 +40,12 @@ final class Startup {
     var hasMessage = false
 
     // Tests run inside the app, and must never touch the real collection or contact a shop.
-    private let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     private var isFetchingPhotos = false
 
     init() {
         do {
-            let container = try Storage.open(inMemory: isTesting)
+            let container = try Storage.open(inMemory: Self.isTesting)
             self.container = container
             let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
             if let record, !record.failures.isEmpty {
@@ -55,7 +57,7 @@ final class Startup {
     }
 
     func fetchPhotos() async {
-        guard !isTesting, !isFetchingPhotos, let container else { return }
+        guard !Self.isTesting, !isFetchingPhotos, let container else { return }
         isFetchingPhotos = true
         // Photos are a nicety. A failure leaves the placeholder, and the rest is tried the next time the app opens.
         try? await PhotoFetcher(context: container.mainContext).run()

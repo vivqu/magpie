@@ -220,6 +220,26 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.folder.path) == ["Small"])
     }
 
+    @Test func anItemDeletedWhileItsPhotosLoadIsSkipped() async throws {
+        let container = container
+        _ = try addItem()
+        try await fetcher { _ in
+            await MainActor.run {
+                for item in (try? container.mainContext.fetch(FetchDescriptor<Item>())) ?? [] { container.mainContext.delete(item) }
+                try? container.mainContext.save()
+            }
+            return samplePNG()
+        }.run()
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<ItemImage>()) == 0)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["Small"])
+    }
+
+    /// Test runs start the app itself, so make sure that never means the real collection.
+    @Test func testRunsNeverOpenTheRealCollection() {
+        #expect(Startup.isTesting)
+        #expect(Startup().container?.configurations.allSatisfy(\.isStoredInMemoryOnly) == true)
+    }
+
     @Test(arguments: [nil, 503, 429]) func triesAgainLaterWhenTheShopWasNotReached(status: Int?) async throws {
         let item = try addItem()
         try await fetcher(status: status) { _ in nil }.run()
