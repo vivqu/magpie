@@ -135,7 +135,7 @@ import UniformTypeIdentifiers
 
     // MARK: Cover photo
 
-    private let covers = PhotoCleaner { _ in .failure(.failed) } cover: { _ in .success(picture(isClear: true)) }
+    private let covers = PhotoCleaner { _ in .failure(.failed) } cover: { _, _ in .success(picture(isClear: true)) }
 
     @Test func aCoverIsMadeFromEveryPhotoAndGoesFirst() async throws {
         let container = try Storage.open(in: folder.url)
@@ -145,10 +145,12 @@ import UniformTypeIdentifiers
         await draft.add([Self.picture(500, 500), Self.picture(300, 300), Self.picture()])
         let before = draft.fields.photos
         draft.fields.unused = [draft.fields.photos.remove(at: 0)]
-        draft.fields.name = "Bag"
+        (draft.fields.name, draft.fields.type, draft.fields.details) = ("Bag", "Totes", "Red leather.")
+        (draft.fields.brand, draft.fields.notes) = ("Maker", "A secret")
         let sent = Mutex<[Data]>([])
-        let task = draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { photos in
+        let task = draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { photos, product in
             sent.withLock { $0 = photos }
+            #expect(product == .init(name: "Bag", type: "Totes", details: "Red leather."))
             return .success(Self.picture(isClear: true))
         })
         #expect(draft.isCreatingCover && !draft.save() && draft.message == ItemDraft.stillCreating && draft.createCover(with: covers) == nil)
@@ -186,7 +188,7 @@ import UniformTypeIdentifiers
         // An earlier cover isn't one of the shop's photos, so the next one isn't made from it.
         let count = Mutex(0)
         draft = ItemDraft(item, files: files)
-        _ = await draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { photos in
+        _ = await draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { photos, _ in
             count.withLock { $0 = photos.count }
             return .failure(.busy)
         })?.value
@@ -199,7 +201,7 @@ import UniformTypeIdentifiers
         let item = try await savedItem()
         let saved = try allFiles()
         let draft = ItemDraft(item, files: files)
-        let task = draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { _ in
+        let task = draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { _, _ in
             try? await Task.sleep(for: .milliseconds(50))
             return .success(Self.picture(isClear: true))
         })

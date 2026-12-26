@@ -40,7 +40,7 @@ import Testing
     @Test func aCoverIsMadeFromAllThePhotos() async throws {
         FakeOpenAI.reply = (200, Data(#"{"data":[{"b64_json":"AQID"}],"usage":{"input_tokens":10,"input_tokens_details":{"image_tokens":10},"output_tokens":5}}"#.utf8))
         FakeOpenAI.count = 0
-        let (result, usage) = await remover().cover(from: [Data([1]), Data([2])], key: "made-up")
+        let (result, usage) = await remover().cover(from: [Data([1]), Data([2])], of: .init(name: "Tank"), key: "made-up")
         #expect(try result.get() == Data([1, 2, 3]))
         #expect(usage.requests == 1 && FakeOpenAI.count == 1 && FakeOpenAI.request?.url?.absoluteString == "https://api.openai.com/v1/images/edits")
         let sent = BackgroundRemover.body(for: [Data([1]), Data([2])], prompt: BackgroundRemover.coverPrompt, size: BackgroundRemover.coverSize)
@@ -50,6 +50,15 @@ import Testing
         #expect(body["background"] as? String == "transparent" && body["size"] as? String == "1536x1536" && body["n"] as? Int == 1)
         let prompt = try #require(body["prompt"] as? String)
         for words in ["flat lay", "people", "props", "fully transparent", "same margin on every side", "don't invent"] { #expect(prompt.contains(words)) }
+    }
+
+    @Test func aCoverSaysWhichProductItIs() {
+        let all = BackgroundRemover.coverPrompt(for: .init(name: "Nida  Tank", type: "Tops", details: "Black cotton.\nCropped."))
+        #expect(all.hasPrefix(BackgroundRemover.coverPrompt) && all.hasSuffix("\nName: Nida Tank\nType: Tops\nDescription: Black cotton. Cropped."))
+        let some = BackgroundRemover.coverPrompt(for: .init(name: " ", type: "Tops"))
+        #expect(some.hasSuffix("\nType: Tops") && !some.contains("Name:") && !some.contains("Description:"))
+        #expect(BackgroundRemover.coverPrompt(for: .init(name: " \n")) == BackgroundRemover.coverPrompt)
+        #expect(BackgroundRemover.coverPrompt(for: .init(details: String(repeating: "a", count: 5000))).count < BackgroundRemover.coverPrompt.count + 1400)
     }
 
     @Test func problemsAreToldApart() async {

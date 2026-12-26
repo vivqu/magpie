@@ -292,18 +292,20 @@ final class ItemDraft {
 
     var isCreatingCover: Bool { creatingCover != nil }
 
-    /// Sends OpenAI every photo of the item, the unused ones last, and puts the flat photo it makes in front of them.
+    /// Sends OpenAI every photo of the item, the unused ones last, with its name, type and description as they are in the
+    /// form right now. Nothing else goes along. Then puts the flat photo it makes in front of them.
     /// The task gives the new file, or nil when nothing changed.
     @discardableResult
     func createCover(undo: UndoManager? = nil, with cleaner: PhotoCleaner = .live) -> Task<String?, Never>? {
         let photos = (fields.photos + fields.unused).filter { !$0.isCover }.map(\.shown)
         guard !isClosed, creatingCover == nil, !photos.isEmpty else { return nil }
         message = ""
+        let product = BackgroundRemover.Product(name: fields.name, type: fields.type, details: fields.details)
         let files = files
         let task = Task<String?, Never> {
             let data = await Task.detached { photos.compactMap { try? Data(contentsOf: files.original($0)) } }.value
             guard !Task.isCancelled else { return nil }
-            let result = await cleaner.cover(data)
+            let result = await cleaner.cover(data, product)
             guard !Task.isCancelled else { return nil }
             var made: String?
             if case .success(let picture) = result { made = await Task.detached { try? files.save(picture) }.value }

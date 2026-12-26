@@ -10,13 +10,13 @@ struct PhotoCleaner: Sendable {
 
     var clean: @Sendable (Data) async -> Result<Data, Problem>
     /// Makes one flat photo of the product in all of these.
-    var cover: @Sendable ([Data]) async -> Result<Data, Problem> = { _ in .failure(.failed) }
+    var cover: @Sendable ([Data], BackgroundRemover.Product) async -> Result<Data, Problem> = { _, _ in .failure(.failed) }
 
     /// The key is read from the Keychain for each photo and never kept. Tests never get through to OpenAI.
     static let live = PhotoCleaner { photo in
         await clean(photo) { png, size in await withKey { await remover.remove(from: png, size: size, key: $0) } }
-    } cover: { photos in
-        await cover(from: photos) { pngs in await withKey { await remover.cover(from: pngs, key: $0) } }
+    } cover: { photos, product in
+        await cover(from: photos) { pngs in await withKey { await remover.cover(from: pngs, of: product, key: $0) } }
     }
 
     private static func withKey(_ ask: (String) async -> (Result<Data, Problem>, ImageUsage)) async -> Result<Data, Problem> {
