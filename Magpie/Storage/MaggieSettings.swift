@@ -5,8 +5,8 @@ extension KeychainStore {
     static let claudeKey = KeychainStore(service: "com.vivqu.Magpie", account: "Claude API key")
 }
 
-extension UsageLog {
-    static let shared = UsageLog(file: Storage.folder.appending(path: "Claude usage.json"))
+extension UsageLog where Usage == ClaudeUsage {
+    static var shared: Self { UsageLog(file: Storage.folder.appending(path: "Claude usage.json")) }
 }
 
 enum MaggieSettings {

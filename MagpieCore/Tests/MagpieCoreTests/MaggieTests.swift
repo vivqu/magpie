@@ -260,7 +260,7 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
     @Test func monthsAreCountedApart() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID()).json")
         defer { try? FileManager.default.removeItem(at: file) }
-        let log = UsageLog(file: file)
+        let log = UsageLog<ClaudeUsage>(file: file)
         let (december, january) = (Date(timeIntervalSince1970: 1_797_500_000), Date(timeIntervalSince1970: 1_800_500_000))
         try log.add(ClaudeUsage(requests: 1, inputTokens: 500_000, outputTokens: 50_000), on: december)
         try log.add(ClaudeUsage(requests: 1, inputTokens: 500_000, outputTokens: 0), on: december)
