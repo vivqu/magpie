@@ -19,6 +19,44 @@ import Testing
         #expect(PageText.product("<main>" + String(repeating: "<p>word \(1)</p><p>x\(UUID())</p>", count: 3_000)).count <= PageText.productLimit)
     }
 
+    @Test func photoDescriptionsSayWhatItIs() {
+        let html = #"<title>Mix &amp; Match</title><main><img alt="Ziggy and Etta mixed cat boots"><img alt="Logo"><p>8cm heel</p></main>"#
+        #expect(PageText.product(html).contains("Photos: Ziggy and Etta mixed cat boots\n"))
+        #expect(Maggie.instructions.contains("a boot is Boots, whatever its heel"))
+    }
+
+    @Test func robotChecksAreNotProducts() {
+        #expect(PageText.isRobotCheck("<title>Robot Check</title><p>Enter the characters below. Type the CAPTCHA.</p>"))
+        #expect(PageText.isRobotCheck("<title>Just a moment...</title>"))
+        #expect(!PageText.isRobotCheck(Self.html))
+        #expect(!PageText.isRobotCheck("<p>protected by reCAPTCHA</p>" + (0..<200).map { "<p>Detail \($0)</p>" }.joined()))
+    }
+
+    @Test func languages() {
+        let german = "<p>Schmale Ohrringe aus vergoldetem Messing, mit einem Verschluss und in unserer Werkstatt gefertigt.</p>"
+        #expect(PageText.isForeign("<html lang='de'><body>\(german)"))
+        #expect(PageText.isForeign("<html><body>\(german)"))
+        #expect(!PageText.isForeign("<html lang='de'><body><p>Slim earrings in plated brass, made in our own workshop and sold as a pair.</p>"))
+        #expect(!PageText.isForeign("<html lang=\"en\"><body>" + Self.html))
+    }
+
+    @Test func pagesWithNothingToReadNeverReachClaude() async {
+        func reader(_ html: String, status: Int = 200) -> ShopReader {
+            ShopReader(page: { WebFetcher.Page(status: status, finalURL: $0.absoluteString, html: html) }, image: { _ in nil }, rate: { _ in nil },
+                       ask: { _ in Issue.record("Asked Claude"); return nil })
+        }
+        let long = (0..<50).map { "<p>Detail number \($0) of the shop</p>" }.joined()
+        for (reader, link) in [(reader(long, status: 403), "https://shop.example/p/1"), (reader("<p>Not a robot?</p>"), "https://shop.example/p/1"),
+                               (reader(long), "https://shop.example/")] {
+            #expect(await reader.fillIn(reader.product(at: URL(string: link)!)) == nil)
+        }
+    }
+
+    @Test func findsWhereABrandIsFrom() {
+        #expect(PageText.originLines("<p>A British brand since 2010</p><p>Oak, 45 cm high</p><p>Registered in England, 123456</p>")
+            == "A British brand since 2010\nRegistered in England, 123456")
+    }
+
     @Test func findsWhatTheShopSaysAboutShipping() {
         #expect(PageText.shippingLines(Self.html) == "We deliver within the UK only.")
         let page = URL(string: "https://www.shop.co.uk/products/stool")!
@@ -100,6 +138,22 @@ import Testing
         let reply = Maggie.readReply(Self.saved(Self.good, stop: stop), status: 200, page: Self.page)
         #expect(throws: expected) { try reply.result.get() }
         #expect(reply.usage.requests == 1)
+    }
+
+    @Test func aForeignNameMayBeTranslated() {
+        var page = Self.page
+        let fields: [String: Any] = ["name": "Slim Éole hoops"]
+        #expect(Maggie.checked(fields, page: page).name == nil)
+        page.isForeign = true
+        #expect(Maggie.checked(fields, page: page).name == "Slim Éole hoops")
+        #expect(String(decoding: Maggie.body(for: page), as: UTF8.self).contains("name in English"))
+    }
+
+    @Test func theTagCanRestOnThePageOrTheShippingText() {
+        var page = Self.page
+        page.text = "Devon & Co is a British brand."
+        #expect(Maggie.checked(["buy_in": "uk", "buy_in_quote": "Devon & Co is a British brand."], page: page).buyIn == .uk)
+        #expect(Maggie.checked(["buy_in": "anywhere", "buy_in_quote": "Devon & Co is a British brand."], page: page).buyIn == nil)
     }
 
     @Test func cutShortJSONIsNotRead() {

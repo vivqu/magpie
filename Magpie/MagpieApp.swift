@@ -46,7 +46,7 @@ final class Startup {
     // Tests run inside the app, and must never touch the real collection or contact a shop.
     nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     #if DEBUG
-    static var isTrial: Bool { LinkTrial.links != nil }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil }
     #else
     static let isTrial = false
     #endif
@@ -59,6 +59,16 @@ final class Startup {
             #if DEBUG
             if let links = LinkTrial.links {
                 Task { await LinkTrial.run(links, in: container.mainContext) }
+                return
+            }
+            if let file = USACheck.results {
+                Task { await USACheck.run(file, in: container.mainContext) }
+                return
+            }
+            if let file = USACheck.chosen {
+                let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)
+                print("Tagged \(try USACheck.tag(Set(ids), in: container.mainContext))")
+                Task { NSApp.terminate(nil) }
                 return
             }
             #endif

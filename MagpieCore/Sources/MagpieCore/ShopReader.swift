@@ -7,6 +7,8 @@ public struct ShopReader: Sendable {
         public var price: PriceDetails?
         /// Where the link ended up, which can differ from the one pasted.
         public var link: URL
+        /// The page isn't in English. Its name waits for Maggie to translate it.
+        public var isForeign = false
         var html = ""
 
         public init(link: URL) { self.link = link }
@@ -40,8 +42,9 @@ public struct ShopReader: Sendable {
     @concurrent public func product(at url: URL) async -> Product {
         let page = await page(url)
         var product = Product(link: page.finalURL.flatMap { URL(string: $0) } ?? url)
-        guard page.isOK else { return product }
+        guard page.isOK, !PageText.isRobotCheck(page.html) else { return product }
         product.html = page.html
+        product.isForeign = PageText.isForeign(page.html)
         product.details = ProductPage.read(html: page.html, url: product.link)
         // A price in an unnamed currency can't be trusted, so it's left for Vivian.
         if let amount = product.details.price, let currency = product.details.currency {
@@ -53,15 +56,24 @@ public struct ShopReader: Sendable {
 
     /// Then Maggie, for what the page's data leaves out. Nil when there's nothing to read, or Maggie is switched off.
     @concurrent public func fillIn(_ product: Product) async -> Result<Maggie.Answer, Maggie.Problem>? {
+        // A shop's front page isn't about one product.
+        if product.details.name == nil, product.link.path().count <= 1 { return nil }
+        guard let page = await words(of: product) else { return nil }
+        return await ask(page)
+    }
+
+    /// What Maggie would be sent, with the shop's own shipping page. Nil when there's too little to read.
+    @concurrent public func words(of product: Product) async -> Maggie.Page? {
         let text = PageText.product(product.html)
         // Shorter than this is an error or a robot check, not a product.
         guard text.count >= 200 else { return nil }
-        var shipping = PageText.shippingLines(product.html)
+        var shipping = PageText.shippingLines(product.html) + "\n" + PageText.originLines(product.html)
         if let link = PageText.shippingLink(in: product.html, page: product.link) {
             let page = await page(link)
             if page.isOK { shipping += "\n" + PageText.shippingPage(page.html) }
         }
-        return await ask(Maggie.Page(url: product.link, text: text, shipping: shipping,
-                                     needsName: product.details.name == nil, needsBrand: product.details.brand == nil))
+        return Maggie.Page(url: product.link, text: text, shipping: shipping,
+                           needsName: product.details.name == nil || product.isForeign, needsBrand: product.details.brand == nil,
+                           isForeign: product.isForeign)
     }
 }

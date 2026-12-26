@@ -178,7 +178,7 @@ final class ItemDraft {
         // A short link can lead to something already saved.
         if let saved = savedItem(with: product.link.absoluteString) { return show(saved) }
 
-        fill(.name, \.name, product.details.name)
+        if !product.isForeign { fill(.name, \.name, product.details.name) }
         fill(.brand, \.brand, product.details.brand)
         if let price = product.price, fields.price == nil, !isEditingPrice {
             fields.price = price
@@ -213,6 +213,8 @@ final class ItemDraft {
             }
             if fields.buyIn == .anywhere { fields.buyIn = found.buyIn ?? .anywhere }
         }
+        // The shop's own name is better than none, if Maggie couldn't translate it.
+        fill(.name, \.name, product.details.name)
         waiting = []
         if fields.name.isEmpty {
             isUnread = true

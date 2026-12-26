@@ -92,6 +92,21 @@ import Testing
         quiet.discard()
     }
 
+    @Test func aForeignNameWaitsForMaggie() async throws {
+        let html = #"<html lang="de">"# + Self.product + "<main>" + (0..<20).map { "<p>Diese Stiefel sind aus weichem Leder und werden von Hand gefertigt, Teil \($0).</p>" }.joined() + "</main>"
+        let draft = await draft(reader(html: html, ask: { page in
+            #expect(page.isForeign && page.needsName)
+            var answer = Self.answer()
+            answer.name = "Soft boots"
+            return .success(answer)
+        }))
+        #expect(draft.fields.name == "Soft boots")
+        draft.discard()
+        let without = await self.draft(reader(html: html, ask: { _ in .failure(.busy) }))
+        #expect(without.fields.name == "Boots")
+        without.discard()
+    }
+
     @Test func aSavedLinkIsRecognised() async throws {
         let unused = reader(ask: { _ in Issue.record("Asked Claude"); return nil })
         let same = await draft(unused, link: "https://shop.example/collections/all/products/mug?variant=2")

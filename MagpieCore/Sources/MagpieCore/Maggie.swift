@@ -12,9 +12,11 @@ public struct Maggie: Sendable {
         public var shipping: String
         public var needsName: Bool
         public var needsBrand: Bool
+        /// The page isn't in English, so its name needs putting into English.
+        public var isForeign: Bool
 
         /// The link goes without its query, which can hold tracking codes.
-        public init(url: URL, text: String, shipping: String, needsName: Bool, needsBrand: Bool) {
+        public init(url: URL, text: String, shipping: String, needsName: Bool, needsBrand: Bool, isForeign: Bool = false) {
             var parts = URLComponents(url: url, resolvingAgainstBaseURL: true)
             parts?.query = nil
             parts?.fragment = nil
@@ -25,6 +27,7 @@ public struct Maggie: Sendable {
             self.shipping = shipping
             self.needsName = needsName
             self.needsBrand = needsBrand
+            self.isForeign = isForeign
         }
     }
 
@@ -34,7 +37,7 @@ public struct Maggie: Sendable {
         public var category: String?
         public var type: String?
         public var details: String?
-        /// Nil when the shop's shipping information doesn't settle it.
+        /// Nil when the page and the shop's shipping information don't settle it. Never .anywhere.
         public var buyIn: BuyIn?
         /// The shop's own words behind buyIn.
         public var buyInQuote: String?
@@ -131,19 +134,23 @@ public struct Maggie: Sendable {
         products, an error or a robot check, use null for every field.
 
         category and type: pick from this list. If the category fits but no type does, give a short plural noun of \
-        your own as the type. If no category fits, use null for both.
+        your own as the type. If no category fits, use null for both. Go by what the thing itself is, not by one of \
+        its features. Footwear described anywhere as a boot is Boots, whatever its heel.
         \(types.map { "- \($0.category): \($0.types.joined(separator: ", "))" }.joined(separator: "\n"))
 
         description: one plain sentence, 25 words at most, on what the product is, such as its material, shape, size \
-        or how it works. No praise, sales language, price or shipping. Don't start with the product's name.
+        or how it works. No praise, sales language, price or shipping. Don't start with the product's name. Always in English.
 
-        buy_in: where the shop delivers, going only by its own shipping information.
-        - "usa": it says it delivers only within the United States.
-        - "uk": it says it delivers only within the United Kingdom.
-        - "europe": it says it delivers only within Europe, to more than one country.
-        - "anywhere": it says it delivers internationally, both within and beyond Europe.
-        - null: anything else. A currency, a domain, an address, a free delivery offer or a delivery time for one \
-        country doesn't show that the shop delivers nowhere else.
+        buy_in: a tag for an item from, or only sold in, one place. Use the first of these that the text states.
+        - "usa": the shop says it sells or delivers only within the United States. An American brand that also \
+        delivers elsewhere isn't "usa".
+        - "uk": the text says the product's maker is a British brand, or that it's sold or delivered only within the \
+        United Kingdom.
+        - "europe": the text says the product's maker is a brand from another European country, or that it's sold or \
+        delivered only within Europe.
+        - null: anything else. The country a thing is manufactured in, a currency, a domain, a free delivery offer, a \
+        delivery time for one country or a note about customs doesn't settle it. Neither does where a shop is based, \
+        if it sells other makers' products.
         buy_in_quote: the exact words from the text that settle buy_in, copied without changes, 200 characters at \
         most. Null when buy_in is null.
         """
@@ -155,12 +162,14 @@ public struct Maggie: Sendable {
             "type": text,
             "description": text,
             "buy_in_quote": text,
-            "buy_in": ["anyOf": [["type": "string", "enum": BuyIn.allCases.map(\.rawValue)], ["type": "null"]]],
+            "buy_in": ["anyOf": [["type": "string", "enum": BuyIn.allCases.filter { $0 != .anywhere }.map(\.rawValue)], ["type": "null"]]],
         ]
         var extra = ""
         if page.needsName {
             properties["name"] = text
-            extra += "\nAlso give name: the product's name as the page writes it, without the brand or shop."
+            extra += page.isForeign
+                ? "\nAlso give name: the product's name in English, without the brand or shop. Translate ordinary words, and keep proper names, such as a model or collection, as they are."
+                : "\nAlso give name: the product's name as the page writes it, without the brand or shop."
         }
         if page.needsBrand {
             properties["brand"] = text
@@ -246,22 +255,21 @@ public struct Maggie: Sendable {
             else { return nil }
             return clean
         }
-        /// A name or a quote has to be on the page, so it can't be made up.
+        /// A name or a quote has to be on the page, so it can't be made up. A translated name can't be checked that way.
         func quoted(_ key: String, longest: Int) -> String? {
             text(key, longest: longest).flatMap { source.contains(squashed($0)) ? $0 : nil }
         }
 
         var answer = Answer()
-        if page.needsName { answer.name = quoted("name", longest: 150) }
+        if page.needsName { answer.name = page.isForeign ? text("name", longest: 150) : quoted("name", longest: 150) }
         if page.needsBrand { answer.brand = quoted("brand", longest: 80) }
         if let category = fields["category"] as? String, types.contains(where: { $0.category == category }) {
             answer.category = category
             answer.type = text("type", longest: 40)
         }
         answer.details = text("description", longest: 300)
-        let shipping = squashed(page.shipping)
-        if let buyIn = (fields["buy_in"] as? String).flatMap(BuyIn.init), let quote = text("buy_in_quote", longest: 400),
-           squashed(quote).count >= 10, shipping.contains(squashed(quote)) {
+        if let buyIn = (fields["buy_in"] as? String).flatMap(BuyIn.init), buyIn != .anywhere, let quote = text("buy_in_quote", longest: 400),
+           squashed(quote).count >= 10, source.contains(squashed(quote)) {
             answer.buyIn = buyIn
             answer.buyInQuote = quote
         }

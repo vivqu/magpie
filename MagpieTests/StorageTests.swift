@@ -142,4 +142,14 @@ import Testing
         #expect(ItemFilter(priceOrder: .highToLow).priceLabel == "Any, high to low")
         #expect(ItemFilter().apply(to: items).map(\.catalogID) == items.map(\.catalogID))
     }
+
+    @Test func usaTagsOnlyGoOnUntaggedItems() throws {
+        let container = try Storage.open(inMemory: true)
+        for (id, buyIn) in [("a", BuyIn.anywhere), ("b", .uk), ("c", .anywhere)] {
+            container.mainContext.insert(Item(catalogID: id, position: 0, name: id, category: "", buyIn: buyIn))
+        }
+        #expect(try USACheck.tag(["a", "b"], in: container.mainContext) == 1)
+        let items = try container.mainContext.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.catalogID)]))
+        #expect(items.map(\.buyIn) == [.usa, .uk, .anywhere])
+    }
 }

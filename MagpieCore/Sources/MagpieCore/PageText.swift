@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// The readable words on a shop's page, trimmed to what's useful for describing the item.
 public enum PageText {
@@ -9,8 +10,51 @@ public enum PageText {
     public static func product(_ html: String) -> String {
         let title = first(#"<title[^>]*>(.*?)</title>"#, in: html).map(plain)
         let summary = metaDescription(html)
-        let head = [title.map { "Title: \($0)" }, summary.map { "Summary: \($0)" }].compactMap { $0 }
+        let photos = photoDescriptions(html)
+        let head = [title.map { "Title: \($0)" }, summary.map { "Summary: \($0)" }, photos.map { "Photos: \($0)" }].compactMap { $0 }
         return clipped((head + lines(mainPart(html))).joined(separator: "\n"), to: productLimit)
+    }
+
+    /// What the shop wrote about its photos for people who can't see them. It often says plainly what the thing is.
+    private static func photoDescriptions(_ html: String) -> String? {
+        var seen: [String] = []
+        for match in matches(#"<img\s[^>]*>"#, in: mainPart(html)) where seen.count < 5 {
+            guard let alt = ProductPage.attributes(match[0])["alt"].map(plain), (15...200).contains(alt.count), !seen.contains(alt) else { continue }
+            seen.append(alt)
+        }
+        return seen.isEmpty ? nil : seen.joined(separator: " / ")
+    }
+
+    /// A page that answers with a puzzle or a refusal in place of the product.
+    static func isRobotCheck(_ html: String) -> Bool {
+        let text = lines(html).joined(separator: " ")
+        guard text.count < 1_500 else { return false }
+        return (text + " " + (first(#"<title[^>]*>(.*?)</title>"#, in: html) ?? "")).contains(
+            /captcha|are you (a )?(robot|human)|not a robot|(verify|confirm) (that )?you(’|'| a)re (a )?human|access denied|unusual traffic|just a moment|enable javascript and cookies|request (was |has been )?blocked/
+                .ignoresCase())
+    }
+
+    /// Shops often mislabel their language, so the words count too.
+    static func isForeign(_ html: String) -> Bool {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(product(html))
+        guard let guess = recognizer.languageHypotheses(withMaximum: 1).first else { return false }
+        let declared = first(#"<html\b[^>]*?\slang\s*=\s*["']?([a-z]{2})"#, in: html)?.lowercased()
+        return switch declared {
+        case "en": guess.key != .english && guess.value > 0.95
+        case nil: guess.key != .english && guess.value > 0.8
+        default: guess.key != .english || guess.value < 0.9
+        }
+    }
+
+    /// What this page says about where the brand is from, wherever it is on the page.
+    static func originLines(_ html: String) -> String {
+        let matching = lines(html).filter { line in
+            line.count > 12 && line.count < 500 && line.contains(
+                /\b(british|english|scottish|welsh|european|french|german|italian|spanish|portuguese|dutch|belgian|danish|swedish|norwegian|finnish|swiss|austrian|irish|(based|founded|established|registered|headquartered|designed|born|studio|atelier) in)\b/
+                    .ignoresCase())
+        }
+        return clipped(matching.joined(separator: "\n"), to: 800)
     }
 
     /// What this page itself says about shipping, wherever it is on the page.
