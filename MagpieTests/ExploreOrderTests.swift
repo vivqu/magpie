@@ -100,8 +100,8 @@ import Testing
         #expect(abs(Gaze(at: 2.999).x) + abs(Gaze(at: 2.999).y) + Gaze(at: 2.999).shut < 0.01)
     }
 
-    @Test func theEyeStartsOncePulledFarEnough() {
-        let state = PullState()
+    @MainActor @Test func theEyeStartsOncePulledFarEnough() {
+        let state = PullState(wait: { _ in })
         func take(_ step: Pull.Step) { _ = state.take(step, reduceMotion: true) {} }
         take(.began)
         take(.moved(40))
@@ -111,8 +111,60 @@ import Testing
         #expect(reached != nil)
         take(.moved(1))
         #expect(state.reached == reached)
-        take(.ended)
+        take(.cancelled)
         take(.began)
         #expect(state.reached == nil)
+    }
+
+    /// A clock that only moves when it's told to, and a wait that ends when it's told to.
+    @MainActor private final class Clock {
+        var now = Date(timeIntervalSinceReferenceDate: 0)
+        var waited: [Double] = []
+        var end: CheckedContinuation<Void, Never>?
+        func wait(_ seconds: Double) async {
+            waited.append(seconds)
+            await withCheckedContinuation { end = $0 }
+        }
+    }
+
+    @MainActor @Test(arguments: [false, true]) func aQuickPullShowsTheEyeForTwoSeconds(reduceMotion: Bool) async {
+        let clock = Clock()
+        let state = PullState(now: { clock.now }, wait: { await clock.wait($0) })
+        var shuffles = 0
+        func take(_ step: Pull.Step) -> Bool { state.take(step, reduceMotion: reduceMotion) { shuffles += 1 } }
+        _ = take(.began)
+        _ = take(.moved(300))
+        clock.now += 0.25
+        _ = take(.ended)
+        while clock.end == nil { await Task.yield() }
+        // Still down, with the eye open, and nothing new yet.
+        #expect(clock.waited == [1.75] && shuffles == 0 && state.isWaiting && state.reached != nil)
+        #expect(abs(state.pull.distance - Pull.threshold) < 0.01)
+        // More pulls and scrolls do nothing, also when the fingers are still down as the wait ends.
+        #expect(take(.momentum) && take(.began) && take(.moved(300)) && take(.ended) && take(.began) && take(.moved(300)))
+        #expect(abs(state.pull.distance - Pull.threshold) < 0.01)
+        clock.end?.resume()
+        while state.isWaiting { await Task.yield() }
+        #expect(shuffles == 1 && state.pull.distance == 0 && clock.waited.count == 1)
+        #expect(take(.moved(300)) && take(.ended) && take(.momentum) && shuffles == 1 && state.pull.distance == 0)
+        // The next one works as ever.
+        #expect(!take(.began) && take(.moved(40)) && state.pull.distance > 0)
+    }
+
+    @MainActor @Test func aLongPullShufflesAtOnce() {
+        let clock = Clock()
+        let state = PullState(now: { clock.now }, wait: { await clock.wait($0) })
+        var shuffles = 0
+        func take(_ step: Pull.Step) { _ = state.take(step, reduceMotion: false) { shuffles += 1 } }
+        take(.began)
+        take(.moved(300))
+        clock.now += 2
+        take(.ended)
+        #expect(shuffles == 1 && !state.isWaiting && clock.waited.isEmpty && state.pull.distance == 0)
+        // Too short to count, so there's no wait either.
+        take(.began)
+        take(.moved(20))
+        take(.ended)
+        #expect(shuffles == 1 && !state.isWaiting && clock.waited.isEmpty)
     }
 }

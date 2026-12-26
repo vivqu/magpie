@@ -35,6 +35,13 @@ struct Pull: Equatable {
     /// From 0 to 1, when letting go shuffles.
     var progress: Double { min(1, distance / Self.threshold) }
 
+    /// Down just far enough for the eye, with no fingers on it.
+    static let held: Pull = {
+        var pull = Pull()
+        pull.fingers = farthest * threshold / (farthest - threshold)
+        return pull
+    }()
+
     mutating func take(_ step: Step, isAtTop: Bool) -> Answer {
         switch step {
         case .began:
@@ -65,23 +72,52 @@ struct Pull: Equatable {
 }
 
 /// Kept apart from the wall, so pulling moves it without drawing it again.
-@Observable final class PullState {
+@MainActor @Observable final class PullState {
+    /// The eye is seen for at least this many seconds before the wall shuffles, however quick the pull.
+    static let shortest = 2.0
+
     fileprivate(set) var pull = Pull()
     /// When this pull first went far enough. The eye looks around from then on.
     private(set) var reached: Date?
     @ObservationIgnored var isAtTop = true
+    /// True from letting go until the wall shuffles.
+    @ObservationIgnored private(set) var isWaiting = false
+    /// Fingers that were down during the wait are ignored until they're lifted.
+    @ObservationIgnored private var ignoresFingers = false
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let wait: (Double) async -> Void
+
+    init(now: @escaping () -> Date = { .now }, wait: @escaping (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) }) {
+        (self.now, self.wait) = (now, wait)
+    }
 
     /// True when the scroll view shouldn't get this step.
-    func take(_ step: Pull.Step, reduceMotion: Bool, shuffle: () -> Void) -> Bool {
+    func take(_ step: Pull.Step, reduceMotion: Bool, shuffle: @escaping () -> Void) -> Bool {
+        if step == .began { ignoresFingers = isWaiting }
+        if isWaiting || ignoresFingers { return true }
         var next = pull
         let answer = next.take(step, isAtTop: isAtTop)
-        if step == .began { reached = nil } else if reached == nil, next.progress >= 1 { reached = .now }
+        if step == .began { reached = nil } else if reached == nil, next.progress >= 1 { reached = now() }
+        let left = answer.shuffles ? Self.shortest - now().timeIntervalSince(reached ?? now()) : 0
+        if left > 0 {
+            (isWaiting, ignoresFingers) = (true, true)
+            next = .held
+        }
         if next.distance < pull.distance, step == .ended || step == .cancelled {
             withAnimation(Movement.wallLetGo(reduceMotion: reduceMotion)) { pull = next }
         } else if next != pull {
             pull = next
         }
-        if answer.shuffles { shuffle() }
+        if left > 0 {
+            Task {
+                await wait(left)
+                isWaiting = false
+                withAnimation(Movement.wallLetGo(reduceMotion: reduceMotion)) { pull = Pull() }
+                shuffle()
+            }
+        } else if answer.shuffles {
+            shuffle()
+        }
         return answer.isTaken
     }
 }
@@ -92,8 +128,8 @@ struct Pulled: ViewModifier {
     func body(content: Content) -> some View { content.offset(y: state.pull.distance) }
 }
 
-/// Fills up in the space that opens above the tiles, then opens into the magpie's eye. It keeps looking around for as
-/// long as the wall is held.
+/// Fills up in the space that opens above the tiles, then opens into the magpie's eye. It keeps looking around until
+/// the wall shuffles.
 struct PullEye: View {
     let state: PullState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
