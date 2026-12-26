@@ -13,6 +13,8 @@ enum PhotoPass {
         var files, shows: [String]
         var keep, badges: [Int]
         var dollars: Decimal
+        /// The photos kept by an earlier run, when this one corrects it.
+        var was: [Int]?
     }
 
     /// Vivian wants to be asked before this costs more.
@@ -57,8 +59,13 @@ enum PhotoPass {
         var unused: [String] = []
         for row in rows where row.outcome == "chosen" && !row.keep.isEmpty {
             // Skipped if the photos have changed since they were looked at.
-            guard let item = items[row.id], isUnsorted(item), item.orderedImages.map(\.originalFile) == row.files else { continue }
-            let images = item.orderedImages
+            guard let item = items[row.id], item.orderedImages.map(\.originalFile) == (row.was ?? Array(row.files.indices)).map({ row.files[$0] }),
+                  row.was == nil ? isUnsorted(item) : !item.imageChosen && Set(item.images.map(\.originalFile)) == Set(row.files) else { continue }
+            let images = row.files.compactMap { file in item.images.first { $0.originalFile == file } }
+            // A photo that's wanted again gets its file back first.
+            for name in row.keep.map({ row.files[$0] }) where !files.exists(name) {
+                try FileManager.default.copyItem(at: aside.appending(path: name), to: files.original(name))
+            }
             for (index, image) in images.enumerated() {
                 image.isUnused = !row.keep.contains(index)
                 image.order = row.keep.firstIndex(of: index) ?? row.keep.count + index

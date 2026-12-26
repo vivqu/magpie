@@ -56,8 +56,10 @@ extension Maggie {
         slightly turned view of the same side isn't a new angle. A photo in a room is kept only if nothing plainer shows \
         that angle.
         - At most one "person" photo, the one that shows the whole product best, seen from the front if possible.
+        - Clothes shown only on a person, with no "product" photo at all, are the exception: keep two "person" photos, \
+        the best front view and the best back view. If there's no back view, keep one.
         - Leave out every other kind. If that would leave nothing, keep the one photo that shows the product best.
-        - The clearest photo of the whole product goes first, and the person goes last.
+        - The clearest photo of the whole product goes first, and the person goes last. With two people, the front goes before the back.
         """
 
     static func body(for photos: [Data], of product: Product) -> Data {
@@ -110,7 +112,13 @@ extension Maggie {
         }
         // A product photo is never lost to a larger repeat of it.
         if products.isEmpty, let first = (0..<count).first(where: { seen[$0]!.shows == "product" }) { products = [first] }
-        var keep = products + people.prefix(1)
+        // Clothes shown only on somebody keep a front and a back.
+        if products.isEmpty, let back = people.first(where: { seen[$0]!.angle == "back" }), let other = people.first(where: { seen[$0]!.angle != "back" }) {
+            people = [people.first { seen[$0]!.angle == "front" } ?? other, back]
+        } else {
+            people = Array(people.prefix(1))
+        }
+        var keep = products + people
         // Something always stays.
         if keep.isEmpty { keep = [wanted.first ?? 0] }
         return PhotoChoice(keep: keep, badges: Set(seen.filter { $0.value.badge }.keys),

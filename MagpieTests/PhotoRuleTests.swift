@@ -172,6 +172,16 @@ import Testing
         #expect(two.orderedImages.count == 3 && three.orderedImages.count == 3)
         // The file is moved, not deleted.
         #expect(!files.exists(order[1]) && FileManager.default.fileExists(atPath: aside.appending(path: order[1]).path))
+
+        // A later run can bring one back with its file, but not once Vivian has changed the photos.
+        var back = PhotoPass.Row(id: one.name, name: one.name, outcome: "chosen", files: order, shows: [], keep: [2, 0, 1], badges: [], dollars: 0, was: [2, 0])
+        one.imageChosen = true
+        #expect(try PhotoPass.apply([back], in: context, files: files, aside: aside) == (0, 0, 0))
+        one.imageChosen = false
+        #expect(try PhotoPass.apply([back], in: context, files: files, aside: aside) == (1, 3, 0))
+        #expect(one.orderedImages.map(\.originalFile) == [order[2], order[0], order[1]] && files.exists(order[1]))
+        back.keep = [0]
+        #expect(try PhotoPass.apply([back], in: context, files: files, aside: aside) == (0, 0, 0))
     }
     #endif
 }

@@ -301,6 +301,17 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
         #expect(choice(dress, keep: [1, 2, 3, 4, 5])?.keep == [0, 1, 3])
     }
 
+    @Test func clothesShownOnlyOnSomebodyKeepFrontAndBack() {
+        let dress = [("person", "back"), ("person", "front"), ("person", "side"), ("close_up", "front"), ("person", "back"), ("person", "front")]
+        #expect(choice(dress, keep: [1, 2])?.keep == [1, 0])
+        #expect(choice(dress, keep: [1, 2, 3, 4, 5, 6])?.keep == [1, 0])
+        // Two of the same side are still one too many.
+        #expect(choice(dress, keep: [2, 6])?.keep == [1])
+        #expect(choice(dress, keep: [1, 5])?.keep == [0])
+        // With a photo of the dress alone, one person is enough.
+        #expect(choice(dress + [("product", "front")], keep: [7, 2, 1])?.keep == [6, 1])
+    }
+
     @Test func somethingAlwaysStays() {
         #expect(choice([("product", "front"), ("person", "front"), ("repeat", "front")], keep: [3, 2])?.keep == [0, 1])
         #expect(choice([("close_up", "other"), ("close_up", "other")], keep: [2])?.keep == [1])

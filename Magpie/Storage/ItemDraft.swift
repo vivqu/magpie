@@ -306,7 +306,7 @@ final class ItemDraft {
         }
     }
 
-    /// Keeps one photo for each angle and one of a person. An order Vivian has made in the meantime stays as it is.
+    /// Keeps the photos the item needs, see PhotoChooser. An order Vivian has made in the meantime stays as it is.
     private func sortPhotos(of product: ShopReader.Product, with reader: ShopReader) async {
         let shop = fields.photos.filter { !$0.isUploaded }
         let own = fields.photos.filter(\.isUploaded)

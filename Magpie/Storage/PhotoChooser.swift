@@ -5,7 +5,7 @@ import MagpieCore
 import UniformTypeIdentifiers
 import Vision
 
-/// Keeps one photo for each angle of a product, then one of a person with it. Maggie chooses when she's allowed to.
+/// Keeps one photo for each angle of a product, then one of a person with it. Clothes shown only on a person keep a front and a back. Maggie chooses when she's allowed to.
 /// Otherwise the Mac only drops repeats and extra people.
 struct PhotoChooser: Sendable {
     var files = ImageFiles.shared
