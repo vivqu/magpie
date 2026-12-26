@@ -109,6 +109,8 @@ enum Theme {
         static let tileInset: CGFloat = 0.12
         static let loadingTile: CGFloat = 156
         static let loadingBird: CGFloat = 118
+        /// The magpie over an empty spot, when a search finds nothing.
+        static let searchBird: CGFloat = 61
         /// Room for the Settings window's title bar and a little space around it.
         static let settingsTitleBar: CGFloat = 60
         static let settingsWidth: CGFloat = 660

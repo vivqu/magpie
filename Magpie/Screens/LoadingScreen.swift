@@ -72,7 +72,6 @@ struct LoadingScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let heights: [[CGFloat]] = [[160, 112, 146], [118, 172, 128]]
-    private static let bird = NSImage(named: "LoadingMagpie") ?? Bundle.main.url(forResource: "LoadingMagpie", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
 
     var body: some View {
         ZStack {
@@ -82,11 +81,7 @@ struct LoadingScreen: View {
                     column(0)
                     column(1)
                 }
-                if let bird = Self.bird {
-                    Image(nsImage: bird).resizable().scaledToFit()
-                        .frame(height: Theme.Size.loadingBird)
-                        .offset(x: 96, y: 347)
-                }
+                LoadingMagpie().offset(x: 96, y: 347)
             }
             .frame(width: Theme.Size.loadingTile * 2 + Theme.Space.m, height: 442, alignment: .topLeading)
         }

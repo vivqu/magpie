@@ -48,7 +48,7 @@ struct SearchBar: View {
         // Once typing pauses, so VoiceOver isn't interrupted by every letter.
         .task(id: "\(text) \(isShowing)") {
             guard isShowing, !text.isEmpty, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
-            AccessibilityNotification.Announcement(count == 0 ? "Nothing matches" : countText).post()
+            AccessibilityNotification.Announcement(count == 0 ? NothingFound.text : countText).post()
         }
     }
 

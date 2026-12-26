@@ -84,7 +84,7 @@ struct AllScreen: View {
                 .accessibilityHidden(results != nil)
                 if let results {
                     if results.isEmpty {
-                        PlaceholderScreen(text: "Nothing matches")
+                        NothingFound(isShowing: isShowing)
                     } else {
                         ItemGrid(items: results.map(\.item), notes: notes(results), isShowing: isShowing, top: text, open: open)
                     }
