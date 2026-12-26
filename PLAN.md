@@ -20,6 +20,8 @@ Each one leaves a working app.
 | 6. Design pass | DESIGN.md applied to every screen | Each screen is approved against the mocks |
 | 7. Export and generated images | CSV export, backup, generating a flat image when no good photo exists | The exported CSV imports back without losing anything |
 
+In milestone 4, explore two animations for the loading screen. Either the grid fades in gently and scrolls slowly, as if scrolling through the app, or each item fades in at its own moment to show the loading progress.
+
 Milestones 1 to 5 use the plain wireframe look. Colors, type and spacing live in one theme file from the start, so the design pass changes values instead of rebuilding screens.
 
 ## Technical choices
