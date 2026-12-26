@@ -11,9 +11,10 @@ struct AddPage: View {
     @State private var message = ""
     @State private var isChoosingFile = false
     @State private var isDropTarget = false
+    /// Shown in the box for a moment before the next page opens.
+    @State private var dropped: CGImage?
+    @State private var taking: Task<Void, Never>?
     @FocusState private var isFocused: Bool
-
-    private static let bird = NSImage(named: "CuriousMagpie") ?? Bundle.main.url(forResource: "CuriousMagpie", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
 
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -40,18 +41,8 @@ struct AddPage: View {
             Theme.Colors.ink.frame(height: Theme.Size.line)
             Text(message).font(Theme.Fonts.control)
                 .frame(height: Theme.Space.form, alignment: .leading)
-            DropArea(text: "Or drop a photo here", isTarget: isDropTarget) { isChoosingFile = true }
+            PhotoBox(photo: dropped, isTarget: isDropTarget) { isChoosingFile = true }
                 .frame(height: Theme.Size.addDropArea)
-                // The magpie stands on the box's bottom edge, its tail past the left side. Clicks and photos go through it.
-                .overlay(alignment: .bottomLeading) {
-                    if let bird = Self.bird {
-                        Image(nsImage: bird).resizable().scaledToFit()
-                            .frame(height: Theme.Size.addBird)
-                            .offset(Theme.Size.addBirdOffset)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
         }
         .foregroundStyle(Theme.Colors.ink)
         .frame(width: Theme.Size.addColumn)
@@ -59,14 +50,31 @@ struct AddPage: View {
         .contentShape(.rect)
         .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
             guard !providers.isEmpty else { return false }
-            Task { addPhotos(await DroppedImage.data(from: providers)) }
-            return true
+            return take { await DroppedImage.data(from: providers) }
         }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
-            if let urls = try? result.get() { addPhotos(urls.map { (try? Data(contentsOf: $0)) ?? Data() }) }
+            if let urls = try? result.get() { take { urls.map { (try? Data(contentsOf: $0)) ?? Data() } } }
         }
         .task { isFocused = true }
+        .onDisappear { taking?.cancel() }
         .onChange(of: text) { message = "" }
+    }
+
+    /// Shows the first photo with the magpie behind it, then goes on. Photos that can't be read go straight on, and the
+    /// next page says so. Leaving the page stops it.
+    @discardableResult
+    private func take(_ load: @escaping @MainActor () async -> [Data]) -> Bool {
+        guard taking == nil else { return false }
+        taking = Task {
+            let photos = await load()
+            if let photo = await PhotoBox.preview(photos), !Task.isCancelled {
+                dropped = photo
+                try? await Task.sleep(for: PhotoBox.pause)
+            }
+            if !Task.isCancelled { addPhotos(photos) }
+            taking = nil
+        }
+        return true
     }
 
     private func go() {

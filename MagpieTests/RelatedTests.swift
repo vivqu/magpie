@@ -152,7 +152,7 @@ import Testing
             }
         }
         #expect(Movement.loadingFade(reduceMotion: true) == nil && Movement.related(reduceMotion: true) == nil)
-        #expect(Movement.photosMakingRoom(reduceMotion: true) == nil && Movement.photoLifting(reduceMotion: true) == nil)
+        #expect(Movement.photosMakingRoom(reduceMotion: true) == nil && Movement.photoLifting(reduceMotion: true) == nil && Movement.photoDropped(reduceMotion: true) == nil)
         #expect(Movement.liftedScale(reduceMotion: true) == 1)
     }
 
