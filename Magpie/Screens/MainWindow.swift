@@ -10,6 +10,7 @@ struct MainWindow: View {
     @State private var screen = Screen.explore
     /// All is built the first time it's opened.
     @State private var hasOpenedAll = false
+    @State private var filterClears = 0
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
@@ -33,7 +34,7 @@ struct MainWindow: View {
             ZStack {
                 // Stays in place under an open item, so going back keeps the filters and the scroll position.
                 ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
-                if hasOpenedAll { AllScreen(isShowing: isAllShowing && draft == nil) { openItem = $0 }.showing(isAllShowing && draft == nil) }
+                if hasOpenedAll { AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears) { openItem = $0 }.showing(isAllShowing && draft == nil) }
                 if let draft {
                     EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                         .id(ObjectIdentifier(draft))
@@ -163,7 +164,10 @@ struct MainWindow: View {
 
     private func tab(_ title: String, _ target: Screen) -> some View {
         let isSelected = screen == target && openItem == nil
-        return Button { go(to: target) } label: {
+        return Button {
+            // All again, from the list itself, clears its filters.
+            if target == .all, isAllShowing, draft == nil { filterClears += 1 } else { go(to: target) }
+        } label: {
             // The hidden bold copy keeps the tabs from shifting when the selection changes.
             Text(title).font(Theme.Fonts.controlSelected).hidden()
                 .overlay {

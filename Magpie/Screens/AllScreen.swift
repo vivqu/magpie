@@ -15,6 +15,9 @@ struct ItemFilter: Hashable {
         [price.label, priceOrder?.label.lowercased()].compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// Everything, in the order that was chosen. Sorting isn't a filter.
+    var cleared: ItemFilter { ItemFilter(priceOrder: priceOrder) }
+
     func apply(to items: [Item]) -> [Item] {
         let matching = items.filter(includes)
         return priceOrder?.sorted(matching) { $0.price?.usd } ?? matching
@@ -32,10 +35,13 @@ struct AllScreen: View {
 
     /// False while another screen is in front, so VoiceOver skips this one.
     private let isShowing: Bool
+    /// Goes up each time the filters should be cleared.
+    private let clears: Int
     private let open: (Item) -> Void
 
-    init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, open: @escaping (Item) -> Void = { _ in }) {
+    init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, clears: Int = 0, open: @escaping (Item) -> Void = { _ in }) {
         self.isShowing = isShowing
+        self.clears = clears
         self.open = open
         _filter = State(initialValue: filter)
     }
@@ -55,8 +61,10 @@ struct AllScreen: View {
                 ItemGrid(items: shown, isShowing: isShowing, open: open)
                     // A new set of results starts from the top.
                     .id(filter)
+                    .id(clears)
             }
         }
+        .onChange(of: clears) { filter = filter.cleared }
     }
 }
 

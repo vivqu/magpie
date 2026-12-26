@@ -7,6 +7,11 @@ import Testing
 
 /// Draws the real All screen, tall enough to show every row, and counts the cells in the picture.
 @MainActor @Suite struct ScreenTests {
+    @Test func clearingTheFiltersKeepsTheSorting() {
+        let filter = ItemFilter(category: "Home", price: .under50, priceOrder: .highToLow, buyIn: .uk)
+        #expect(filter.cleared == ItemFilter(priceOrder: .highToLow))
+    }
+
     @Test(arguments: [
         (ItemFilter(), 104),
         (ItemFilter(category: "Clothes"), 39),
