@@ -78,6 +78,71 @@ import Testing
         #expect(draft.item?.price?.usd == 10 && draft.item?.price?.isEnteredByHand == true)
     }
 
+    @Test func aNewItemIsSavedExactlyAsTheFormSays() async throws {
+        let mug = try #require(try context.fetch(FetchDescriptor<Item>()).first)
+        let draft = await draft(reader())
+        #expect(draft.fields.buyIn == .uk && draft.fields.url == "https://shop.example/products/boots")
+        let filled = draft.fields
+        // A new link changes nothing else, and isn't read.
+        draft.fields.url = "https://other.example/products/boots-2"
+        await draft.finishReading()
+        var expected = filled
+        expected.url = "https://other.example/products/boots-2"
+        #expect(draft.fields == expected && !draft.isReading)
+        (draft.fields.name, draft.fields.brand, draft.fields.buyIn) = ("Tall boots", "", .anywhere)
+        (draft.fields.category, draft.fields.type) = ("Hobbies", "Cookbooks")
+        (draft.fields.details, draft.fields.notes) = ("Brown", "Size 38")
+        draft.toggleRelated(mug)
+        draft.startEditingPrice()
+        (draft.priceText, draft.priceCurrency) = ("99", "USD")
+        #expect(draft.save())
+        let item = try #require(draft.item)
+        #expect(item.name == "Tall boots" && item.brand.isEmpty && item.buyIn == .anywhere && item.url == "https://other.example/products/boots-2")
+        #expect(item.category == "Hobbies" && item.type == "Cookbooks" && item.details == "Brown" && item.notes == "Size 38")
+        #expect(item.price?.usd == 99 && item.price?.isEnteredByHand == true && item.related.map(\.name) == ["Saved mug"])
+        // Edit opens with the same fields.
+        let edit = ItemDraft(item, files: files)
+        #expect(edit.fields.name == "Tall boots" && edit.fields.buyIn == .anywhere && edit.fields.url == item.url && edit.fields.photos.count == 2)
+    }
+
+    @Test func aLinkCanBeAddedToAnItemFromPhotos() async throws {
+        let draft = ItemDraft(newIn: context, files: files)
+        await draft.add([samplePNG()])
+        #expect(draft.fields.url.isEmpty && draft.fields.buyIn == .anywhere && !draft.isReading)
+        (draft.fields.name, draft.fields.url, draft.fields.buyIn) = ("Lamp", "shop.example/lamp", .china)
+        #expect(!draft.isReading && draft.save())
+        #expect(draft.item?.url == "https://shop.example/lamp" && draft.item?.buyIn == .china && draft.item?.orderedImages.count == 1)
+    }
+
+    @Test func whatArrivesLateNeverReplacesWhatVivianDid() async throws {
+        let mug = try #require(try context.fetch(FetchDescriptor<Item>()).first)
+        let gate = AsyncStream<Void>.makeStream()
+        let draft = ItemDraft(newIn: context, link: "https://shop.example/products/boots", files: files)
+        draft.startReading(with: reader(ask: { _ in
+            for await _ in gate.stream { break }
+            var answer = Self.answer()
+            (answer.name, answer.brand) = ("Maggie's name", "Maggie's brand")
+            return .success(answer)
+        }))
+        // Everything the page itself gives is in, and Maggie hasn't answered.
+        while draft.waiting != [.buyIn, .type, .details] { try await Task.sleep(for: .milliseconds(5)) }
+        (draft.fields.name, draft.fields.brand, draft.fields.price) = ("Mine", "", nil)
+        draft.fields.url = "https://shop.example/mine"
+        gate.continuation.yield()
+        await draft.finishReading()
+        #expect(draft.fields.name == "Mine" && draft.fields.brand.isEmpty && draft.fields.price == nil && draft.fields.url == "https://shop.example/mine")
+        #expect(draft.fields.buyIn == .uk && draft.fields.type == "Boots")
+        draft.discard()
+
+        // A link that turns out to be saved already keeps what's been changed too.
+        let short = await self.draft(reader(finalURL: "https://www.shop.example/products/mug"), link: "https://sho.rt/x", typing: {
+            $0.fields.url = "https://shop.example/new-mug"
+            $0.toggleRelated(mug)
+        })
+        #expect(short.duplicate === mug && short.fields.url == "https://shop.example/new-mug" && short.fields.related.map(\.name) == ["Saved mug"])
+        short.discard()
+    }
+
     @Test func aPageThatCannotBeReadIsSavedByHand() async throws {
         let draft = await draft(reader(html: "Are you a robot?", status: 403, ask: { _ in Issue.record("Asked Claude"); return nil }))
         #expect(draft.isUnread && draft.message.hasPrefix("This shop’s page couldn’t be read.") && !draft.canSave)

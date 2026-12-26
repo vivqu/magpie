@@ -48,7 +48,7 @@ final class ItemDraft {
     }
 
     /// What the form is still waiting for while a page is read.
-    enum Waiting: Hashable { case name, brand, price, type, details, photos }
+    enum Waiting: Hashable { case name, brand, buyIn, price, type, details, photos }
 
     /// Nil for a new item, until it's saved.
     private(set) var item: Item?
@@ -336,7 +336,7 @@ final class ItemDraft {
     func startReading(with reader: ShopReader = .live, adding photos: [NewPhoto] = []) {
         guard isNew, reading == nil, let link = URL(string: fields.url).flatMap(WebFetcher.publicLink) else { return }
         if photos.isEmpty, let saved = savedItem(with: fields.url) { return show(saved) }
-        waiting = [.name, .brand, .price, .type, .details, .photos]
+        waiting = [.name, .brand, .buyIn, .price, .type, .details, .photos]
         ownPhotosGoLast = !photos.isEmpty
         reading = Task {
             if !photos.isEmpty {
@@ -437,16 +437,20 @@ final class ItemDraft {
         return items.first { $0.url.flatMap(WebLink.sameProductKey) == key }
     }
 
-    /// Shows what's already saved. The shop's page and Claude aren't needed for it.
+    /// Shows what's already saved, under anything Vivian has filled in here. The shop's page and Claude aren't needed for it.
     private func show(_ saved: Item) {
         let (notes, recommendedBy, recommendedByURL) = (fields.notes, fields.recommendedBy, fields.recommendedByURL)
         let own = fields.photos.filter(\.isUploaded)
+        let link = fields.url == original.url ? nil : fields.url
+        let related = fields.related
         fields = Self.fields(of: saved)
         original = fields
         fields.photos += own
         if !notes.isEmpty { fields.notes = notes }
         if !recommendedBy.isEmpty { fields.recommendedBy = recommendedBy }
         if !recommendedByURL.isEmpty { fields.recommendedByURL = recommendedByURL }
+        if let link { fields.url = link }
+        for item in related where !fields.related.contains(where: { $0.isSame(as: item) }) { toggleRelated(item) }
         filledPrice = (fields.price, saved.price?.isEnteredByHand ?? true)
         duplicate = saved
         waiting = []

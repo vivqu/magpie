@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The form for an item: every field when editing, and fewer when checking a new one.
+/// The form for an item, the same for a new one as for one being edited. Only a new one can still be waiting for its page.
 struct EditPage: View {
     @Bindable var draft: ItemDraft
     let finish: () -> Void
@@ -127,7 +127,7 @@ struct EditPage: View {
                     .padding(.bottom, Theme.Space.m)
             }
             RowLine()
-            if draft.isNew { newRows } else { editRows }
+            rows
             row("Related items") {
                 RelatedField(draft: draft, items: items, started: showRelated)
             }
@@ -137,31 +137,6 @@ struct EditPage: View {
 
     private var notice: String {
         !draft.message.isEmpty ? draft.message : draft.isReading ? "Reading the shop’s page." : ""
-    }
-
-    @ViewBuilder private var newRows: some View {
-        row("Name") { waiting(.name, width: 200) { field("What is it?", $draft.fields.name, name: "Name") } }
-        row("Brand") {
-            waiting(.brand, width: 120) {
-                HStack(spacing: Theme.Space.s) {
-                    field("Who makes it?", $draft.fields.brand, name: "Brand")
-                        .fixedSize(horizontal: draft.fields.buyIn.tag != nil && draft.fields.brand.count < 40, vertical: false)
-                    if draft.fields.buyIn.tag != nil {
-                        Menu { buyInPicker } label: { TagLabel(place: draft.fields.buyIn) }
-                            .menuStyle(.button).quiet().menuIndicator(.hidden).fixedSize()
-                            .accessibilityLabel("Buy in")
-                            .accessibilityValue(draft.fields.buyIn.label)
-                    }
-                }
-            }
-        }
-        row("Price") { waiting(.price, width: 80) { priceRow } }
-        row("Type") { waiting(.type, width: 140) { typeRow } }
-        recommendedRow
-        row("Description") {
-            waiting(.details, width: 260) { field("Optional", $draft.fields.details, name: "Description", lines: 1...8) }
-        }
-        row("Notes") { field("Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8) }
     }
 
     @ViewBuilder private func waiting(_ part: ItemDraft.Waiting, width: CGFloat, @ViewBuilder content: () -> some View) -> some View {
@@ -175,20 +150,20 @@ struct EditPage: View {
         .pickerStyle(.inline).labelsHidden()
     }
 
-    private var editRows: some View {
-        Group {
-            row("Name") { field("Name", $draft.fields.name) }
-            row("Brand") { field("Brand", $draft.fields.brand) }
-            row("Buy in") {
-                choice(draft.fields.buyIn.label, name: "Buy in") { buyInPicker }
-            }
-            row("Price") { priceRow }
-            row("Type") { typeRow }
-            row("Link") { field("Paste a link", $draft.fields.url, name: "Link") }
-            recommendedRow
-            row("Description") { field("What it is", $draft.fields.details, name: "Description", lines: 1...8) }
-            row("Notes") { field("Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8) }
+    @ViewBuilder private var rows: some View {
+        row("Name") { waiting(.name, width: 200) { field("Name", $draft.fields.name) } }
+        row("Brand") { waiting(.brand, width: 120) { field("Brand", $draft.fields.brand) } }
+        row("Buy in") {
+            waiting(.buyIn, width: 80) { choice(draft.fields.buyIn.label, name: "Buy in") { buyInPicker } }
         }
+        row("Price") { waiting(.price, width: 80) { priceRow } }
+        row("Type") { waiting(.type, width: 140) { typeRow } }
+        row("Link") { field("Paste a link", $draft.fields.url, name: "Link") }
+        recommendedRow
+        row("Description") {
+            waiting(.details, width: 260) { field("What it is", $draft.fields.details, name: "Description", lines: 1...8) }
+        }
+        row("Notes") { field("Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8) }
     }
 
     private var recommendedRow: some View {
