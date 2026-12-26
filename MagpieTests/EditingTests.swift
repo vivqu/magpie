@@ -382,6 +382,32 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(startup.container?.configurations.allSatisfy(\.isStoredInMemoryOnly) == true)
     }
 
+    @Test func theLoadingScreenStaysAWhile() async throws {
+        let startup = Startup()
+        await startup.opening?.value
+        startup.loadingTime = .milliseconds(300)
+        startup.loadingAppeared()
+        startup.opened(1)
+        #expect(!startup.isReady)
+        try await Task.sleep(for: .milliseconds(150))
+        // Appearing again doesn't start it over.
+        startup.loadingAppeared()
+        #expect(!startup.isReady)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(startup.isReady)
+
+        let slow = Startup()
+        await slow.opening?.value
+        slow.loadingTime = .milliseconds(20)
+        slow.loadingAppeared()
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(!slow.isReady)
+        slow.opened(1)
+        #expect(slow.isReady)
+        // Every tile is in, and at rest, before the screen goes.
+        #expect(LoadingScreen.start(of: 5) + .milliseconds(350 + 500) < LoadingScreen.time)
+    }
+
     @Test(arguments: [nil, 503, 429]) func triesAgainLaterWhenTheShopWasNotReached(status: Int?) async throws {
         let item = try addItem()
         try await fetcher(status: status) { _ in nil }.run()

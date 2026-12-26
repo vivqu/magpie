@@ -69,7 +69,7 @@ Sentence case everywhere. Prices use tabular figures in columns.
 - Never stretch or recolor a product. Mark generated images as generated.
 
 ## Components
-- **Loading screen:** a small ink drawing of a magpie standing in front of two centered columns of saved items, six in all, on tiles. No header, text or spinner, and lots of empty space around it. It closes as soon as the app is ready.
+- **Loading screen:** a small ink drawing of a magpie standing in front of two centered columns of saved items, six in all, on tiles. No header, text or spinner, and lots of empty space around it. It stays for about three seconds, or longer if the app isn't ready.
 - **Header:** window controls left, Explore and All centered, plus button right. Selected tab is `ink` 600, the other `ink-soft` 400. No underline or pill.
 - **Mood wall (Explore):** four columns at 1280, 20 gaps. Every tile is a square or a portrait, never wider than it is tall. A few squares span two columns. Pulling the wall down past the top shuffles it: a small ring fills in the space above the tiles, and the new order fades in. Nothing else changes the order. Image only, with maker and name available to VoiceOver.
 - **Ledger (All):** five columns at 1280, shared 1 px `ink` lines. Maker left, name right, cutout centered, price bottom left. A lower price goes first, on `yellow`, with the old one struck through in `ink-soft`.

@@ -24,7 +24,7 @@ struct MagpieApp: App {
                             Task { await startup.convertPrices() }
                         }
                 }
-                if !startup.isReady { LoadingScreen(progress: startup.progress) }
+                if !startup.isReady { LoadingScreen(progress: startup.progress, appeared: startup.loadingAppeared) }
             }
             .frame(minWidth: Theme.Size.minimumWindow.width, minHeight: Theme.Size.minimumWindow.height)
             .alert("Something needs a look", isPresented: $startup.hasMessage) {
@@ -66,6 +66,17 @@ final class Startup {
     /// How much of the collection is ready to show, from 0 to 1.
     private(set) var progress = 0.0
     private(set) var isReady = false
+
+    /// The loading screen stays at least this long, counted from when it appears. Tests and measurements don't wait.
+    #if DEBUG
+    @ObservationIgnored var loadingTime: Duration = isTesting || SpeedTest.results != nil ? .zero : LoadingScreen.time
+    #else
+    @ObservationIgnored var loadingTime = LoadingScreen.time
+    #endif
+    @ObservationIgnored private var loadingStart: ContinuousClock.Instant?
+    @ObservationIgnored private var isLoaded = false
+
+    func loadingAppeared() { loadingStart = loadingStart ?? .now }
 
     @ObservationIgnored private(set) var opening: Task<Void, Never>?
 
@@ -143,11 +154,12 @@ final class Startup {
     }
     #endif
 
-    /// Told by the first screen as it loads. The loading screen goes the moment it's done.
+    /// Told by the first screen as it loads. The loading screen goes once it's done and has been up long enough.
     func opened(_ part: Double) {
-        guard !isReady else { return }
+        guard !isReady, !isLoaded else { return }
         progress = 0.2 + part * 0.8
         guard part >= 1 else { return }
+        isLoaded = true
         #if DEBUG
         // Keeps the loading screen up for a look at it, going round and round.
         if UserDefaults.standard.bool(forKey: "HoldLoading") {
@@ -161,7 +173,12 @@ final class Startup {
         }
         SpeedTest.ready(at: SpeedTest.sinceLaunch)
         #endif
-        isReady = true
+        let end = (loadingStart ?? .now) + loadingTime
+        guard end > .now else { return isReady = true }
+        Task {
+            try? await Task.sleep(until: end)
+            isReady = true
+        }
     }
 
     func fetchPhotos() async {

@@ -42,7 +42,15 @@ struct LoadingScreen: View {
 
     /// From 0 to 1.
     let progress: Double
+    var appeared: () -> Void = {}
     var motion = Motion.chosen
+    /// The tiles come in one by one over this part of the time, and then rest.
+    @State private var paced = -1.0
+
+    /// How long the screen stays when the app is ready sooner.
+    static let time = Duration.seconds(3)
+    /// When a tile may start to fade in. The last one is in with more than half a second to spare.
+    static func start(of tile: Int) -> Duration { time * (0.05 + 0.12 * Double(tile)) }
     @State private var files = LoadingPhotos.saved()
     @State private var hasAppeared = false
     @State private var hasScrolled = false
@@ -74,7 +82,16 @@ struct LoadingScreen: View {
         .ignoresSafeArea()
         .onAppear {
             withAnimation(.easeOut(duration: 0.6)) { hasAppeared = true }
-            withAnimation(.linear(duration: 6)) { hasScrolled = true }
+            withAnimation(.easeOut(duration: Self.time / .seconds(1) * 0.8)) { hasScrolled = true }
+            appeared()
+        }
+        .task {
+            let begin = ContinuousClock.now
+            for tile in 0..<6 {
+                try? await Task.sleep(until: begin + Self.start(of: tile))
+                paced = (Double(tile) + 0.5) / 6
+            }
+            paced = .infinity
         }
         .accessibilityElement()
         .accessibilityLabel("Opening your collection")
@@ -101,6 +118,6 @@ struct LoadingScreen: View {
     }
 
     private func isShown(_ index: Int) -> Bool {
-        Movement.isLoadingTileShown(index, motion, progress: progress, reduceMotion: reduceMotion)
+        Movement.isLoadingTileShown(index, motion, progress: min(progress, paced), reduceMotion: reduceMotion)
     }
 }
