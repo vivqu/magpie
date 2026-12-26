@@ -68,6 +68,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(item.details == "Wooden" && item.notes == "Try them on")
         #expect(item.price?.details.originalAmount == 40 && item.price?.details.originalCurrency == "GBP")
         #expect(item.price?.usd == Decimal(string: "51.10"))
+        #expect(item.price?.isEnteredByHand == true)
         #expect(item.images.count == 1 && item.images[0].isUploaded && item.imageChosen)
         #expect(files.load(item.images[0].originalFile, small: true)?.width == 640)
     }
@@ -141,6 +142,26 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(await DroppedImage.data(from: NSItemProvider(object: file as NSURL)) == samplePNG())
         let provider = NSItemProvider(item: samplePNG() as NSData, typeIdentifier: "public.png")
         #expect(await DroppedImage.data(from: provider) == samplePNG())
+    }
+
+    @Test func aVersion2CollectionIsBackedUpAndMoved() throws {
+        let store = folder.url.appending(path: "Magpie.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV2.self)
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store))
+            let item = SchemaV2.Item(catalogID: "item-001", position: 0, name: "Edited by hand", category: "Shoes")
+            old.mainContext.insert(item)
+            item.price = SchemaV2.Price(PriceDetails(originalAmount: 5, originalCurrency: "GBP", usd: nil))
+            item.images.append(SchemaV2.ItemImage(originalFile: "mine.jpg", order: 0, isUploaded: true))
+            item.photosTried = .now
+            old.mainContext.insert(SchemaV2.CatalogImport(date: .now, itemCount: 1, failures: []))
+            try old.mainContext.save()
+        }
+        let moved = try #require(try items(open()).first)
+        #expect(moved.name == "Edited by hand" && moved.photosTried != nil)
+        #expect(moved.price?.originalAmount == 5 && moved.price?.usd == nil && moved.price?.isEnteredByHand == false)
+        #expect(moved.images.map(\.originalFile) == ["mine.jpg"] && moved.images[0].isUploaded)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.appending(path: "Backups").path).count == 1)
     }
 
     @Test func aVersion1CollectionIsBackedUpAndMoved() throws {

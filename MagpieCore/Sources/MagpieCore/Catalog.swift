@@ -8,6 +8,8 @@ public struct CatalogItem: Equatable, Sendable {
     public var category: String
     public var type: String
     public var price: PriceDetails?
+    /// True when Vivian gave the price.
+    public var isPriceEnteredByHand: Bool
     public var url: String?
     public var imageURL: String?
     public var buyIn: BuyIn
@@ -38,7 +40,7 @@ public struct CatalogResult: Sendable {
 public enum Catalog {
     static let requiredColumns = [
         "id", "brand", "name", "category", "type", "price_usd", "original_price", "original_currency",
-        "fx_rate_to_usd", "fx_date", "url", "image_url", "where_to_buy", "found_through",
+        "fx_rate_to_usd", "fx_date", "price_entered_by", "url", "image_url", "where_to_buy", "found_through",
         "found_through_url", "description", "notes", "date_added",
     ]
 
@@ -112,6 +114,7 @@ public enum Catalog {
             category: try required("category"),
             type: text("type"),
             price: try price(from: row, rateDay: day("fx_date")),
+            isPriceEnteredByHand: !text("price_entered_by").isEmpty,
             url: try link("url"),
             imageURL: try link("image_url"),
             buyIn: buyIn,

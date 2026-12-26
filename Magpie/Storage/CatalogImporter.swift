@@ -17,7 +17,7 @@ enum CatalogImporter {
                 recommendedBy: entry.recommendedBy, recommendedByURL: entry.recommendedByURL, buyIn: entry.buyIn,
                 dateAdded: entry.dayAdded.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) })
             context.insert(item)
-            item.price = entry.price.map(Price.init)
+            item.price = entry.price.map { Price($0, isEnteredByHand: entry.isPriceEnteredByHand) }
         }
         let record = CatalogImport(date: .now, itemCount: result.items.count, failures: result.failures.map(\.description))
         context.insert(record)
@@ -35,20 +35,23 @@ enum CatalogImporter {
         try importOnce(bundledCatalog(), into: context)
     }
 
-    /// Fifteen prices were looked up after the first import. This adds them to a collection that was imported before
-    /// that, once, and only to items that still have no price. Returns how many were added.
+    /// Prices were added to the catalog twice after the first import: 15 looked up at the shops, then 3 from Vivian.
+    /// This brings an older collection up to date, once, and only for items that still have no price.
+    /// Returns how many were added.
     @discardableResult
     static func addMissingPrices(into context: ModelContext) throws -> Int {
-        // The import leaves one record, and this step leaves the second.
-        guard try context.fetchCount(FetchDescriptor<CatalogImport>()) == 1 else { return 0 }
-        let prices = Dictionary(Catalog.parse(try bundledCatalog()).items.map { ($0.id, $0.price) }, uniquingKeysWith: { $1 })
+        // The import leaves one record, and each round of prices leaves another.
+        let rounds = 3
+        let done = try context.fetchCount(FetchDescriptor<CatalogImport>())
+        guard (1..<rounds).contains(done) else { return 0 }
+        let entries = Dictionary(Catalog.parse(try bundledCatalog()).items.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         var added = 0
         for item in try context.fetch(FetchDescriptor<Item>()) where item.price == nil {
-            guard let id = item.catalogID, let price = prices[id] ?? nil else { continue }
-            item.price = Price(price)
+            guard let id = item.catalogID, let entry = entries[id], let price = entry.price else { continue }
+            item.price = Price(price, isEnteredByHand: entry.isPriceEnteredByHand)
             added += 1
         }
-        context.insert(CatalogImport(date: .now, itemCount: added, failures: []))
+        for _ in done..<rounds { context.insert(CatalogImport(date: .now, itemCount: added, failures: [])) }
         try context.save()
         return added
     }

@@ -165,7 +165,7 @@ final class ItemDraft {
     private func savePrice() {
         guard fields.price != original.price else { return }
         if let old = item.price { item.modelContext?.delete(old) }
-        item.price = fields.price.map(Price.init)
+        item.price = fields.price.map { Price($0, isEnteredByHand: true) }
     }
 
     private func savePhotos() -> Set<String> {

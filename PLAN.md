@@ -43,7 +43,7 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 ## What the app stores
 
 - **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe, USA or anywhere), date added.
-- **Price:** original amount and currency, exchange rate, rate date, and US dollars once converted.
+- **Price:** original amount and currency, exchange rate, rate date, US dollars once converted, and whether I entered it.
 - **Image:** the original file, the cutout, its order, and whether it was generated or uploaded.
 - **Link between two items:** who made it, me or Maggie.
 

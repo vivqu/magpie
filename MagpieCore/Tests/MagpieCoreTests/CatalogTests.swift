@@ -11,7 +11,7 @@ import Testing
 }
 
 @Suite struct CatalogTests {
-    static let header = "id,status,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,url,image_url,where_to_buy,saving_for,boards,found_through,found_through_url,description,notes,size,secondhand_ok,target_price_usd,date_added"
+    static let header = "id,status,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,where_to_buy,saving_for,boards,found_through,found_through_url,description,notes,size,secondhand_ok,target_price_usd,date_added"
 
     static func realCatalog() throws -> CatalogResult {
         let repo = URL(filePath: #filePath).appending(path: "../../../../").standardized
@@ -24,7 +24,8 @@ import Testing
         #expect(result.failures.isEmpty)
         #expect(result.items.count == 104)
         #expect(result.items.count { $0.url != nil } == 103)
-        #expect(result.items.count { $0.price != nil } == 93)
+        #expect(result.items.count { $0.price != nil } == 96)
+        #expect(result.items.filter(\.isPriceEnteredByHand).map(\.id) == ["item-087", "item-089", "item-100"])
         #expect(result.items.count { $0.imageURL != nil } == 0)
         #expect(result.items.count { $0.buyIn == .uk } == 8)
         #expect(result.items.count { $0.buyIn == .europe } == 5)
@@ -36,13 +37,13 @@ import Testing
 
     @Test func badRowsAreReportedAndTheRestKept() {
         let rows = [
-            "a,wanted,B,Good,Home,Lamp,10.00,10.00,USD,,,https://example.com/a,,,,,,,,,,,,",
-            "b,wanted,B,,Home,Lamp,,,,,,,,,,,,,,,,,,",
-            "c,wanted,B,Bad price,Home,Lamp,ten,10,USD,,,,,,,,,,,,,,,",
-            "d,wanted,B,No rate,Home,Lamp,12,10,GBP,,,,,,,,,,,,,,,",
-            "e,wanted,B,Wrong sum,Home,Lamp,50.00,10.00,GBP,1.25,2026-12-24,,,,,,,,,,,,,",
-            "f,wanted,B,Bad link,Home,Lamp,,,,,,javascript:alert(1),,,,,,,,,,,,",
-            "a,wanted,B,Again,Home,Lamp,,,,,,,,,,,,,,,,,,",
+            "a,wanted,B,Good,Home,Lamp,10.00,10.00,USD,,,,https://example.com/a,,,,,,,,,,,,",
+            "b,wanted,B,,Home,Lamp,,,,,,,,,,,,,,,,,,,",
+            "c,wanted,B,Bad price,Home,Lamp,ten,10,USD,,,,,,,,,,,,,,,,",
+            "d,wanted,B,No rate,Home,Lamp,12,10,GBP,,,,,,,,,,,,,,,,",
+            "e,wanted,B,Wrong sum,Home,Lamp,50.00,10.00,GBP,1.25,2026-12-24,,,,,,,,,,,,,,",
+            "f,wanted,B,Bad link,Home,Lamp,,,,,,,javascript:alert(1),,,,,,,,,,,,",
+            "a,wanted,B,Again,Home,Lamp,,,,,,,,,,,,,,,,,,,",
             "g,short row",
         ]
         let result = Catalog.parse(([Self.header] + rows).joined(separator: "\n"))

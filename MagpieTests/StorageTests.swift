@@ -9,7 +9,7 @@ import Testing
     var context: ModelContext { container.mainContext }
 
     static let bandCounts: [PriceBand: Int] = [
-        .under50: 22, .from50: 20, .from100: 32, .from250: 9, .from500: 10
+        .under50: 24, .from50: 21, .from100: 32, .from250: 9, .from500: 10
     ]
     static let clothes100To250UK = 2
 
@@ -31,7 +31,7 @@ import Testing
         #expect(record.failures.isEmpty)
         #expect(try items().count == 104)
         #expect(try items().first?.catalogID == "item-001")
-        #expect(try context.fetchCount(FetchDescriptor<Price>()) == 93)
+        #expect(try context.fetchCount(FetchDescriptor<Price>()) == 96)
 
         #expect(try importCatalog() == nil)
         #expect(try items().count == 104)
@@ -59,6 +59,8 @@ import Testing
         clock.price = nil
         towel.price = Price(PriceDetails(originalAmount: 1, originalCurrency: "USD", usd: 1))
         #expect(try CatalogImporter.addMissingPrices(into: context) == 1)
+        #expect(all.first { $0.catalogID == "item-100" }?.price?.isEnteredByHand == true)
+        #expect(clock.price?.isEnteredByHand == false)
         #expect(clock.price?.usd == 750 && towel.price?.usd == 1)
 
         // Vivian clears it later, and it stays cleared.
@@ -130,9 +132,9 @@ import Testing
         #expect(low.first?.price?.usd == 10 && high.first?.price?.usd == 2814)
         let prices = low.compactMap { $0.price?.usd }
         #expect(prices == prices.sorted())
-        // The 11 without a price are last both ways, in the collection's order.
+        // The 8 without a price are last both ways, in the collection's order.
         let unpriced = items.filter { $0.price == nil }.map(\.catalogID)
-        #expect(low.suffix(11).map(\.catalogID) == unpriced && high.suffix(11).map(\.catalogID) == unpriced)
+        #expect(low.suffix(8).map(\.catalogID) == unpriced && high.suffix(8).map(\.catalogID) == unpriced)
 
         let both = ItemFilter(price: .from500, priceOrder: .lowToHigh)
         #expect(both.apply(to: items).count == 10)

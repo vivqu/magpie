@@ -2,15 +2,15 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-typealias Item = SchemaV2.Item
-typealias Price = SchemaV2.Price
-typealias ItemImage = SchemaV2.ItemImage
-typealias ItemLink = SchemaV2.ItemLink
-typealias CatalogImport = SchemaV2.CatalogImport
+typealias Item = SchemaV3.Item
+typealias Price = SchemaV3.Price
+typealias ItemImage = SchemaV3.ItemImage
+typealias ItemLink = SchemaV3.ItemLink
+typealias CatalogImport = SchemaV3.CatalogImport
 
 /// The current shape of the stored data. Once a version is in use, a change gets a new version and a step in MigrationPlan.
-enum SchemaV2: VersionedSchema {
-    static let versionIdentifier = Schema.Version(2, 0, 0)
+enum SchemaV3: VersionedSchema {
+    static let versionIdentifier = Schema.Version(3, 0, 0)
     static let models: [any PersistentModel.Type] = [
         Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
     ]
@@ -81,6 +81,8 @@ enum SchemaV2: VersionedSchema {
         var rateDay: String?
         /// Nil until the price has been converted.
         var usd: Decimal?
+        /// True for a price Vivian gave. Nothing but Vivian may replace it.
+        var isEnteredByHand: Bool = false
         var item: Item?
 
         var details: PriceDetails {
@@ -88,7 +90,8 @@ enum SchemaV2: VersionedSchema {
                          exchangeRate: exchangeRate, rateDay: rateDay, usd: usd)
         }
 
-        init(_ details: PriceDetails) {
+        init(_ details: PriceDetails, isEnteredByHand: Bool = false) {
+            self.isEnteredByHand = isEnteredByHand
             originalAmount = details.originalAmount
             originalCurrency = details.originalCurrency
             exchangeRate = details.exchangeRate
@@ -151,6 +154,9 @@ enum SchemaV2: VersionedSchema {
 }
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self]
-    static let stages: [MigrationStage] = [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)]
+    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self]
+    static let stages: [MigrationStage] = [
+        .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
+        .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
+    ]
 }

@@ -18,5 +18,5 @@ A native Mac app for one person, Vivian. Read PLAN.md before starting work, and 
 - DESIGN.md states current principles only. Don't add history, drafts or open questions to it.
 
 ## Data
-- `catalog.csv` has 104 items: 103 with links, 93 with prices, and none with image links. The UK and Europe tags are mostly unchecked guesses.
+- `catalog.csv` has 104 items: 103 with links, 96 with prices, and none with image links. The UK and Europe tags are mostly unchecked guesses.
 - Import it once into the app's own storage. An edit in the app is never overwritten by a later import.
