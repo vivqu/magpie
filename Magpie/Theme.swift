@@ -34,6 +34,7 @@ enum Theme {
         static let tag = Font.system(size: 11, weight: .semibold)
         static let plusIcon = Font.system(size: 18)
         static let backIcon = Font.system(size: 16, weight: .medium)
+        static let removeIcon = Font.system(size: 10, weight: .medium)
         static let chevronIcon = Font.system(size: 12, weight: .semibold)
     }
 
@@ -56,6 +57,8 @@ enum Theme {
         static let outline: CGFloat = 2
         static let button: CGFloat = 44
         static let filterBar: CGFloat = 44
+        static let relatedRow: CGFloat = 32
+        static let matchImage: CGFloat = 40
         static let cellHeight: CGFloat = 283
         /// Gives five columns at 1280, more in a wider window and fewer in a narrower one.
         static let minimumCellWidth: CGFloat = 230

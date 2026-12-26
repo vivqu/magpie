@@ -1,0 +1,55 @@
+import Foundation
+import SwiftData
+
+/// Links between saved items. A link counts both ways, whichever item it was made from.
+extension Item {
+    private var links: [ItemLink] { linksOut + linksIn }
+
+    /// The items linked to this one, in the collection's own order.
+    var related: [Item] {
+        var seen: Set<PersistentIdentifier> = [persistentModelID]
+        return links.filter { !$0.isRemoved }.compactMap { $0.from === self ? $0.to : $0.from }
+            .filter { seen.insert($0.persistentModelID).inserted }
+            .sorted { $0.position < $1.position }
+    }
+
+    private func links(with other: Item) -> [ItemLink] { links.filter { $0.from === other || $0.to === other } }
+
+    /// Links two items for Vivian, also when they were linked and removed before.
+    func relate(to other: Item) {
+        guard other !== self else { return }
+        guard let link = links(with: other).first else {
+            modelContext?.insert(ItemLink(from: self, to: other, madeByMaggie: false))
+            return
+        }
+        guard link.isRemoved else { return }
+        (link.isRemoved, link.madeByMaggie) = (false, false)
+    }
+
+    /// The link is kept and marked, so Maggie never makes it again.
+    func unrelate(from other: Item) { links(with: other).forEach { $0.isRemoved = true } }
+
+    /// Links two items for Maggie. A pair that was ever linked stays as it is. Returns true for a new link.
+    func suggest(_ other: Item) -> Bool {
+        guard other !== self, let modelContext, links(with: other).isEmpty else { return false }
+        modelContext.insert(ItemLink(from: self, to: other, madeByMaggie: true))
+        return true
+    }
+}
+
+/// Finding saved items by a few letters of what they're called.
+enum ItemSearch {
+    static let limit = 5
+
+    /// Items with every typed word somewhere in the name, brand or type, in the collection's own order.
+    static func matches(_ text: String, in items: [Item], leavingOut: [Item?]) -> [Item] {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return [] }
+        let out = Set(leavingOut.compactMap { $0?.persistentModelID })
+        return Array(items.lazy.filter { item in
+            !out.contains(item.persistentModelID) && words.allSatisfy {
+                "\(item.name) \(item.brand) \(item.type)".range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+        }.prefix(limit))
+    }
+}

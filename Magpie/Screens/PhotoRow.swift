@@ -113,12 +113,12 @@ struct PhotoRow: View {
                 let isLifted = drag?.id == photo.id && drag?.isLifted == true
                 let place = isLifted ? position(of: drag!) : places.origin(ids.firstIndex(of: photo.id) ?? index)
                 tile(photo, index)
-                    .scaleEffect(isLifted && !reduceMotion ? 1.06 : 1)
+                    .scaleEffect(isLifted ? Movement.liftedScale(reduceMotion: reduceMotion) : 1)
                     .opacity(isLifted ? 0.9 : 1)
                     .offset(x: place.x, y: place.y)
                     .zIndex(isLifted ? 1 : 0)
                     // The dragged photo follows the pointer exactly. Only the others glide, and only when the order changes.
-                    .animation(reduceMotion || isLifted ? nil : .snappy(duration: 0.2), value: ids)
+                    .animation(isLifted ? nil : Movement.photosMakingRoom(reduceMotion: reduceMotion), value: ids)
             }
             uploadTile.offset(x: places.origin(photos.count).x, y: places.origin(photos.count).y)
         }
@@ -190,7 +190,7 @@ struct PhotoRow: View {
 
     private func lift() {
         guard drag?.isLifted == false else { return }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { drag?.isLifted = true }
+        withAnimation(Movement.photoLifting(reduceMotion: reduceMotion)) { drag?.isLifted = true }
     }
 
     private var uploadTile: some View {

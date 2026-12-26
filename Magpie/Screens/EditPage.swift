@@ -12,7 +12,7 @@ struct EditPage: View {
     /// Opens an item that was already saved.
     let open: (Item) -> Void
     @State private var isConfirmingDelete = false
-    @Query private var items: [Item]
+    @Query(sort: \Item.position) private var items: [Item]
     /// The photo being looked at, which needn't be the main one.
     @State private var previewed: String?
     @Environment(\.undoManager) private var undo
@@ -26,8 +26,13 @@ struct EditPage: View {
             HStack(spacing: 0) {
                 pictures.frame(width: proxy.size.width / 2)
                 VStack(spacing: 0) {
-                    ScrollView { form.padding(.top, Theme.Space.xxl + Theme.Space.xs) }
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            form { withAnimation(nil) { scroll.scrollTo("end", anchor: .bottom) } }
+                                .padding(.top, Theme.Space.xxl + Theme.Space.xs)
+                        }
                         .scrollBounceBehavior(.basedOnSize)
+                    }
                     buttons
                 }
                 .padding(.horizontal, Theme.Space.section)
@@ -113,7 +118,7 @@ struct EditPage: View {
 
     // MARK: Form
 
-    private var form: some View {
+    private func form(showEnd: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             if !notice.isEmpty {
                 Text(notice).font(Theme.Fonts.notice)
@@ -123,6 +128,13 @@ struct EditPage: View {
             }
             RowLine()
             if draft.isNew { newRows } else { editRows }
+            row("Related items") {
+                RelatedField(draft: draft, items: items) {
+                    // Once the matches have been laid out.
+                    Task { showEnd() }
+                }
+            }
+            Color.clear.frame(height: 0).id("end")
         }
     }
 

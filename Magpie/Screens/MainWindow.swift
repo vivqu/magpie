@@ -10,13 +10,19 @@ struct MainWindow: View {
     @State private var screen = Screen.explore
     /// All is built the first time it's opened.
     @State private var hasOpenedAll = false
-    @State private var openItem: Item?
+    /// The open item last, after the ones it was reached from. Back goes through them.
+    @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
     @Environment(\.modelContext) private var context
     /// Where to go once Vivian has decided about unsaved changes.
     @State private var nextScreen: Screen?
 
     @State private var deleteProblem: String?
+
+    private var openItem: Item? {
+        get { trail.last }
+        nonmutating set { trail = newValue.map { [$0] } ?? [] }
+    }
 
     private var isAllShowing: Bool { screen == .all && openItem == nil }
     private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
@@ -32,7 +38,7 @@ struct MainWindow: View {
                     EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                         .id(ObjectIdentifier(draft))
                 } else if let openItem {
-                    ItemPage(item: openItem, goBack: { self.openItem = nil }, edit: { draft = ItemDraft(openItem) })
+                    ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) }, open: { trail.append($0) })
                         .id(openItem.persistentModelID)
                 } else if screen == .add {
                     AddPage(addLink: { add(link: $0) }, addPhotos: { photos in Task { await add(photos: photos) } })

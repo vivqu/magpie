@@ -71,9 +71,10 @@ public struct Maggie: Sendable {
 
     private let session: URLSession
 
-    public init(configuration: URLSessionConfiguration = .ephemeral) {
-        configuration.timeoutIntervalForRequest = 60
-        configuration.timeoutIntervalForResource = 90
+    /// `patience` is how many seconds to wait for an answer.
+    public init(configuration: URLSessionConfiguration = .ephemeral, patience: TimeInterval = 60) {
+        configuration.timeoutIntervalForRequest = patience
+        configuration.timeoutIntervalForResource = patience * 1.5
         session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }
 
@@ -217,7 +218,7 @@ public struct Maggie: Sendable {
 
     /// A page can't close its own block early.
     static func fenced(_ text: String) -> String {
-        text.replacing(/<\/?\s*(shop_(page|shipping)|product)[^>]*>/.ignoresCase(), with: "")
+        text.replacing(/<\/?\s*(shop_(page|shipping)|product|items)[^>]*>/.ignoresCase(), with: "")
     }
 
     // MARK: Checking the answer

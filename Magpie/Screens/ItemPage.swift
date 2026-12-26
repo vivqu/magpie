@@ -5,8 +5,11 @@ struct ItemPage: View {
     let item: Item
     let goBack: () -> Void
     let edit: () -> Void
+    let open: (Item) -> Void
     @State private var shownFile: String?
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("ShowsRelatedPictures") private var showsRelated = false
 
     private var photos: [ItemImage] { item.orderedImages }
     private var shown: String? { photos.first { $0.originalFile == shownFile }?.originalFile ?? photos.first?.originalFile }
@@ -40,20 +43,17 @@ struct ItemPage: View {
 
     private var pictures: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            Group {
-                if let shown = photos.first(where: { $0.originalFile == shown })?.shownFile {
-                    StoredImage(file: shown, size: .full).id(shown)
-                        .contentShape(.rect)
-                        .photoMenu(shown, name: item.name)
-                } else {
-                    MissingImage()
-                        .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
+            GeometryReader { proxy in
+                let related = showsRelated ? Array(item.related.prefix(RelatedLayout.most)) : []
+                let layout = RelatedLayout(count: related.count, in: proxy.size)
+                ZStack(alignment: .topLeading) {
+                    mainPicture
+                        .frame(width: layout.main.width, height: layout.main.height)
+                        .position(x: layout.main.midX, y: layout.main.midY)
+                    RelatedPictures(items: related, layout: layout, open: open)
                 }
+                .animation(Movement.related(reduceMotion: reduceMotion), value: showsRelated)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, Theme.Space.section)
-            .accessibilityElement()
-            .accessibilityLabel(shown == nil ? "No image yet" : "Photo of \(item.name)")
             // One photo is already showing, so a row of one would add nothing.
             if photos.count > 1 {
                 ScrollViewReader { row in
@@ -65,14 +65,29 @@ struct ItemPage: View {
                         .padding(-2 * Theme.Size.outline)
                         .onChange(of: shown) { if let shown { row.scrollTo(shown) } }
                 }
+                .padding(.horizontal, Theme.Space.section)
             }
         }
-        .padding(.horizontal, Theme.Space.section)
         .photoKeys { isRight in
             guard let next = PhotoKeys.next(after: shown, in: photos.map(\.originalFile), forward: isRight) else { return false }
             shownFile = next
             return true
         }
+    }
+
+    private var mainPicture: some View {
+        Group {
+            if let shown = photos.first(where: { $0.originalFile == shown })?.shownFile {
+                StoredImage(file: shown, size: .full).id(shown)
+                    .contentShape(.rect)
+                    .photoMenu(shown, name: item.name)
+            } else {
+                MissingImage()
+                    .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(shown == nil ? "No image yet" : "Photo of \(item.name)")
     }
 
     private var photoRow: some View {
@@ -123,6 +138,8 @@ struct ItemPage: View {
             }
             if !item.details.isEmpty { section("Description") { Text(item.details) } }
             if !item.notes.isEmpty { section("Notes") { Text(item.notes) } }
+            let related = item.related
+            if !related.isEmpty { RelatedList(items: related, showsPictures: $showsRelated, open: open).textSelection(.disabled) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .textSelection(.enabled)

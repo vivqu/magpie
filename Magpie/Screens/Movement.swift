@@ -1,0 +1,29 @@
+import SwiftUI
+
+/// What moves and how, in one place. With Reduce Motion on, everything goes straight to where it ends up.
+enum Movement {
+    /// The main picture and the related ones around it.
+    static func related(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.4) }
+
+    // Photos in Edit.
+    static func photosMakingRoom(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.2) }
+    static func photoLifting(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.15) }
+    static func liftedScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : 1.06 }
+
+    // The loading screen.
+    static func loadingFade(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeOut(duration: 0.35) }
+
+    static func loadingDrift(_ motion: LoadingScreen.Motion, hasScrolled: Bool, reduceMotion: Bool) -> CGFloat {
+        guard motion == .columns, !reduceMotion else { return 0 }
+        return hasScrolled ? -Theme.Space.section : Theme.Space.form
+    }
+
+    /// Whether a tile on the loading screen shows yet.
+    static func isLoadingTileShown(_ index: Int, _ motion: LoadingScreen.Motion, progress: Double, reduceMotion: Bool) -> Bool {
+        motion == .columns || reduceMotion || progress * 6 >= Double(index)
+    }
+
+    static func areColumnsShown(_ motion: LoadingScreen.Motion, hasAppeared: Bool, reduceMotion: Bool) -> Bool {
+        motion != .columns || reduceMotion || hasAppeared
+    }
+}

@@ -56,7 +56,7 @@ final class Startup {
     static var uncut: String? { UserDefaults.standard.string(forKey: "DontCut") }
     /// `-FixPrices <id:wrong:right,…>` corrects US dollar prices read wrongly, where the wrong one is still there.
     static var priceFixes: String? { UserDefaults.standard.string(forKey: "FixPrices") }
-    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || uncut != nil || priceFixes != nil || SpeedTest.itemsToMake > 0 }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || LinkPass.isAsked || uncut != nil || priceFixes != nil || SpeedTest.itemsToMake > 0 }
     #else
     static let isTrial = false
     #endif
@@ -99,6 +99,11 @@ final class Startup {
             Task { await LinkTrial.run(links, in: container.mainContext) }
         } else if let file = USACheck.results {
             Task { await USACheck.run(file, in: container.mainContext) }
+        } else if LinkPass.isAsked {
+            Task {
+                await LinkPass.run(in: container.mainContext)
+                NSApp.terminate(nil)
+            }
         } else if let ids = Startup.uncut {
             print("Left alone \(try PhotoWorker.leaveAlone(Set(ids.split(separator: ",").map(String.init)), in: container.mainContext))")
             Task { NSApp.terminate(nil) }

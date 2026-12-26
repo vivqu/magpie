@@ -61,8 +61,8 @@ struct LoadingScreen: View {
                 }
                 // Photos that arrive while it's moving stay inside their tiles.
                 .geometryGroup()
-                .offset(y: drift)
-                .opacity(motion == .columns && !reduceMotion && !hasAppeared ? 0 : 1)
+                .offset(y: Movement.loadingDrift(motion, hasScrolled: hasScrolled, reduceMotion: reduceMotion))
+                .opacity(Movement.areColumnsShown(motion, hasAppeared: hasAppeared, reduceMotion: reduceMotion) ? 1 : 0)
                 if let bird = Self.bird {
                     Image(nsImage: bird).resizable().scaledToFit()
                         .frame(height: Theme.Size.loadingBird)
@@ -80,11 +80,6 @@ struct LoadingScreen: View {
         .accessibilityLabel("Opening your collection")
     }
 
-    private var drift: CGFloat {
-        guard motion == .columns, !reduceMotion else { return 0 }
-        return hasScrolled ? -Theme.Space.section : Theme.Space.form
-    }
-
     private func column(_ side: Int) -> some View {
         VStack(spacing: Theme.Space.m) {
             ForEach(0..<3, id: \.self) { row in
@@ -100,12 +95,12 @@ struct LoadingScreen: View {
                 .frame(width: Theme.Size.loadingTile, height: Self.heights[side][row])
                 .clipped()
                 .opacity(isShown(index) ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: isShown(index))
+                .animation(Movement.loadingFade(reduceMotion: reduceMotion), value: isShown(index))
             }
         }
     }
 
     private func isShown(_ index: Int) -> Bool {
-        motion == .columns || reduceMotion || progress * 6 >= Double(index)
+        Movement.isLoadingTileShown(index, motion, progress: progress, reduceMotion: reduceMotion)
     }
 }

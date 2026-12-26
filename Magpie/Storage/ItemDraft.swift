@@ -35,6 +35,7 @@ final class ItemDraft {
         var photos: [Photo]
         /// Photos from a new item's shop that Maggie left out. Any of them can be added until it's saved, and then they're deleted.
         var unused: [Photo] = []
+        var related: [Item] = []
     }
 
     /// What the form is still waiting for while a page is read.
@@ -103,7 +104,7 @@ final class ItemDraft {
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
             type: item.type, url: item.url ?? "", recommendedBy: item.recommendedBy,
             recommendedByURL: item.recommendedByURL ?? "", details: item.details, notes: item.notes,
-            photos: item.orderedImages.map(photo))
+            photos: item.orderedImages.map(photo), related: item.related)
     }
 
     var isReading: Bool { !waiting.isEmpty }
@@ -407,6 +408,10 @@ final class ItemDraft {
         item.details = trimmed(fields.details)
         item.notes = trimmed(fields.notes)
         savePrice(of: item, in: context)
+        // Only what changed here, so a link made in the meantime stays.
+        let before = isNew ? [] : original.related
+        fields.related.filter { new in !before.contains { $0 === new } }.forEach(item.relate)
+        before.filter { old in !fields.related.contains { $0 === old } }.forEach(item.unrelate)
         let removed = savePhotos(of: item, adding: newPhotos, in: context)
 
         do {
