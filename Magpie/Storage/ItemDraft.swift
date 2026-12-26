@@ -55,6 +55,8 @@ final class ItemDraft {
     private var isClosed = false
     /// True once Vivian has added, moved or removed a photo.
     private var hasArrangedPhotos = false
+    /// True once Vivian has moved or removed one, so the order is theirs.
+    private var hasOwnOrder = false
     /// Files being downloaded again.
     private(set) var returning: Set<String> = []
     private var undoManagers: [UndoManager] = []
@@ -150,21 +152,30 @@ final class ItemDraft {
 
     // MARK: Photos
 
-    func add(_ data: Data, undo: UndoManager? = nil) async {
+    /// Adds photos to the end of the row, in the order given. Returns the last one.
+    @discardableResult
+    func add(_ images: [Data], undo: UndoManager? = nil) async -> String? {
         let files = files
-        let name = try? await Task.detached { try files.save(data) }.value
-        guard let name else {
-            message = "That file isn’t an image Magpie can read."
-            return
+        let names = await Task.detached { images.map { try? files.save($0) } }.value
+        let saved = names.compactMap { $0 }
+        guard !isClosed else {
+            saved.forEach(files.delete)
+            return nil
         }
-        guard !isClosed else { return files.delete(name) }
-        newFiles.insert(name)
-        arrange("Add Photo", undo: undo) { $0.photos.insert(Photo(file: name, isUploaded: true), at: 0) }
-        message = ""
+        newFiles.formUnion(saved)
+        arrange(saved.count == 1 ? "Add Photo" : "Add Photos", undo: undo) { $0.photos += saved.map { Photo(file: $0, isUploaded: true) } }
+        let unread = names.count - saved.count
+        message = switch unread {
+        case 0: ""
+        case 1: names.count == 1 ? "That file isn’t an image Magpie can read." : "One of those files isn’t an image Magpie can read."
+        default: "\(unread) of those files aren’t images Magpie can read."
+        }
+        return saved.last
     }
 
     /// A shop's photo joins the unused ones. The file itself stays until Save, so this can be undone.
     func remove(_ photo: Photo, undo: UndoManager? = nil) {
+        hasOwnOrder = true
         arrange("Remove Photo", undo: undo) {
             $0.photos.removeAll { $0.id == photo.id }
             if photo.source != nil, !photo.isUploaded { $0.unused.append(photo) }
@@ -196,6 +207,7 @@ final class ItemDraft {
 
     /// Moves a photo to a place in the row, counted from 0. The first place makes it the main one.
     func move(_ photo: Photo, to place: Int, undo: UndoManager? = nil) {
+        hasOwnOrder = true
         arrange("Move Photo", undo: undo) { fields in
             guard let from = fields.photos.firstIndex(where: { $0.id == photo.id }) else { return }
             let moved = fields.photos.remove(at: from)
@@ -301,16 +313,20 @@ final class ItemDraft {
     private func sortPhotos(of product: ShopReader.Product, with reader: ShopReader) async {
         let shop = fields.photos.filter { !$0.isUploaded }
         let own = fields.photos.filter(\.isUploaded)
-        guard !shop.isEmpty, fields.unused.isEmpty, fields.photos == own + shop else { return }
+        guard !shop.isEmpty, !hasOwnOrder else { return }
         let details = Maggie.Product(name: product.details.name ?? fields.name, brand: product.details.brand ?? fields.brand, link: product.link)
         let choice = await PhotoChooser(files: files, choose: reader.choose).pick(from: shop.map(\.file), own: own.map(\.file), of: details).choice
-        guard !isClosed, fields.photos == own + shop else { return }
+        guard !isClosed, !hasOwnOrder else { return }
+        // Photos may have been added while Maggie was choosing. Nothing goes in front of the main one.
+        let added = fields.photos.filter(\.isUploaded)
+        let isOwnFirst = fields.photos.first?.isUploaded == true
         let sorted = shop.enumerated().map { index, photo in
             var photo = photo
             photo.hasBadge = choice.badges.contains(index)
             return photo
         }
-        fields.photos = own + choice.keep.map { sorted[$0] }
+        let kept = choice.keep.map { sorted[$0] }
+        fields.photos = isOwnFirst ? added + kept : kept + added
         fields.unused = sorted.indices.filter { !choice.keep.contains($0) }.map { sorted[$0] }
     }
 

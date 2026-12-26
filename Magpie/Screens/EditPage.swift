@@ -43,9 +43,9 @@ struct EditPage: View {
             previewed = next
             return true
         }
-        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image]) { result in
-            guard let url = try? result.get() else { return }
-            Task { await add(try? Data(contentsOf: url)) }
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+            guard let urls = try? result.get() else { return }
+            Task { await add(urls.map { (try? Data(contentsOf: $0)) ?? Data() }) }
         }
     }
 
@@ -59,10 +59,9 @@ struct EditPage: View {
         NSApp.keyWindow?.makeFirstResponder(nil)
     }
 
-    /// Shows the new one, which goes first.
-    private func add(_ data: Data?) async {
-        await draft.add(data ?? Data(), undo: undo)
-        previewed = nil
+    /// Shows the new photo large. The first in the row is still the main one.
+    private func add(_ images: [Data]) async {
+        if let added = await draft.add(images, undo: undo) { preview(added) }
     }
 
     private var pictures: some View {
@@ -102,8 +101,8 @@ struct EditPage: View {
         .padding(.bottom, Theme.Space.xxl + Theme.Space.xs)
         .background(Theme.Colors.imageArea)
         .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
-            guard let provider = providers.first else { return false }
-            Task { await add(await DroppedImage.data(from: provider)) }
+            guard !providers.isEmpty else { return false }
+            Task { await add(await DroppedImage.data(from: providers)) }
             return true
         }
     }
@@ -362,6 +361,13 @@ private struct PriceText: View {
 
 /// Reads what was dropped: a file from Finder, or an image dragged out of another app.
 enum DroppedImage {
+    /// In the order they were dropped. One that can't be read is empty.
+    static func data(from providers: [NSItemProvider]) async -> [Data] {
+        var images: [Data] = []
+        for provider in providers { images.append(await data(from: provider) ?? Data()) }
+        return images
+    }
+
     static func data(from provider: NSItemProvider) async -> Data? {
         if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             let url: URL? = await withCheckedContinuation { continuation in

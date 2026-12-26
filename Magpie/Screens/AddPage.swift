@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 struct AddPage: View {
     /// Called with a tidied link.
     let addLink: (String) -> Void
-    let addPhoto: (Data) -> Void
+    let addPhotos: ([Data]) -> Void
     @State private var text = ""
     @State private var message = ""
     @State private var isChoosingFile = false
@@ -46,12 +46,12 @@ struct AddPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(.rect)
         .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
-            guard let provider = providers.first else { return false }
-            Task { addPhoto(await DroppedImage.data(from: provider) ?? Data()) }
+            guard !providers.isEmpty else { return false }
+            Task { addPhotos(await DroppedImage.data(from: providers)) }
             return true
         }
-        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image]) { result in
-            if let url = try? result.get() { addPhoto((try? Data(contentsOf: url)) ?? Data()) }
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+            if let urls = try? result.get() { addPhotos(urls.map { (try? Data(contentsOf: $0)) ?? Data() }) }
         }
         .task { isFocused = true }
         .onChange(of: text) { message = "" }

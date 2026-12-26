@@ -60,7 +60,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
             draft.fields.notes = "Try them on"
             draft.startEditingPrice()
             draft.priceText = "40"
-            await draft.add(samplePNG())
+            await draft.add([samplePNG()])
             #expect(draft.hasChanges)
             // Save keeps a price that's still being typed.
             #expect(draft.save())
@@ -112,8 +112,8 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
     @Test func choosingRemovingAndCancelling() async throws {
         let item = try items(open())[0]
         let first = ItemDraft(item, files: files)
-        await first.add(samplePNG())
-        await first.add(samplePNG())
+        await first.add([samplePNG()])
+        await first.add([samplePNG()])
         #expect(first.save())
         let (main, other) = (item.orderedImages[0].originalFile, item.orderedImages[1].originalFile)
 
@@ -123,8 +123,8 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(item.orderedImages.map(\.originalFile) == [other, main])
 
         let cancelled = ItemDraft(item, files: files)
-        await cancelled.add(samplePNG())
-        let upload = try #require(cancelled.fields.photos.first?.file)
+        await cancelled.add([samplePNG()])
+        let upload = try #require(cancelled.fields.photos.last?.file)
         #expect(FileManager.default.fileExists(atPath: files.original(upload).path))
         cancelled.discard()
         #expect(!FileManager.default.fileExists(atPath: files.original(upload).path))
@@ -141,7 +141,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
     private func threePhotos() async throws -> (item: Item, names: [String: String]) {
         let item = try items(open())[0]
         let draft = ItemDraft(item, files: files)
-        for _ in 0..<3 { await draft.add(samplePNG()) }
+        for _ in 0..<3 { await draft.add([samplePNG()]) }
         #expect(draft.save() && item.imageChosen)
         return (item, Dictionary(uniqueKeysWithValues: zip(item.orderedImages.map(\.originalFile), ["a", "b", "c"])))
     }
@@ -231,7 +231,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
             let context = try open().mainContext
             let all = try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
             let draft = ItemDraft(all[0], files: files)
-            await draft.add(samplePNG())
+            await draft.add([samplePNG()])
             #expect(draft.save())
             let photo = all[0].orderedImages[0].originalFile
             context.insert(ItemLink(from: all[0], to: all[1], madeByMaggie: false))
@@ -250,7 +250,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
 
     @Test func aFileThatIsNotAnImageIsRefused() async throws {
         let draft = ItemDraft(try items(open())[0], files: files)
-        await draft.add(Data("<html>".utf8))
+        await draft.add([Data("<html>".utf8)])
         #expect(draft.fields.photos.isEmpty && !draft.message.isEmpty)
     }
 

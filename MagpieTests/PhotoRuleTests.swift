@@ -63,12 +63,36 @@ import Testing
         #expect(draft.save())
         let item = try #require(draft.item)
         let edit = ItemDraft(item, files: files)
-        await edit.add(samplePNG())
-        edit.remove(edit.fields.photos[1])
+        await edit.add([samplePNG()])
+        edit.remove(edit.fields.photos[3])
         edit.remove(edit.fields.photos[0])
         #expect(letters(edit.fields.photos) == "bc" && letters(edit.fields.unused) == "a")
         // The photo Vivian added is simply gone.
         #expect(edit.save() && item.images.count == 3 && item.unusedImages.map(\.sourceURL) == ["https://shop.example/a.png"])
+    }
+
+    @Test func addedPhotosGoLastAndStayInOrder() async throws {
+        let item = Item(position: 0, name: "Mug", category: "Home")
+        context.insert(item)
+        let first = ItemDraft(item, files: files)
+        // With no photos yet, the first becomes the main one.
+        let main = try #require(await first.add([samplePNG()]))
+        #expect(first.fields.photos.map(\.file) == [main] && first.save())
+        let edit = ItemDraft(item, files: files)
+        let last = await edit.add([samplePNG(width: 300, height: 300), Data(), samplePNG(width: 500, height: 500)])
+        #expect(edit.fields.photos.count == 3 && edit.fields.photos[0].file == main && edit.fields.photos[2].file == last)
+        #expect(files.load(edit.fields.photos[1].file, small: false)?.width == 300 && edit.message.hasPrefix("One of"))
+        #expect(edit.save() && item.orderedImages[0].originalFile == main && item.orderedImages[2].originalFile == last)
+    }
+
+    @Test func aPhotoAddedWhileThePageIsReadKeepsItsPlace() async throws {
+        let choose: ShopReader.Choose = { photos, _ in .success(Maggie.PhotoChoice(keep: Array(photos.indices))) }
+        let draft = ItemDraft(newIn: context, link: "https://shop.example/towel", files: files)
+        await draft.add([samplePNG(width: 300, height: 300)])
+        let mine = draft.fields.photos[0].file
+        draft.startReading(with: reader(choose))
+        await draft.finishReading()
+        #expect(draft.fields.photos.first?.file == mine)
     }
 
     @Test func withoutClaudeTheMacDropsRepeats() async {

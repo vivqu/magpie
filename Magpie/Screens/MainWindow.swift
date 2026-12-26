@@ -35,7 +35,7 @@ struct MainWindow: View {
                     ItemPage(item: openItem, goBack: { self.openItem = nil }, edit: { draft = ItemDraft(openItem) })
                         .id(openItem.persistentModelID)
                 } else if screen == .add {
-                    AddPage(addLink: { add(link: $0) }, addPhoto: { photo in Task { await add(photo: photo) } })
+                    AddPage(addLink: { add(link: $0) }, addPhotos: { photos in Task { await add(photos: photos) } })
                 }
             }
         }
@@ -70,10 +70,10 @@ struct MainWindow: View {
         draft = new
     }
 
-    private func add(photo: Data) async {
+    private func add(photos: [Data]) async {
         let new = ItemDraft(newIn: context)
         draft = new
-        await new.add(photo)
+        await new.add(photos)
     }
 
     /// After Save or Cancel. A new item that was saved opens on its own page.
