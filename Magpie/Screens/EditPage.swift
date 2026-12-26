@@ -157,9 +157,7 @@ struct EditPage: View {
         }
         row("Price") { waiting(.price, width: 80) { priceRow } }
         row("Type") { waiting(.type, width: 140) { typeRow } }
-        row("Recommended by") {
-            field("A friend, or paste a link to the post", $draft.fields.recommendedBy, name: "Recommended by")
-        }
+        recommendedRow
         row("Description") {
             waiting(.details, width: 260) { field("Optional", $draft.fields.details, name: "Description", lines: 1...8) }
         }
@@ -187,14 +185,18 @@ struct EditPage: View {
             row("Price") { priceRow }
             row("Type") { typeRow }
             row("Link") { field("Paste a link", $draft.fields.url, name: "Link") }
-            row("Recommended by") {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    field("A friend, a newsletter, anyone", $draft.fields.recommendedBy, name: "Recommended by")
-                    field("Link to the post", $draft.fields.recommendedByURL)
-                }
-            }
+            recommendedRow
             row("Description") { field("What it is", $draft.fields.details, name: "Description", lines: 1...8) }
             row("Notes") { field("Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8) }
+        }
+    }
+
+    private var recommendedRow: some View {
+        row("Recommended by") {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                field("A friend, a newsletter, anyone", $draft.fields.recommendedBy, name: "Recommended by")
+                field("Link to the post", $draft.fields.recommendedByURL)
+            }
         }
     }
 

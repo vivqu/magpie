@@ -124,6 +124,25 @@ import Testing
         #expect(ItemSearch.matches("cookbook", in: items + [book], leavingOut: []).map(\.name) == ["Korean Home Cooking"])
     }
 
+    @Test func aLinkCanBeTurnedOffAndOnAgain() throws {
+        items[2].relate(to: items[0])
+        items[2].relate(to: items[3])
+        try context.save()
+        let draft = ItemDraft(items[2])
+        draft.toggleRelated(items[0])
+        #expect(draft.fields.related.map(\.name) == ["Eole hoops"] && draft.hasChanges)
+        draft.toggleRelated(items[0])
+        #expect(draft.fields.related.map(\.name) == ["Boots", "Eole hoops"] && !draft.hasChanges)
+        // Nothing is stored until Save, and Cancel leaves the links alone.
+        draft.toggleRelated(items[3])
+        #expect(items[2].related.count == 2)
+        draft.discard()
+        #expect(items[2].related.count == 2)
+        let saved = ItemDraft(items[2])
+        saved.toggleRelated(items[3])
+        #expect(saved.save() && items[2].related.map(\.name) == ["Boots"])
+    }
+
     @Test func arrowKeysKeepTheMatchInTheBox() {
         #expect(MatchList.height == 208)
         #expect(MatchList.offset(showing: 0, from: 0) == nil && MatchList.offset(showing: 3, from: 0) == nil)

@@ -50,7 +50,9 @@ import Testing
     @Test func aLinkBecomesASavedItem() async throws {
         let draft = await draft(reader())
         #expect(draft.message.isEmpty && !draft.isReading && draft.canSave)
-        draft.fields.recommendedBy = "https://example.com/post"
+        // What's typed stays in its own line.
+        draft.fields.recommendedBy = "Best towels example.com/towels"
+        draft.fields.recommendedByURL = "https://example.com/post"
         #expect(draft.save())
         let item = try #require(draft.item)
         #expect(item.name == "Boots" && item.brand == "Jo" && item.category == "Shoes" && item.type == "Boots")
@@ -58,7 +60,7 @@ import Testing
         #expect(item.price?.usd == Decimal(string: "312.99") && item.price?.rateDay == "2026-12-24")
         #expect(item.price?.originalAmount == 245 && item.price?.originalCurrency == "GBP" && item.price?.isEnteredByHand == false)
         #expect(item.orderedImages.map(\.sourceURL) == ["https://shop.example/a.png", "https://shop.example/b.png"])
-        #expect(item.recommendedBy.isEmpty && item.recommendedByURL == "https://example.com/post")
+        #expect(item.recommendedBy == "Best towels example.com/towels" && item.recommendedByURL == "https://example.com/post")
         #expect(try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)])).first === item)
     }
 

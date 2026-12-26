@@ -114,6 +114,17 @@ final class ItemDraft {
 
     var hasChanges: Bool { fields != original || (isEditingPrice && typedPrice != .some(fields.price)) }
 
+    // MARK: Related items
+
+    /// Links an item, or takes the link away again. They stay in the collection's order, so on and off again is no change.
+    func toggleRelated(_ item: Item) {
+        if fields.related.contains(where: { $0.isSame(as: item) }) {
+            fields.related.removeAll { $0.isSame(as: item) }
+        } else {
+            fields.related = (fields.related + [item]).sorted { $0.position < $1.position }
+        }
+    }
+
     // MARK: Price
 
     func startEditingPrice() {
@@ -356,13 +367,14 @@ final class ItemDraft {
 
     /// Shows what's already saved. The shop's page and Claude aren't needed for it.
     private func show(_ saved: Item) {
-        let (notes, recommendedBy) = (fields.notes, fields.recommendedBy)
+        let (notes, recommendedBy, recommendedByURL) = (fields.notes, fields.recommendedBy, fields.recommendedByURL)
         let own = fields.photos.filter(\.isUploaded)
         fields = Self.fields(of: saved)
         original = fields
         fields.photos += own
         if !notes.isEmpty { fields.notes = notes }
         if !recommendedBy.isEmpty { fields.recommendedBy = recommendedBy }
+        if !recommendedByURL.isEmpty { fields.recommendedByURL = recommendedByURL }
         filledPrice = (fields.price, saved.price?.isEnteredByHand ?? true)
         duplicate = saved
         waiting = []
@@ -419,10 +431,6 @@ final class ItemDraft {
         item.url = url
         item.recommendedBy = trimmed(fields.recommendedBy)
         item.recommendedByURL = recommendedByURL
-        if isNew, recommendedByURL == nil, let link = Self.link(in: item.recommendedBy) {
-            // The new item form has one field for either.
-            (item.recommendedBy, item.recommendedByURL) = ("", link)
-        }
         item.details = trimmed(fields.details)
         item.notes = trimmed(fields.notes)
         savePrice(of: item, in: context)
@@ -462,12 +470,6 @@ final class ItemDraft {
         reading?.cancel()
         waiting = []
         undoManagers.forEach { $0.removeAllActions(withTarget: self) }
-    }
-
-    /// "https://…" or "instagram.com/p/…", but not "Maya" or "mum".
-    private static func link(in text: String) -> String? {
-        guard !text.contains(" "), text.contains("://") || text.contains(/^[^\/]+\.[a-z]{2,}\//.ignoresCase()) else { return nil }
-        return WebLink.tidy(text)
     }
 
     private func fail(_ text: String) -> Bool {

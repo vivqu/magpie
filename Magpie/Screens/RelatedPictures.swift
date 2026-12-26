@@ -114,29 +114,35 @@ private struct RelatedRow: View {
     }
 }
 
-/// The Related items row in the form: a field that finds items, its matches in a box that never changes size,
-/// and the linked items under that, so linking one doesn't move the field.
+/// The Related items row in the form: a field that finds items, over a box that never changes size. The box lists the
+/// matches, or the linked items while nothing is typed. Choosing one turns its link on or off, and it stays in the list.
 struct RelatedField: View {
     let draft: ItemDraft
     let items: [Item]
     /// Told when the field gets the keyboard, so the form can bring the matches into view.
     let started: () -> Void
     @State private var text = ""
-    @State private var highlighted = 0
+    /// Nil until something is typed or pointed at, so Return in an empty field does nothing.
+    @State private var highlighted: Int?
+    /// What was linked when the search was last cleared. One that's turned off stays listed, to be turned back on.
+    @State private var listed: [Item] = []
     @State private var place = ScrollPosition()
     @State private var offset: CGFloat = 0
     /// Where the pointer was when an arrow key was pressed. Rows sliding under a still pointer don't take the highlight.
     @State private var pointer: CGPoint?
     @FocusState private var isFocused: Bool
 
+    private var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
+    private var linked: [Item] { listed + draft.fields.related.filter { new in !listed.contains { $0.isSame(as: new) } } }
+
     var body: some View {
-        let matches = ItemSearch.matches(text, in: items, leavingOut: draft.fields.related + [draft.item])
+        let matches = isBlank ? linked : ItemSearch.matches(text, in: items, leavingOut: [draft.item])
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             TextField("Related items", text: $text, prompt: Text("Search your items").foregroundStyle(Theme.Colors.inkSoft))
                 .textFieldStyle(.plain)
                 .labelsHidden()
                 .focused($isFocused)
-                .onSubmit { if matches.indices.contains(highlighted) { add(matches[highlighted], from: matches) } }
+                .onSubmit { if let highlighted, matches.indices.contains(highlighted) { toggle(matches[highlighted]) } }
                 .onKeyPress(.downArrow) { move(1, in: matches) }
                 .onKeyPress(.upArrow) { move(-1, in: matches) }
                 .onKeyPress(.escape) {
@@ -145,26 +151,27 @@ struct RelatedField: View {
                     return .handled
                 }
                 .onChange(of: text) {
-                    highlighted = 0
+                    highlighted = isBlank ? nil : 0
+                    listed = draft.fields.related
                     place.scrollTo(edge: .top)
                 }
                 .onChange(of: isFocused) { if isFocused { started() } }
             box(matches)
-            ForEach(draft.fields.related, id: \.persistentModelID) { item in chosen(item) }
         }
+        .onAppear { listed = draft.fields.related }
     }
 
     private func box(_ matches: [Item]) -> some View {
         Group {
             if matches.isEmpty {
-                Text(text.allSatisfy(\.isWhitespace) ? "Search by name, brand or type" : "Nothing matches")
+                Text(isBlank ? "Search by name, brand or type" : "Nothing matches")
                     .font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(matches.enumerated()), id: \.element.persistentModelID) { index, item in
-                            Button { add(item, from: matches) } label: { match(item, isHighlighted: index == highlighted) }
+                            Button { toggle(item) } label: { match(item, isHighlighted: index == highlighted) }
                                 .quiet(outlineInside: true)
                                 .onHover { if $0, NSEvent.mouseLocation != pointer { highlighted = index } }
                         }
@@ -197,39 +204,21 @@ struct RelatedField: View {
     private func move(_ step: Int, in matches: [Item]) -> KeyPress.Result {
         guard !matches.isEmpty else { return .ignored }
         pointer = NSEvent.mouseLocation
-        highlighted = min(max(highlighted + step, 0), matches.count - 1)
-        if let offset = MatchList.offset(showing: highlighted, from: offset) { place.scrollTo(y: offset) }
+        let next = min(max((highlighted ?? -1) + step, 0), matches.count - 1)
+        highlighted = next
+        if let offset = MatchList.offset(showing: next, from: offset) { place.scrollTo(y: offset) }
         return .handled
     }
 
-    /// The search stays, so several can be added in a row.
-    private func add(_ item: Item, from matches: [Item]) {
-        draft.fields.related.append(item)
-        highlighted = max(0, min(highlighted, matches.count - 2))
+    /// The search stays, so several can be linked in a row.
+    private func toggle(_ item: Item) {
+        draft.toggleRelated(item)
         isFocused = true
     }
 
-    private func chosen(_ item: Item) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Text(item.name)
-            Spacer(minLength: 0)
-            Text(item.brand).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
-            Button { draft.fields.related.removeAll { $0.isSame(as: item) } } label: {
-                Image(systemName: "xmark").font(Theme.Fonts.removeIcon)
-                    .frame(width: Theme.Size.removeArea, height: Theme.Size.removeArea)
-                    .contentShape(.rect)
-            }
-            .quiet()
-            .help("Remove the link")
-            .accessibilityLabel("Remove \(item.name)")
-            // The click area is taller than the text, and the row shouldn't grow for it.
-            .padding(.vertical, -Theme.Space.xs)
-        }
-        .lineLimit(1)
-    }
-
     private func match(_ item: Item, isHighlighted: Bool) -> some View {
-        HStack(spacing: Theme.Space.m) {
+        let isLinked = draft.fields.related.contains { $0.isSame(as: item) }
+        return HStack(spacing: Theme.Space.m) {
             Group {
                 if let file = item.orderedImages.first?.shownFile { StoredImage(file: file) } else { MissingImage() }
             }
@@ -237,6 +226,8 @@ struct RelatedField: View {
             Text(item.name)
             Spacer(minLength: 0)
             Text(item.brand).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+            // Its space is always there, so nothing shifts.
+            Image(systemName: "checkmark").font(Theme.Fonts.chevronIcon).opacity(isLinked ? 1 : 0)
         }
         .lineLimit(1)
         .padding(.leading, Theme.Space.s)
@@ -244,7 +235,9 @@ struct RelatedField: View {
         .frame(height: Theme.Size.formRow)
         .background(isHighlighted ? Theme.Colors.imageArea : Theme.Colors.paper)
         .contentShape(.rect)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([item.name, item.brand].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityValue(isLinked ? "Linked" : "Not linked")
     }
 }
 
