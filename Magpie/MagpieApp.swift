@@ -12,6 +12,7 @@ struct MagpieApp: App {
                 if let container = startup.container {
                     MainWindow(progress: startup.opened)
                         .modelContainer(container)
+                        .accessibilityHidden(!startup.isReady)
                         .toolbarVisibility(startup.isReady ? .automatic : .hidden, for: .windowToolbar)
                         .task { await startup.fetchPhotos() }
                         .task { await startup.convertPrices() }

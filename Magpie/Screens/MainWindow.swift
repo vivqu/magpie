@@ -19,14 +19,15 @@ struct MainWindow: View {
     @State private var deleteProblem: String?
 
     private var isAllShowing: Bool { screen == .all && openItem == nil }
+    private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
 
     var body: some View {
         VStack(spacing: 0) {
             (isAllShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
             ZStack {
                 // Stays in place under an open item, so going back keeps the filters and the scroll position.
-                ExploreScreen(open: { openItem = $0 }, progress: progress).showing(screen == .explore && openItem == nil && draft == nil)
-                if hasOpenedAll { AllScreen { openItem = $0 }.showing(isAllShowing && draft == nil) }
+                ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
+                if hasOpenedAll { AllScreen(isShowing: isAllShowing && draft == nil) { openItem = $0 }.showing(isAllShowing && draft == nil) }
                 if let draft {
                     EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                         .id(ObjectIdentifier(draft))

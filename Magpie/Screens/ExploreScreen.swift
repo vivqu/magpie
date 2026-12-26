@@ -86,6 +86,8 @@ struct WallTile: Equatable, Identifiable, Sendable {
 
 /// A wall of photos from the collection. Items without a photo are only on All.
 struct ExploreScreen: View {
+    /// False while another screen is in front. The wall keeps its place, and VoiceOver skips it.
+    var isShowing = true
     let open: (Item) -> Void
     /// Told how much of the first view has loaded, from 0 to 1.
     var progress: (Double) -> Void = { _ in }
@@ -104,7 +106,7 @@ struct ExploreScreen: View {
             if tiles?.isEmpty == true {
                 PlaceholderScreen(text: "Nothing here yet")
             } else {
-                ScrollView { wall(height: proxy.size.height) }
+                ScrollView { wall(height: proxy.size.height).accessibilityHidden(!isShowing) }
                     .onScrollGeometryChange(for: Int.self) { Int(max(0, $0.visibleRect.minY) / Self.step) } action: { visible = $1 }
             }
             Color.clear

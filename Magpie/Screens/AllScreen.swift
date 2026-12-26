@@ -30,9 +30,12 @@ struct AllScreen: View {
     @Query(sort: \Item.position) private var items: [Item]
     @State private var filter: ItemFilter
 
+    /// False while another screen is in front, so VoiceOver skips this one.
+    private let isShowing: Bool
     private let open: (Item) -> Void
 
-    init(filter: ItemFilter = ItemFilter(), open: @escaping (Item) -> Void = { _ in }) {
+    init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, open: @escaping (Item) -> Void = { _ in }) {
+        self.isShowing = isShowing
         self.open = open
         _filter = State(initialValue: filter)
     }
@@ -40,11 +43,16 @@ struct AllScreen: View {
     var body: some View {
         let shown = filter.apply(to: items)
         VStack(spacing: 0) {
-            FilterBar(filter: $filter, categories: Set(items.map(\.category)).subtracting([""]).sorted())
+            // Menus stay reachable by VoiceOver even when hidden, so they're only here while All is.
+            if isShowing {
+                FilterBar(filter: $filter, categories: Set(items.map(\.category)).subtracting([""]).sorted())
+            } else {
+                Color.clear.frame(height: Theme.Size.filterBar)
+            }
             if shown.isEmpty {
                 PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
             } else {
-                ItemGrid(items: shown, open: open)
+                ItemGrid(items: shown, isShowing: isShowing, open: open)
                     // A new set of results starts from the top.
                     .id(filter)
             }
@@ -135,6 +143,7 @@ extension FilterMenu where More == EmptyView {
 
 private struct ItemGrid: View {
     let items: [Item]
+    let isShowing: Bool
     let open: (Item) -> Void
 
     var body: some View {
@@ -153,6 +162,7 @@ private struct ItemGrid: View {
                             }
                     }
                 }
+                .accessibilityHidden(!isShowing)
             }
         }
     }

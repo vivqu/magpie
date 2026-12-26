@@ -25,7 +25,7 @@ nonisolated enum LoadingPhotos {
 /// A small magpie in front of saved items. It's only there while the app is loading.
 struct LoadingScreen: View {
     enum Motion: String {
-        /// Both columns fade in and drift upward together.
+        /// Both columns fade in while they scroll slowly upward.
         case columns
         /// Each item fades in as loading reaches it.
         case items
@@ -39,6 +39,7 @@ struct LoadingScreen: View {
     var motion = Motion.chosen
     @State private var files = LoadingPhotos.saved()
     @State private var hasAppeared = false
+    @State private var hasScrolled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let heights: [[CGFloat]] = [[160, 112, 146], [118, 172, 128]]
@@ -52,12 +53,14 @@ struct LoadingScreen: View {
                     column(0)
                     column(1)
                 }
+                // Photos that arrive while it's moving stay inside their tiles.
+                .geometryGroup()
                 .offset(y: drift)
                 .opacity(motion == .columns && !reduceMotion && !hasAppeared ? 0 : 1)
                 if let bird = Self.bird {
                     Image(nsImage: bird).resizable().scaledToFit()
                         .frame(height: Theme.Size.loadingBird)
-                        .offset(x: 96, y: 354)
+                        .offset(x: 96, y: 347)
                 }
             }
             .frame(width: Theme.Size.loadingTile * 2 + Theme.Space.m, height: 442, alignment: .topLeading)
@@ -65,6 +68,7 @@ struct LoadingScreen: View {
         .ignoresSafeArea()
         .onAppear {
             withAnimation(.easeOut(duration: 0.6)) { hasAppeared = true }
+            withAnimation(.linear(duration: 6)) { hasScrolled = true }
         }
         .accessibilityElement()
         .accessibilityLabel("Opening your collection")
@@ -72,7 +76,7 @@ struct LoadingScreen: View {
 
     private var drift: CGFloat {
         guard motion == .columns, !reduceMotion else { return 0 }
-        return hasAppeared ? 0 : Theme.Space.form
+        return hasScrolled ? -Theme.Space.section : Theme.Space.form
     }
 
     private func column(_ side: Int) -> some View {
