@@ -31,13 +31,13 @@ struct SettingsWindow: View {
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
             heading("API Keys")
-            RowLine()
+            RowLine().overlay(alignment: .topTrailing) { WalkingMagpie() }
             KeyRow(name: "Claude API key", store: .claudeKey, note: "Kept in your Mac’s Keychain. It’s only used to contact Claude.") {
                 await ClaudeKeyCheck.check($0).message
             }
             RowLine()
             KeyRow(name: "OpenAI API key", store: .openAIKey,
-                   note: "Kept in your Mac’s Keychain. Only used to remove photo backgrounds, when you click the sparkle.", isForSparkle: true) {
+                   note: "Kept in your Mac’s Keychain. Only used to remove photo backgrounds and create cover photos, when you click.", isForSparkle: true) {
                 await OpenAIKeyCheck.message(for: $0)
             }
             RowLine()

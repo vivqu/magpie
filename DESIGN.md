@@ -99,4 +99,4 @@ Sentence case everywhere. Prices use tabular figures in columns.
 - Do ask only for what the app can't work out.
 - Do keep the same header on every screen. Don't add a sidebar.
 - Don't show category sections on Explore.
-- Don't add hand-drawn marks. The magpie is the only drawing, and it appears on the loading screen and the first add page. Only its eye appears on Explore, while the wall is pulled down.
+- Don't add hand-drawn marks. The magpie is the only drawing, and it appears on the loading screen and the first add page. A small one walks along the line under "API Keys" in Settings, and only its eye appears on Explore, while the wall is pulled down.

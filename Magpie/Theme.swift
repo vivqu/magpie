@@ -112,6 +112,9 @@ enum Theme {
         /// Room for the Settings window's title bar and a little space around it.
         static let settingsTitleBar: CGFloat = 60
         static let settingsWidth: CGFloat = 660
+        /// The magpie on the line in Settings, and how far it can go.
+        static let walkingBird: CGFloat = 46
+        static let walkingRoom: CGFloat = 260
         static let settingsLabel: CGFloat = 150
     }
 }
