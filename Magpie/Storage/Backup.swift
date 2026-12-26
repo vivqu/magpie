@@ -95,7 +95,7 @@ enum Backup {
     private static func missing(in context: ModelContext, photosIn folder: URL) throws -> Set<String> {
         let photos = try context.fetch(FetchDescriptor<ItemImage>(predicate: #Predicate { !$0.isUnused }))
         let folder = folder.appending(path: images)
-        return Set(photos.flatMap { [$0.originalFile, $0.cutoutFile].compactMap { $0 } }.filter { !FileManager.default.fileExists(atPath: folder.appending(path: $0).path) })
+        return Set(photos.flatMap(\.allFiles).filter { !FileManager.default.fileExists(atPath: folder.appending(path: $0).path) })
     }
 
     /// Opening a database can change its files, so a copy is opened.
@@ -105,7 +105,7 @@ enum Backup {
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: folder) }
         try copyStoreFiles(from: backup, to: folder)
-        let schema = Schema(versionedSchema: SchemaV5.self)
+        let schema = Schema(versionedSchema: SchemaV6.self)
         let container = try ModelContainer(for: schema, migrationPlan: MigrationPlan.self,
                                            configurations: ModelConfiguration(schema: schema, url: folder.appending(path: store)))
         return try withExtendedLifetime(container) { try read(ModelContext(container)) }

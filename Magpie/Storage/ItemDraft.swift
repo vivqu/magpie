@@ -14,7 +14,7 @@ final class ItemDraft {
         /// The photo without its background, when there is one.
         var cutout: String?
         var showsOriginal = false
-        /// What it was before its background was removed here, until the item is saved. At most one.
+        /// What it was before its background was removed with the sparkle. At most one, kept as long as the photo is.
         var earlier: [Photo] = []
         var id: String { file }
         /// The file to show.
@@ -92,7 +92,7 @@ final class ItemDraft {
         isNew = false
         context = item.modelContext
         self.files = files
-        let fields = Self.fields(of: item)
+        let fields = Self.fields(of: item, files: files)
         self.fields = fields
         original = fields
     }
@@ -108,10 +108,11 @@ final class ItemDraft {
         original = fields
     }
 
-    private static func fields(of item: Item) -> Fields {
+    private static func fields(of item: Item, files: ImageFiles) -> Fields {
         func photo(_ image: ItemImage) -> Photo {
-            Photo(file: image.originalFile, source: image.sourceURL, isUploaded: image.isUploaded, hasBadge: image.hasBadge,
-                  cutout: image.cutoutFile, showsOriginal: image.showsOriginal)
+            let kept = image.keptFile.flatMap { files.exists($0) ? Photo(file: $0, source: image.keptSourceURL, isUploaded: image.keptIsUploaded, hasBadge: image.hasBadge) : nil }
+            return Photo(file: image.originalFile, source: image.sourceURL, isUploaded: image.isUploaded, hasBadge: image.hasBadge,
+                  cutout: image.cutoutFile, showsOriginal: image.showsOriginal, earlier: kept.map { [$0] } ?? [])
         }
         return Fields(
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
@@ -243,7 +244,7 @@ final class ItemDraft {
 
     func isRemovingBackground(of photo: Photo) -> Bool { cleaning[photo.id] != nil }
 
-    /// Sends one photo to OpenAI, and puts what comes back in its place. The photo as it was is kept until the item is saved.
+    /// Sends one photo to OpenAI, and puts what comes back in its place. The photo as it was is kept.
     /// The task gives the new file, or nil when the photo stays as it is.
     @discardableResult
     func removeBackground(of photo: Photo, undo: UndoManager? = nil, with cleaner: PhotoCleaner = .live) -> Task<String?, Never>? {
@@ -443,7 +444,7 @@ final class ItemDraft {
         let own = fields.photos.filter(\.isUploaded)
         let link = fields.url == original.url ? nil : fields.url
         let related = fields.related
-        fields = Self.fields(of: saved)
+        fields = Self.fields(of: saved, files: files)
         original = fields
         fields.photos += own
         if !notes.isEmpty { fields.notes = notes }
@@ -479,15 +480,24 @@ final class ItemDraft {
 
         guard let context else { return fail("Couldn’t save. The item is no longer in your collection.") }
         var newPhotos: [Photo] = []
+        /// The originals of new cutouts, by the cutout's file.
+        var originals: [String: String] = [:]
         do {
-            // Saving a second copy of an item gives it photo files of its own.
-            newPhotos = try fields.photos.filter { isNew || newFiles.contains($0.file) }.map { photo in
+            // Saving a second copy of an item gives it photo files of its own. So does putting back an original.
+            let saved = isNew ? [] : Set(original.photos.map(\.file))
+            newPhotos = try fields.photos.filter { !saved.contains($0.file) }.map { photo in
                 guard !newFiles.contains(photo.file) else { return photo }
-                var copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded)
+                var copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded, earlier: photo.earlier)
                 copy.hasBadge = photo.hasBadge
                 newFiles.insert(copy.file)
                 fields.photos = fields.photos.map { $0 == photo ? copy : $0 }
                 return copy
+            }
+            for photo in newPhotos {
+                guard let earlier = photo.earlier.first else { continue }
+                let name = try files.copy(earlier.file, toOriginals: true)
+                newFiles.insert(name)
+                originals[photo.file] = name
             }
         } catch {
             return fail("Couldn’t save the photos. \(error.localizedDescription)")
@@ -517,7 +527,7 @@ final class ItemDraft {
         let before = isNew ? [] : original.related
         fields.related.filter { new in !before.contains { $0.isSame(as: new) } }.forEach(item.relate)
         before.filter { old in !fields.related.contains { $0.isSame(as: old) } }.forEach(item.unrelate)
-        let removed = savePhotos(of: item, adding: newPhotos, in: context)
+        let removed = savePhotos(of: item, adding: newPhotos, originals: originals, in: context)
 
         do {
             try context.save()
@@ -528,7 +538,7 @@ final class ItemDraft {
         fields.unused = []
         original = fields
         // Files go only once the change is safely stored.
-        let kept = Set(fields.photos.map(\.file))
+        let kept = Set(fields.photos.map(\.file)).union(originals.values)
         removed.union(newFiles.subtracting(kept)).forEach(files.delete)
         newFiles = []
         close()
@@ -569,20 +579,24 @@ final class ItemDraft {
         item.price = fields.price.map { Price($0, isEnteredByHand: true) }
     }
 
-    private func savePhotos(of item: Item, adding newPhotos: [Photo], in context: ModelContext) -> Set<String> {
+    private func savePhotos(of item: Item, adding newPhotos: [Photo], originals: [String: String], in context: ModelContext) -> Set<String> {
         guard isNew || PhotoSet(fields) != PhotoSet(original) else { return [] }
         let kept = Set(fields.photos.map(\.file))
         // A second copy leaves the first one's photos alone.
         let removed = isNew ? [] : Set(original.photos.map(\.file)).subtracting(kept)
         var gone = removed
         for image in item.images where removed.contains(image.originalFile) {
-            if let cutout = image.cutoutFile { gone.insert(cutout) }
+            gone.formUnion(image.allFiles)
             item.images.removeAll { $0 === image }
             context.delete(image)
         }
         for photo in newPhotos {
-            item.images.append(ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count, isGenerated: !photo.earlier.isEmpty,
-                                         isUploaded: photo.isUploaded, hasBadge: photo.hasBadge))
+            let image = ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count, isGenerated: !photo.earlier.isEmpty,
+                                  isUploaded: photo.isUploaded, hasBadge: photo.hasBadge)
+            if let earlier = photo.earlier.first, let kept = originals[photo.file] {
+                (image.keptFile, image.keptSourceURL, image.keptIsUploaded) = (kept, earlier.source, earlier.isUploaded)
+            }
+            item.images.append(image)
         }
         let places = Dictionary(fields.photos.enumerated().map { ($1.file, $0) }, uniquingKeysWith: { first, _ in first })
         for image in item.images {

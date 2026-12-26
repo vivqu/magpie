@@ -2,15 +2,15 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-typealias Item = SchemaV5.Item
-typealias Price = SchemaV5.Price
-typealias ItemImage = SchemaV5.ItemImage
-typealias ItemLink = SchemaV5.ItemLink
-typealias CatalogImport = SchemaV5.CatalogImport
+typealias Item = SchemaV6.Item
+typealias Price = SchemaV6.Price
+typealias ItemImage = SchemaV6.ItemImage
+typealias ItemLink = SchemaV6.ItemLink
+typealias CatalogImport = SchemaV6.CatalogImport
 
 /// The current shape of the stored data. Once a version is in use, a change gets a new version and a step in MigrationPlan.
-enum SchemaV5: VersionedSchema {
-    static let versionIdentifier = Schema.Version(5, 0, 0)
+enum SchemaV6: VersionedSchema {
+    static let versionIdentifier = Schema.Version(6, 0, 0)
     static let models: [any PersistentModel.Type] = [
         Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
     ]
@@ -124,7 +124,15 @@ enum SchemaV5: VersionedSchema {
         var cutoutChecked: Bool = false
         /// True when Vivian prefers the photo as it came.
         var showsOriginal: Bool = false
+        /// The photo as it was before the sparkle removed its background, in Images/Originals. It's never shown as a
+        /// photo of the item, only put back in Edit.
+        var keptFile: String?
+        var keptSourceURL: String?
+        var keptIsUploaded: Bool = false
         var item: Item?
+
+        /// Every file that belongs to this photo.
+        var allFiles: [String] { [originalFile, cutoutFile, keptFile].compactMap { $0 } }
 
         /// The file to show: the cutout, unless there isn't one or Vivian prefers the original.
         var shownFile: String { showsOriginal ? originalFile : cutoutFile ?? originalFile }
@@ -177,7 +185,7 @@ extension Item {
     /// Removes the item with its price, links and photos. Backups aren't touched.
     func delete(files: ImageFiles = .shared) throws {
         guard let context = modelContext else { return }
-        let photos = images.flatMap { [$0.originalFile, $0.cutoutFile].compactMap { $0 } }
+        let photos = images.flatMap(\.allFiles)
         context.delete(self)
         do {
             try context.save()
@@ -191,11 +199,12 @@ extension Item {
 }
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self]
+    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self]
     static let stages: [MigrationStage] = [
         .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
         .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
         .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
         .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
+        .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self),
     ]
 }

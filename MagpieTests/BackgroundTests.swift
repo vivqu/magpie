@@ -46,7 +46,7 @@ import UniformTypeIdentifiers
 
     private func names(_ item: Item) -> [String] { item.orderedImages.map(\.originalFile) }
 
-    @Test func aCutoutTakesThePhotosPlaceAndSavingDropsTheOriginal() async throws {
+    @Test func aCutoutTakesThePhotosPlaceAndSavingKeepsTheOriginalApart() async throws {
         let item = try await savedItem()
         let before = names(item)
         let draft = ItemDraft(item, files: files)
@@ -55,6 +55,122 @@ import UniformTypeIdentifiers
         #expect(names(item) == before && files.exists(before[0]))
         #expect(draft.save())
         #expect(names(item) == [made, before[1]] && files.exists(made) && !files.exists(before[0]))
+        let kept = try #require(item.orderedImages[0].keptFile)
+        #expect(kept.hasPrefix("Originals/") && files.exists(kept) && files.load(kept, small: true) != nil && item.orderedImages[1].keptFile == nil)
+        #expect(try allFiles() == Set([made, before[1], kept]))
+    }
+
+    /// Every photo in the folder, without the small copies.
+    private func allFiles() throws -> Set<String> {
+        func names(_ path: String) -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: files.folder.appending(path: path).path)) ?? [] }
+        let all = names("").filter { !["Small", "Originals"].contains($0) } + names("Originals").map { "Originals/" + $0 }
+        let small = names("Small").filter { $0 != "Originals" } + names("Small/Originals").map { "Originals/" + $0 }
+        #expect(Set(all) == Set(small))
+        return Set(all)
+    }
+
+    private func saveCutout(of item: Item, _ index: Int = 0) async throws {
+        let draft = ItemDraft(item, files: files)
+        _ = try #require(await draft.removeBackground(of: draft.fields.photos[index], with: works)?.value)
+        #expect(draft.save())
+    }
+
+    @Test func anOriginalCanBePutBackLater() async throws {
+        let item = try await savedItem()
+        item.orderedImages[0].sourceURL = "https://shop.example/bag.jpg"
+        item.orderedImages[0].isUploaded = false
+        let data = try Data(contentsOf: files.original(names(item)[0]))
+        try await saveCutout(of: item)
+        let (cutout, other) = (names(item)[0], names(item)[1])
+        let kept = try #require(item.orderedImages[0].keptFile)
+
+        // Cancelling leaves the cutout, and its original.
+        var draft = ItemDraft(item, files: files)
+        #expect(!draft.hasChanges && draft.fields.photos[0].earlier.map(\.file) == [kept] && draft.fields.photos[1].earlier.isEmpty)
+        draft.bringBack(draft.fields.photos[0])
+        #expect(draft.hasChanges && draft.fields.photos[0].earlier.isEmpty)
+        draft.discard()
+        #expect(names(item) == [cutout, other] && files.exists(cutout) && files.exists(kept))
+
+        // Other changes leave them too.
+        draft = ItemDraft(item, files: files)
+        draft.move(draft.fields.photos[0], to: 1)
+        #expect(draft.save() && names(item) == [other, cutout] && item.orderedImages[1].keptFile == kept)
+
+        draft = ItemDraft(item, files: files)
+        draft.bringBack(draft.fields.photos[1])
+        #expect(draft.save())
+        let back = item.orderedImages[1]
+        #expect(names(item) == [other, back.originalFile] && !back.originalFile.contains("/") && back.keptFile == nil && !back.isGenerated)
+        #expect(back.sourceURL == "https://shop.example/bag.jpg" && !back.isUploaded)
+        #expect(try Data(contentsOf: files.original(back.originalFile)) == data)
+        #expect(try allFiles() == Set([other, back.originalFile]))
+    }
+
+    @Test func anOriginalSurvivesGoingBackAndForthInOneEdit() async throws {
+        let item = try await savedItem()
+        let data = try Data(contentsOf: files.original(names(item)[0]))
+        try await saveCutout(of: item)
+        let draft = ItemDraft(item, files: files)
+        draft.bringBack(draft.fields.photos[0])
+        _ = try #require(await draft.removeBackground(of: draft.fields.photos[0], with: works)?.value)
+        #expect(draft.save())
+        let kept = try #require(item.orderedImages[0].keptFile)
+        #expect(try Data(contentsOf: files.original(kept)) == data && allFiles() == Set(names(item) + [kept]))
+    }
+
+    @Test func removingThePhotoOrTheItemRemovesTheOriginal() async throws {
+        let item = try await savedItem()
+        try await saveCutout(of: item)
+        try await saveCutout(of: item, 1)
+        #expect(try allFiles().count == 4)
+        let draft = ItemDraft(item, files: files)
+        draft.remove(draft.fields.photos[0])
+        #expect(draft.save())
+        #expect(try allFiles() == Set(item.images.flatMap(\.allFiles)) && allFiles().count == 2)
+        try item.delete(files: files)
+        #expect(try allFiles().isEmpty)
+    }
+
+    @Test func aBackupHasTheOriginals() async throws {
+        let item = try await savedItem()
+        try await saveCutout(of: item)
+        let kept = try #require(item.orderedImages[0].keptFile)
+        let backup = folder.url.appending(path: "Backup"), second = folder.url.appending(path: "Second")
+        try Backup.make(at: backup, from: folder.url, csv: "")
+        #expect(try Backup.check(backup) == Backup.Contents(items: 1, photos: 2, missing: 0))
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+        try Backup.prepareRestore(of: backup, in: second)
+        let container = try Storage.open(in: second)
+        folder.containers.append(container)
+        let restored = try #require(try container.mainContext.fetch(FetchDescriptor<Item>()).first)
+        let copies = ImageFiles(folder: second.appending(path: "Images"))
+        #expect(restored.orderedImages[0].keptFile == kept && copies.exists(kept))
+        let draft = ItemDraft(restored, files: copies)
+        draft.bringBack(draft.fields.photos[0])
+        #expect(draft.save() && restored.orderedImages[0].keptFile == nil)
+
+        // A copy without the original isn't complete.
+        files.delete(kept)
+        #expect(try Backup.check(backup).missing == 0)
+        try FileManager.default.removeItem(at: backup.appending(path: "Images/Originals"))
+        #expect(try Backup.check(backup).missing == 1)
+    }
+
+    @Test func aVersion5CollectionIsBackedUpAndMoved() throws {
+        do {
+            let schema = Schema(versionedSchema: SchemaV5.self)
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: folder.url.appending(path: "Magpie.store")))
+            let item = SchemaV5.Item(position: 0, name: "Ring", category: "Jewelry")
+            old.mainContext.insert(item)
+            item.images.append(SchemaV5.ItemImage(originalFile: "ring.png", order: 0, isUploaded: true))
+            try old.mainContext.save()
+        }
+        let container = try Storage.open(in: folder.url)
+        folder.containers.append(container)
+        let item = try #require(try container.mainContext.fetch(FetchDescriptor<Item>()).first)
+        #expect(item.name == "Ring" && names(item) == ["ring.png"] && item.images[0].keptFile == nil && !item.images[0].keptIsUploaded)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.appending(path: "Backups").path).count == 1)
     }
 
     @Test func bringingItBackOrCancellingKeepsTheOriginal() async throws {
@@ -125,6 +241,8 @@ import UniformTypeIdentifiers
         draft.fields.name = "Bag"
         #expect(draft.save())
         #expect(files.exists(photo.file) && !files.exists(earlier.file))
+        let saved = try #require(draft.item?.orderedImages.first)
+        #expect(try saved.originalFile == photo.file && Data(contentsOf: files.original(#require(saved.keptFile))) == original)
     }
 
     @Test func onlyPixelsAreSent() async throws {

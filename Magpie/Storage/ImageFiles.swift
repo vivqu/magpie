@@ -4,6 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// The image files. Each original is kept as it came, with a small copy beside it for grids and photo rows.
+/// The ones a sparkle has replaced are in a folder of their own, with "Originals/" in their names.
 struct ImageFiles: Sendable {
     static let shared = ImageFiles(folder: Storage.folder.appending(path: "Images", directoryHint: .isDirectory))
 
@@ -53,9 +54,17 @@ struct ImageFiles: Sendable {
         return name
     }
 
+    /// Where a photo goes when its background is removed, beside the photos and apart from them.
+    static let originals = "Originals"
+
     /// A second copy under a new name, so two items never share a file.
-    func copy(_ name: String) throws -> String {
-        let new = "\(UUID().uuidString).\((name as NSString).pathExtension)"
+    func copy(_ name: String, toOriginals isOriginal: Bool = false) throws -> String {
+        let new = (isOriginal ? Self.originals + "/" : "") + "\(UUID().uuidString).\((name as NSString).pathExtension)"
+        if isOriginal {
+            for file in [original(new), small(new)] {
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+        }
         try FileManager.default.copyItem(at: original(name), to: original(new))
         do {
             try FileManager.default.copyItem(at: small(name), to: small(new))
