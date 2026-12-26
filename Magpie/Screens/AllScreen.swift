@@ -129,7 +129,7 @@ private struct FilterMenu<Selection: Hashable, Options: View, More: View>: View 
             .accessibilityElement(children: .combine)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .quiet(outlineInside: true)
         .menuIndicator(.hidden)
         .accessibilityLabel(label)
         .accessibilityValue(value)
@@ -157,7 +157,7 @@ private struct ItemGrid: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
                         Button { open(item) } label: { ItemCell(item: item) }
-                            .buttonStyle(.plain)
+                            .quiet(outlineInside: true)
                             .photoMenu(item.orderedImages.first?.shownFile, name: item.name)
                             .overlay(alignment: .trailing) {
                                 // No line against the window's edge.
@@ -200,7 +200,7 @@ private struct ItemCell: View {
                 }
             }
             .padding(.horizontal, Theme.Space.l)
-            .padding(.top, 14)
+            .padding(.top, Theme.Space.m)
             .padding(.bottom, Theme.Space.m)
         }
         .foregroundStyle(Theme.Colors.ink)

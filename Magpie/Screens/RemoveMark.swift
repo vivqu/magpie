@@ -58,7 +58,7 @@ struct RemoveMark: View {
         guard let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: pixels,
                                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return .zero }
         // The tile shows through a cutout.
-        context.setFillColor(gray: 0.957, alpha: 1)
+        context.setFillColor(gray: 0.93, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: pixels, height: pixels))
         context.interpolationQuality = .high
         context.scaleBy(x: CGFloat(pixels) / covered.width, y: CGFloat(pixels) / covered.height)

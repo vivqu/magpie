@@ -85,7 +85,7 @@ struct PhotoRow: View {
                 .foregroundStyle(Theme.Colors.inkSoft)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .quiet()
         if showsUnused {
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Space.m) {
@@ -93,7 +93,7 @@ struct PhotoRow: View {
                         Button { draft.use(photo, undo: undo) } label: {
                             PhotoTile(file: photo.file, isSelected: false)
                         }
-                        .buttonStyle(.plain)
+                        .quiet()
                         .help("Add this photo")
                         .accessibilityLabel("Add unused photo \(index + 1)")
                     }
@@ -129,7 +129,7 @@ struct PhotoRow: View {
         Button { if !hasJustDragged { preview(photo.file) } } label: {
             PhotoTile(file: photo.shown, isSelected: photo.file == shown)
         }
-        .buttonStyle(.plain)
+        .quiet()
         .simultaneousGesture(moving(photo, index))
         .photoMenu(photo.shown, name: draft.fields.name) {
             if index > 0 { Button("Make main photo") { makeMain(photo) } }
@@ -149,7 +149,7 @@ struct PhotoRow: View {
             Button { draft.remove(photo, undo: undo) } label: {
                 RemoveMark(file: photo.shown)
             }
-            .buttonStyle(.plain)
+            .quiet()
             .help("Remove photo")
             .accessibilityLabel("Remove photo \(index + 1)")
         }
@@ -203,7 +203,7 @@ struct PhotoRow: View {
                 }
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .quiet()
         .help("Choose an image, or drop one anywhere on this side")
     }
 }

@@ -165,7 +165,7 @@ struct ExploreScreen: View {
                         TilePhoto(file: tile.photo.file, size: frame.size, fit: tile.fit, color: color.map(Theme.Colors.light) ?? Theme.Colors.tile)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .quiet()
                     .photoMenu(tile.photo.file, name: tile.label)
                     .accessibilityLabel(tile.label)
                     .offset(x: frame.minX, y: frame.minY)

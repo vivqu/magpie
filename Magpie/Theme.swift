@@ -1,33 +1,31 @@
 import SwiftUI
 
-/// Every color, font and measurement in the app. These are the gray wireframe values.
-/// The design pass in milestone 6 changes the values here to the ones in DESIGN.md.
+/// Every color, font and measurement in the app, as DESIGN.md has them.
 enum Theme {
     enum Colors {
-        static let paper = Color(hex: 0xFFFFFF)
-        static let tile = Color(hex: 0xF4F4F6)
-        static let line = Color(hex: 0xD6D6DA)
+        static let paper = Color(hex: 0xFDFBF7)
+        static let tile = Color(hex: 0xF4EEE1)
+        static let line = Color(hex: 0xDED6C3)
         /// Behind the large image in Edit.
-        static let imageArea = Color(hex: 0xECECEF)
-        static let edge = Color(hex: 0x8D8D92)
-        static let inkSoft = Color(hex: 0x5F5F64)
+        static let imageArea = Color(hex: 0xF4EEE1)
+        static let edge = Color(hex: 0x8C877E)
+        static let inkSoft = Color(hex: 0x5F5B55)
         static let ink = Color(hex: 0x1D1D1F)
         /// Behind cutouts on Explore, and nowhere else.
         static func light(_ color: TileColor) -> Color { Color(hex: color.hex) }
     }
 
     enum Fonts {
-        static let question = Font.system(size: 40, weight: .semibold)
-        static let link = Font.system(size: 22)
+        /// New York, the system serif, is for the question and titles only.
+        static let question = Font.system(size: 40, design: .serif)
+        static let link = Font.system(size: 18)
         static let price = Font.system(size: 18).monospacedDigit()
-        static let title = Font.system(size: 30, weight: .semibold)
-        static let itemPrice = Font.system(size: 20).monospacedDigit()
-        static let formPrice = Font.system(size: 20, weight: .semibold).monospacedDigit()
+        static let title = Font.system(size: 26, design: .serif)
+        static let formPrice = Font.system(size: 18, weight: .semibold).monospacedDigit()
         static let body = Font.system(size: 15)
         static let filter = Font.system(size: 13)
         static let filterChevron = Font.system(size: 9)
-        static let notice = Font.system(size: 17)
-        static let formButton = Font.system(size: 17, weight: .semibold)
+        static let bodyStrong = Font.system(size: 15, weight: .semibold)
         static let control = Font.system(size: 14)
         static let controlSelected = Font.system(size: 14, weight: .semibold)
         static let caption = Font.system(size: 13)
@@ -53,6 +51,8 @@ enum Theme {
         static let window = CGSize(width: 1280, height: 800)
         static let minimumWindow = CGSize(width: 900, height: 600)
         static let line: CGFloat = 1
+        /// Added between lines of body text, for 22 from one to the next.
+        static let bodyLeading: CGFloat = 4
         /// Around the photo that's showing, and a field being typed in.
         static let outline: CGFloat = 2
         static let button: CGFloat = 44
@@ -73,7 +73,7 @@ enum Theme {
         static let removeLineHover: CGFloat = 1.75
         static let removeInset: CGFloat = 8
         static let removeArea: CGFloat = 24
-        static let formLabel: CGFloat = 144
+        static let formLabel: CGFloat = 128
         static let formRow: CGFloat = 52
         static let priceField: CGFloat = 34
         static let waitingBar: CGFloat = 14

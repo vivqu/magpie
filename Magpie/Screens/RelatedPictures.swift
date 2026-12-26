@@ -48,7 +48,7 @@ struct RelatedPictures: View {
                 .frame(width: frame.width, height: frame.height)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .quiet()
             .help(item.name)
             .accessibilityLabel(item.name)
             .overlay(alignment: .bottomLeading) {
@@ -79,13 +79,13 @@ struct RelatedList: View {
                 .frame(height: Theme.Size.relatedRow)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .quiet()
             .help(showsPictures ? "Hide their pictures" : "Show their pictures")
             .accessibilityLabel("Pictures of related items")
             .accessibilityValue(showsPictures ? "Shown" : "Hidden")
             ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
                 Button { open(item) } label: { RelatedRow(number: index + 1, item: item) }
-                    .buttonStyle(.plain)
+                    .quiet()
             }
         }
         .padding(.bottom, Theme.Space.m)
@@ -131,7 +131,7 @@ struct RelatedField: View {
         let matches = matches
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             ForEach(draft.fields.related, id: \.persistentModelID) { item in chosen(item) }
-            TextField("Related items", text: $text, prompt: Text("Search your items"))
+            TextField("Related items", text: $text, prompt: Text("Search your items").foregroundStyle(Theme.Colors.inkSoft))
                 .textFieldStyle(.plain)
                 .labelsHidden()
                 .focused($isFocused)
@@ -151,7 +151,7 @@ struct RelatedField: View {
                 VStack(spacing: 0) {
                     ForEach(Array(matches.enumerated()), id: \.element.persistentModelID) { index, item in
                         Button { add(item) } label: { match(item, isHighlighted: index == highlighted) }
-                            .buttonStyle(.plain)
+                            .quiet()
                             .onHover { if $0 { highlighted = index } }
                     }
                 }
@@ -182,7 +182,7 @@ struct RelatedField: View {
                     .frame(width: Theme.Size.removeArea, height: Theme.Size.removeArea)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .quiet()
             .help("Remove the link")
             .accessibilityLabel("Remove \(item.name)")
             // The click area is taller than the text, and the row shouldn't grow for it.
@@ -202,7 +202,7 @@ struct RelatedField: View {
             Text(item.brand).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
         }
         .lineLimit(1)
-        .padding(.leading, Theme.Space.xs + 2)
+        .padding(.leading, Theme.Space.s)
         .padding(.trailing, Theme.Space.m)
         .frame(height: Theme.Size.formRow)
         .background(isHighlighted ? Theme.Colors.imageArea : Theme.Colors.paper)

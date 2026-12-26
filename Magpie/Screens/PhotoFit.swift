@@ -5,7 +5,7 @@ import Vision
 enum PhotoFit: String, Sendable {
     /// Covers the tile. Only plain background is cut off, or a little of a room or a person's surroundings.
     case fills
-    /// Whole, on the tile's gray.
+    /// Whole, on the tile's own color.
     case whole
     /// Whole, with room around it, for a picture without a background.
     case spaced

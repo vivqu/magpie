@@ -121,7 +121,7 @@ struct EditPage: View {
     private func form(showEnd: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             if !notice.isEmpty {
-                Text(notice).font(Theme.Fonts.notice)
+                Text(notice).font(Theme.Fonts.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Theme.Space.m)
@@ -151,7 +151,7 @@ struct EditPage: View {
                         .fixedSize(horizontal: draft.fields.buyIn.tag != nil && draft.fields.brand.count < 40, vertical: false)
                     if let tag = draft.fields.buyIn.tag {
                         Menu { buyInPicker } label: { TagLabel(text: tag) }
-                            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                            .menuStyle(.button).quiet().menuIndicator(.hidden).fixedSize()
                             .accessibilityLabel("Buy in")
                             .accessibilityValue(draft.fields.buyIn.label)
                     }
@@ -216,7 +216,7 @@ struct EditPage: View {
     }
 
     private func field(_ prompt: String, _ text: Binding<String>, name: String? = nil, lines: ClosedRange<Int>? = nil) -> some View {
-        TextField(name ?? prompt, text: text, prompt: Text(prompt), axis: lines == nil ? .horizontal : .vertical)
+        TextField(name ?? prompt, text: text, prompt: Text(prompt).foregroundStyle(Theme.Colors.inkSoft), axis: lines == nil ? .horizontal : .vertical)
             .lineLimit(lines ?? 1...1)
             .textFieldStyle(.plain)
             .labelsHidden()
@@ -232,7 +232,7 @@ struct EditPage: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .menuStyle(.button).quiet().menuIndicator(.hidden).fixedSize()
         .accessibilityLabel(name)
         .accessibilityValue(value)
     }
@@ -255,7 +255,7 @@ struct EditPage: View {
                 TextField("Price", text: $draft.priceText, prompt: Text(""))
                     .labelsHidden()
                     .textFieldStyle(.plain)
-                    .font(Theme.Fonts.formButton)
+                    .font(Theme.Fonts.formPrice)
                     .padding(.horizontal, Theme.Space.s)
                     .frame(width: 100, height: Theme.Size.priceField)
                     .border(Theme.Colors.ink, width: Theme.Size.outline)
@@ -279,7 +279,7 @@ struct EditPage: View {
             .padding(.vertical, -Theme.Space.s)
         } else {
             Button { draft.startEditingPrice() } label: { PriceText(price: draft.fields.price) }
-                .buttonStyle(.plain)
+                .quiet()
                 .accessibilityHint("Edits the price")
         }
     }

@@ -12,9 +12,47 @@ struct TagLabel: View {
     var body: some View {
         Text(text)
             .font(Theme.Fonts.tag)
-            .padding(.horizontal, 5)
+            .padding(.horizontal, Theme.Space.xs)
             .padding(.vertical, 1)
             .border(Theme.Colors.ink, width: Theme.Size.line)
+    }
+}
+
+/// A square ink outline, a little way off, around what has the keyboard.
+private struct FocusOutline: ViewModifier {
+    /// For something that touches its neighbors, which would cover an outline around it.
+    var isInside = false
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if isFocused {
+                Rectangle().strokeBorder(Theme.Colors.ink, lineWidth: Theme.Size.outline)
+                    .padding(isInside ? Theme.Size.outline : -2 * Theme.Size.outline)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension View {
+    func focusOutline(isInside: Bool = false) -> some View { modifier(FocusOutline(isInside: isInside)) }
+
+    /// For a button or menu that looks like what it holds.
+    func quiet(outlineInside: Bool = false) -> some View {
+        buttonStyle(QuietButtonStyle(outlineInside: outlineInside)).focusEffectDisabled()
+    }
+}
+
+private struct QuietButtonStyle: ButtonStyle {
+    let outlineInside: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(.rect)
+            .focusOutline(isInside: outlineInside)
     }
 }
 
@@ -32,6 +70,7 @@ struct SolidButtonStyle: ButtonStyle {
             .border(isEnabled ? Theme.Colors.ink : Theme.Colors.line, width: Theme.Size.line)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(.rect)
+            .focusOutline()
     }
 }
 
@@ -45,6 +84,7 @@ struct OutlineButtonStyle: ButtonStyle {
             .border(Theme.Colors.ink, width: Theme.Size.line)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.rect)
+            .focusOutline()
     }
 }
 
@@ -75,7 +115,7 @@ struct DropArea: View {
                 }
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .quiet()
     }
 }
 
@@ -88,6 +128,7 @@ struct TextButtonStyle: ButtonStyle {
             .frame(height: Theme.Size.button)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.rect)
+            .focusOutline()
     }
 }
 

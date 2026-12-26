@@ -33,11 +33,11 @@ struct ItemPage: View {
                     .frame(width: Theme.Size.button, height: Theme.Size.button)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .quiet()
             .keyboardShortcut("[")
             .accessibilityLabel("Back")
-            .padding(.leading, 11)
-            .padding(.top, 11)
+            .padding(.leading, Theme.Space.m)
+            .padding(.top, Theme.Space.m)
         }
     }
 
@@ -96,7 +96,7 @@ struct ItemPage: View {
                 Button { shownFile = photo.originalFile } label: {
                     PhotoTile(file: photo.shownFile, isSelected: photo.originalFile == shown)
                 }
-                .buttonStyle(.plain)
+                .quiet()
                 .photoMenu(photo.shownFile, name: item.name)
                 .accessibilityLabel("Photo \(index + 1)")
                 .accessibilityAddTraits(photo.originalFile == shown ? .isSelected : [])
@@ -116,7 +116,7 @@ struct ItemPage: View {
                 .accessibilityAddTraits(.isHeader)
             if let price = item.price?.details {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                    Text(Prices.main(price)).font(Theme.Fonts.itemPrice)
+                    Text(Prices.main(price)).font(Theme.Fonts.price)
                     if let note = Prices.conversionNote(price) {
                         Text(note).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
                     }
@@ -132,7 +132,7 @@ struct ItemPage: View {
                     if !item.recommendedBy.isEmpty { Text(item.recommendedBy) }
                     if let link = item.recommendedByURL.flatMap({ URL(string: $0) }) {
                         Button { openURL(link) } label: { Text(link.host() ?? "Link").underline() }
-                            .buttonStyle(.plain)
+                            .quiet()
                     }
                 }
             }
@@ -149,7 +149,7 @@ struct ItemPage: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             RowLine().padding(.bottom, Theme.Space.s)
             Text(title).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
-            content().font(Theme.Fonts.body)
+            content().font(Theme.Fonts.body).lineSpacing(Theme.Size.bodyLeading)
         }
         .padding(.bottom, Theme.Space.m)
     }

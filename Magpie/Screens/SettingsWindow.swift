@@ -27,6 +27,7 @@ struct SettingsWindow: View {
         .padding(Theme.Space.xxl)
         .frame(width: Theme.Size.settingsWidth)
         .background(Theme.Colors.paper)
+        .tint(Theme.Colors.ink)
         .navigationTitle("Settings")
     }
 }
@@ -69,11 +70,11 @@ private struct PhotosRow: View {
                     Text(status)
                     Spacer()
                     if photos.isRunning {
-                        Button("Stop") { photos.stop() }.buttonStyle(.plain)
+                        Button("Stop") { photos.stop() }.quiet()
                     } else {
                         Button("Download missing photos") { photos.start(context) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(photos.count.missing == 0 ? Theme.Colors.edge : Theme.Colors.ink)
+                            .quiet()
+                            .foregroundStyle(photos.count.missing == 0 ? Theme.Colors.inkSoft : Theme.Colors.ink)
                             .disabled(photos.count.missing == 0)
                     }
                 }
@@ -181,15 +182,15 @@ private struct ClaudeKeyRow: View {
             isReplacing = true
             isFieldFocused = true
         }
-        .buttonStyle(.plain)
+        .quiet()
         .disabled(isChecking)
         Button("Remove") { isConfirmingRemove = true }
-            .buttonStyle(.plain)
+            .quiet()
             .disabled(isChecking)
     }
 
     @ViewBuilder private var keyField: some View {
-        SecureField("Claude API key", text: $entry, prompt: Text("Paste your key"))
+        SecureField("Claude API key", text: $entry, prompt: Text("Paste your key").foregroundStyle(Theme.Colors.inkSoft))
             .labelsHidden()
             .textFieldStyle(.plain)
             .focused($isFieldFocused)
@@ -199,12 +200,12 @@ private struct ClaudeKeyRow: View {
                 entry = ""
                 isReplacing = false
             }
-            .buttonStyle(.plain)
+            .quiet()
         }
         Button("Save", action: save)
-            .buttonStyle(.plain)
+            .quiet()
             .fontWeight(.semibold)
-            .foregroundStyle(key.isEmpty ? Theme.Colors.edge : Theme.Colors.ink)
+            .foregroundStyle(key.isEmpty ? Theme.Colors.inkSoft : Theme.Colors.ink)
             .disabled(key.isEmpty)
     }
 

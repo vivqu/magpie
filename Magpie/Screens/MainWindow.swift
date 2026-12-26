@@ -46,6 +46,9 @@ struct MainWindow: View {
             }
         }
         .background(Theme.Colors.paper)
+        // The cursor and selected text are ink. The outline in Pieces shows what has the keyboard.
+        .tint(Theme.Colors.ink)
+        .focusEffectDisabled()
         #if DEBUG
         .onAppear { if SpeedTest.startsOnAll { screen = .all } }
         #endif
@@ -152,7 +155,7 @@ struct MainWindow: View {
                     .frame(width: Theme.Space.xxl, height: Theme.Space.xxl)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .quiet()
             .accessibilityLabel("Add an item")
         }
         .sharedBackgroundVisibility(.hidden)
@@ -172,7 +175,7 @@ struct MainWindow: View {
                 .padding(.vertical, Theme.Space.s)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .quiet()
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
