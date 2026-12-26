@@ -30,15 +30,18 @@ struct MainWindow: View {
         nonmutating set { trail = newValue.map { [$0] } ?? [] }
     }
 
-    private var isAllShowing: Bool { screen == .all && openItem == nil && !isSearching }
-    private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil && !isSearching }
-    /// The search line and its results. An item opened from them goes in front.
-    private var isSearchShowing: Bool { isSearching && openItem == nil && draft == nil }
-    private var canSearch: Bool { draft == nil && screen != .add }
+    private var isAllShowing: Bool { screen == .all && openItem == nil }
+    private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
+    /// The search on All. An item opened from it goes in front.
+    private var isSearchShowing: Bool { isSearching && isAllShowing && draft == nil }
+
+    /// Only on All, and on the items opened from it.
+    static func canSearch(on screen: Screen, hasForm: Bool) -> Bool { screen == .all && !hasForm }
+    private var canSearch: Bool { Self.canSearch(on: screen, hasForm: draft != nil) }
 
     var body: some View {
         VStack(spacing: 0) {
-            (isAllShowing || isSearchShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
+            (isAllShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
             screens
         }
         .background(Theme.Colors.paper)
@@ -80,9 +83,11 @@ struct MainWindow: View {
         ZStack {
             // Stays in place under an open item, so going back keeps the filters and the scroll position.
             ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
-            if hasOpenedAll { AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears) { openItem = $0 }.showing(isAllShowing && draft == nil) }
-            if isSearching {
-                SearchScreen(text: $searchText, isShowing: isSearchShowing, close: closeSearch) { openItem = $0 }.showing(isSearchShowing)
+            if hasOpenedAll {
+                AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears, search: isSearching ? $searchText : nil, closeSearch: closeSearch) {
+                    openItem = $0
+                }
+                .showing(isAllShowing && draft == nil)
             }
             if let draft {
                 EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
@@ -137,7 +142,8 @@ struct MainWindow: View {
         self.draft = nil
         openItem = nil
         // After deleting a search result, the other results are still there.
-        if isSearching { trailBeforeSearch = [] } else { screen = .all }
+        trailBeforeSearch = []
+        screen = .all
         do { try draft.item?.delete() } catch { deleteProblem = error.localizedDescription }
     }
 
@@ -164,7 +170,14 @@ struct MainWindow: View {
     /// Control-F as well as Command-F. It's gone while the search is open or a form is, so there it still moves the cursor.
     @ViewBuilder private var controlF: some View {
         if canSearch, !isSearchShowing {
-            Button("Find", action: toggleSearch).keyboardShortcut("f", modifiers: .control).opacity(0).accessibilityHidden(true)
+            Button("Find", action: toggleSearch).keyboardShortcut("f", modifiers: .control).focusable(false).opacity(0).accessibilityHidden(true)
+        } else if screen == .explore, draft == nil {
+            // Both do nothing on Explore. Without these, the Mac would beep.
+            Group {
+                Button("") {}.keyboardShortcut("f", modifiers: .control)
+                Button("") {}.keyboardShortcut("f", modifiers: .command)
+            }
+            .focusable(false).opacity(0).accessibilityHidden(true)
         }
     }
 
@@ -208,7 +221,7 @@ struct MainWindow: View {
         let isSelected = screen == target && openItem == nil
         return Button {
             // All again, from the list itself, clears its filters.
-            if target == .all, isAllShowing, draft == nil { filterClears += 1 } else { go(to: target) }
+            if target == .all, isAllShowing, draft == nil, !isSearching { filterClears += 1 } else { go(to: target) }
         } label: {
             // The hidden bold copy keeps the tabs from shifting when the selection changes.
             Text(title).font(Theme.Fonts.controlSelected).hidden()

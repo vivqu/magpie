@@ -16,9 +16,8 @@ enum Theme {
     }
 
     enum Fonts {
-        /// New York, the system serif, is for the question, titles and the search line only.
+        /// New York, the system serif, is for the question and titles only.
         static let question = Font.system(size: 40, design: .serif)
-        static let search = Font.system(size: 28, design: .serif)
         static let link = Font.system(size: 18)
         static let price = Font.system(size: 18).monospacedDigit()
         static let title = Font.system(size: 26, design: .serif)
@@ -33,7 +32,7 @@ enum Theme {
         static let tag = Font.system(size: 11, weight: .semibold)
         static let plusIcon = Font.system(size: 18)
         static let backIcon = Font.system(size: 16, weight: .medium)
-        static let closeIcon = Font.system(size: 14, weight: .medium)
+        static let closeIcon = Font.system(size: 11, weight: .medium)
         static let removeIcon = Font.system(size: 10, weight: .medium)
         static let chevronIcon = Font.system(size: 12, weight: .semibold)
     }
@@ -59,7 +58,6 @@ enum Theme {
         static let outline: CGFloat = 2
         static let button: CGFloat = 44
         static let filterBar: CGFloat = 44
-        static let searchLine: CGFloat = 88
         static let relatedRow: CGFloat = 32
         static let matchImage: CGFloat = 40
         /// The scroll bar beside the matches.

@@ -28,7 +28,7 @@ struct ItemFilter: Hashable {
     }
 }
 
-/// Every item, in a ruled grid under three filters.
+/// Every item, in a ruled grid under three filters. The search takes the filters' place, and covers the whole collection.
 struct AllScreen: View {
     @Query(sort: \Item.position) private var items: [Item]
     @State private var filter: ItemFilter
@@ -37,34 +37,63 @@ struct AllScreen: View {
     private let isShowing: Bool
     /// Goes up each time the filters should be cleared.
     private let clears: Int
+    /// What's being searched for. Nil while the search is closed.
+    private let search: Binding<String>?
+    private let closeSearch: () -> Void
     private let open: (Item) -> Void
 
-    init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, clears: Int = 0, open: @escaping (Item) -> Void = { _ in }) {
+    init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, clears: Int = 0, search: Binding<String>? = nil,
+         closeSearch: @escaping () -> Void = {}, open: @escaping (Item) -> Void = { _ in }) {
         self.isShowing = isShowing
         self.clears = clears
+        self.search = search
+        self.closeSearch = closeSearch
         self.open = open
         _filter = State(initialValue: filter)
     }
 
     var body: some View {
         let shown = filter.apply(to: items)
+        // The list stays as it is until something is typed. Then it waits, in its place, under the results.
+        let text = search?.wrappedValue ?? ""
+        let results = text.allSatisfy(\.isWhitespace) ? nil : CollectionSearch.results(for: text, in: items)
         VStack(spacing: 0) {
             // Menus stay reachable by VoiceOver even when hidden, so they're only here while All is.
-            if isShowing {
+            if let search {
+                SearchBar(text: search, count: results?.count ?? shown.count, isShowing: isShowing, close: closeSearch)
+            } else if isShowing {
                 FilterBar(filter: $filter, categories: Set(items.map(\.category)).subtracting([""]).sorted())
             } else {
                 Color.clear.frame(height: Theme.Size.filterBar)
             }
-            if shown.isEmpty {
-                PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
-            } else {
-                ItemGrid(items: shown, isShowing: isShowing, open: open)
-                    // A new set of results starts from the top.
-                    .id(filter)
-                    .id(clears)
+            ZStack {
+                Group {
+                    if shown.isEmpty {
+                        PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
+                    } else {
+                        ItemGrid(items: shown, isShowing: isShowing && results == nil, open: open)
+                            // A new set of results starts from the top.
+                            .id(filter)
+                            .id(clears)
+                    }
+                }
+                .opacity(results == nil ? 1 : 0)
+                .allowsHitTesting(results == nil)
+                .accessibilityHidden(results != nil)
+                if let results {
+                    if results.isEmpty {
+                        PlaceholderScreen(text: "Nothing matches")
+                    } else {
+                        ItemGrid(items: results.map(\.item), notes: notes(results), isShowing: isShowing, top: text, open: open)
+                    }
+                }
             }
         }
         .onChange(of: clears) { filter = filter.cleared }
+    }
+
+    private func notes(_ results: [CollectionSearch.Result]) -> [PersistentIdentifier: AttributedString] {
+        Dictionary(results.compactMap { result in result.note.map { (result.item.persistentModelID, $0.styled) } }, uniquingKeysWith: { first, _ in first })
     }
 }
 
@@ -96,15 +125,22 @@ private struct FilterBar: View {
                 ForEach(BuyIn.allCases) { Text($0.label).tag($0) }
             }
         }
-        .frame(height: Theme.Size.filterBar - Theme.Size.line)
-        .overlay(alignment: .bottom) {
-            Theme.Colors.ink.frame(height: Theme.Size.line).offset(y: Theme.Size.line)
-        }
-        .padding(.bottom, Theme.Size.line)
+        .filterBarShape()
     }
 
     private var divider: some View {
         Theme.Colors.ink.frame(width: Theme.Size.line)
+    }
+}
+
+extension View {
+    /// The height of the bar over the grid, and the line under it, for the filters and the search alike.
+    func filterBarShape() -> some View {
+        frame(height: Theme.Size.filterBar - Theme.Size.line)
+            .overlay(alignment: .bottom) {
+                Theme.Colors.ink.frame(height: Theme.Size.line).offset(y: Theme.Size.line)
+            }
+            .padding(.bottom, Theme.Size.line)
     }
 }
 
@@ -150,7 +186,7 @@ extension FilterMenu where More == EmptyView {
     }
 }
 
-struct ItemGrid: View {
+private struct ItemGrid: View {
     let items: [Item]
     /// Where each search result matches, for those whose title and brand don't show it.
     var notes: [PersistentIdentifier: AttributedString] = [:]

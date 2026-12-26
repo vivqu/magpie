@@ -1,0 +1,81 @@
+import AppKit
+import SwiftData
+import SwiftUI
+import Testing
+@testable import Magpie
+
+@MainActor @Suite struct SearchBarTests {
+    @Observable final class Search { var text: String? }
+
+    private struct Page: View {
+        @Bindable var search: Search
+        var body: some View {
+            AllScreen(search: search.text == nil ? nil : Binding { search.text ?? "" } set: { search.text = $0 }).background(Theme.Colors.paper)
+        }
+    }
+
+    /// Whether anything can be found, and with it Command-F, Control-F and Edit > Find.
+    @Test func searchIsOnlyOnAll() {
+        #expect(MainWindow.canSearch(on: .all, hasForm: false))
+        #expect(!MainWindow.canSearch(on: .explore, hasForm: false) && !MainWindow.canSearch(on: .add, hasForm: false))
+        #expect(!MainWindow.canSearch(on: .all, hasForm: true))
+    }
+
+    @Test(arguments: [900.0, 1280]) func openingAndClosingSearchMovesNothing(width: Double) async throws {
+        let container = try Storage.open(inMemory: true)
+        try importWithoutPhotos(into: container.mainContext)
+        let search = Search()
+        let view = NSHostingView(rootView: Page(search: search).modelContainer(container))
+        view.frame = NSRect(x: 0, y: 0, width: width, height: 700)
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+
+        func grids(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(grids) }
+        func top(_ grid: NSScrollView) -> CGFloat { view.bounds.height - grid.convert(grid.bounds, to: nil).maxY }
+        func settle(_ text: String?) async throws {
+            search.text = text
+            try await Task.sleep(for: .milliseconds(300))
+            view.layoutSubtreeIfNeeded()
+        }
+        /// The picture of everything under the bar.
+        func picture() throws -> Data {
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let skipped = bitmap.bytesPerRow * Int(Theme.Size.filterBar * Double(bitmap.pixelsHigh) / view.bounds.height)
+            return Data(bytes: try #require(bitmap.bitmapData) + skipped, count: bitmap.bytesPerRow * bitmap.pixelsHigh - skipped)
+        }
+        /// The row of pixels where the line under the bar is.
+        func line() throws -> Int? {
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let scale = Double(bitmap.pixelsWide) / view.bounds.width
+            // In the left margin, where there's no text.
+            return (0..<Int(60 * scale)).first { y in (bitmap.colorAt(x: Int(5 * scale), y: y)?.usingColorSpace(.sRGB)?.redComponent ?? 1) < 0.5 }
+        }
+
+        try await settle(nil)
+        let grid = try #require(grids(view).first)
+        let unscrolled = try picture()
+        grid.contentView.scroll(to: CGPoint(x: 0, y: 1234))
+        try await settle(nil)
+        let (closedLine, frame, place) = (try line(), grid.convert(grid.bounds, to: nil), grid.contentView.bounds.origin.y)
+        let scrolled = try picture()
+        #expect(scrolled != unscrolled)
+        #expect(top(grid) == Theme.Size.filterBar && place == 1234 && closedLine != nil)
+
+        try await settle("")
+        #expect(grids(view).count == 1 && grids(view).first === grid)
+        #expect(try line() == closedLine && grid.convert(grid.bounds, to: nil) == frame && grid.contentView.bounds.origin.y == place)
+        #expect(try picture() == scrolled)
+
+        for text in ["earrings", "a long search that goes on and on, well past the end of the bar and out of sight on any window, however wide it might be"] {
+            try await settle(text)
+            #expect(try line() == closedLine && grids(view).allSatisfy { top($0) == Theme.Size.filterBar })
+        }
+        try await settle(nil)
+        #expect(grids(view).count == 1 && grids(view).first === grid)
+        #expect(try line() == closedLine && grid.convert(grid.bounds, to: nil) == frame && grid.contentView.bounds.origin.y == place)
+        #expect(try picture() == scrolled)
+    }
+}
