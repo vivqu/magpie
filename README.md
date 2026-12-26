@@ -12,6 +12,8 @@ Milestone 1 is built: the list of 104 items in a window, with filters, and a Set
 
 Open `Magpie.xcodeproj` in Xcode and press Cmd+R. Items are stored in `~/Library/Application Support/Magpie`. The catalog is imported the first time only.
 
+Cmd+U runs the app's tests. The page reading, price and CSV tests run without the app: `cd MagpieCore && swift test`.
+
 ## What the first version does
 
 - **Explore:** a wall of images from the collection.
