@@ -104,7 +104,7 @@ struct PhotoRow: View {
                 HStack(spacing: Theme.Space.m) {
                     ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                         Button { draft.use(photo, undo: undo) } label: {
-                            PhotoTile(file: photo.file, isSelected: false)
+                            PhotoTile(file: photo.file, isSelected: false, back: Theme.Colors.photoBack)
                         }
                         .quiet()
                         .help("Add this photo")
@@ -153,7 +153,7 @@ struct PhotoRow: View {
     private func tile(_ photo: ItemDraft.Photo, _ index: Int) -> some View {
         let isWorking = draft.isRemovingBackground(of: photo)
         return Button { if !hasJustDragged { preview(photo.file) } } label: {
-            PhotoTile(file: photo.shown, isSelected: photo.file == shown).opacity(isWorking ? Theme.Size.workingOpacity : 1)
+            PhotoTile(file: photo.shown, isSelected: photo.file == shown, back: Theme.Colors.photoBack).opacity(isWorking ? Theme.Size.workingOpacity : 1)
         }
         .quiet()
         .simultaneousGesture(moving(photo, index))

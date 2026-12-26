@@ -8,6 +8,8 @@ enum Theme {
         static let line = Color(hex: 0xDED6C3)
         /// Behind the large image in Edit.
         static let imageArea = Color(hex: 0xF4EEE1)
+        /// Beside a narrow photo in the form's row, so its marks sit on something.
+        static let photoBack = Color(hex: 0xE3E3E4)
         static let edge = Color(hex: 0x8C877E)
         static let inkSoft = Color(hex: 0x5F5B55)
         static let ink = Color(hex: 0x1D1D1F)

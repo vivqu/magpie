@@ -170,11 +170,12 @@ struct ItemPage: View {
 struct PhotoTile: View {
     let file: String
     let isSelected: Bool
+    var back = Theme.Colors.tile
 
     var body: some View {
         StoredImage(file: file)
             .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
-            .background(Theme.Colors.tile)
+            .background(back)
             .overlay {
                 if isSelected {
                     Rectangle().strokeBorder(Theme.Colors.ink, lineWidth: Theme.Size.outline)

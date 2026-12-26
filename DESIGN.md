@@ -24,6 +24,7 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 | `tile-3` | #F8F3E3 | Behind cutouts on Explore. The warmest | |
 | `tile-4` | #EEEAE1 | Behind cutouts on Explore | |
 | `tile-5` | #F3F3F5 | Behind cutouts on Explore. A light gray | |
+| `photo-back` | #E3E3E4 | Behind the small photos in the item form. A gray | |
 | `red` | #C62F21 | A box around a photo that OpenAI couldn't change | |
 | `green` | #03725A | Reserved | 5.7:1 |
 | `pink` | #ECB5BC | Reserved | |
