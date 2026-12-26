@@ -1,4 +1,5 @@
 import Foundation
+import MagpieCore
 import SwiftData
 
 /// Links between saved items. A link counts both ways, whichever item it was made from.
@@ -41,16 +42,15 @@ extension Item {
 }
 
 /// Finding saved items by a few letters of what they're called.
-enum ItemSearch {
+@MainActor enum ItemSearch {
     /// Items with every typed word somewhere in the name, brand or type, in the collection's own order.
     static func matches(_ text: String, in items: [Item], leavingOut: [Item?]) -> [Item] {
-        let words = text.split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return [] }
+        guard !text.allSatisfy(\.isWhitespace) else { return [] }
+        func searched(_ item: Item) -> SearchText { TypedSearch.prepared("\(item.name) \(item.brand) \(item.type)") }
+        let search = TypedSearch(text, in: items.map { [searched($0)] })
         let out = Set(leavingOut.compactMap { $0?.persistentModelID })
         return items.filter { item in
-            !out.contains(item.persistentModelID) && words.allSatisfy {
-                "\(item.name) \(item.brand) \(item.type)".range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-            }
+            !out.contains(item.persistentModelID) && search.words.allSatisfy { search.has($0, in: searched(item)) }
         }
     }
 }

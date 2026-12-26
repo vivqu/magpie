@@ -64,9 +64,32 @@ import Testing
         #expect(String(long.styled.characters).hasPrefix("Description: …"))
     }
 
+    @Test func pantsAndPantFindTheSame() {
+        let items = [("Juni Pant", "Trousers"), ("Two tuck wide pants", "Trousers"), ("Sperro Wool Tailored Pant in Black", "Trousers"), ("Joan Boot", "Boots")]
+            .enumerated().map { Item(position: $0, name: $1.0, category: "Clothes", type: $1.1) }
+        for text in ["pants", "pant"] { #expect(CollectionSearch.results(for: text, in: items).map(\.item.name) == items.prefix(3).map(\.name)) }
+        #expect(CollectionSearch.results(for: "black pants", in: items).map(\.item.name) == ["Sperro Wool Tailored Pant in Black"])
+        #expect(ItemSearch.matches("pants", in: items, leavingOut: []).count == 3 && ItemSearch.matches("trousrs", in: items, leavingOut: []).count == 3)
+    }
+
+    @Test func aSlipOnlyCountsWhenTheWordIsNowhere() throws {
+        #expect(names("pendnat") == ["Pendant"] && names("neckalce") == ["Pendant"] && names("silk dres") == ["Silk slip dress"])
+        // A real word that nothing has.
+        #expect(names("bowls") == ["Bowl"] && names("bowel").isEmpty && names("drums").isEmpty)
+        let slip = try #require(note("lockket"))
+        #expect(slip.label == "Description" && slip.matches.map { String(slip.text[$0]) } == ["locket"])
+    }
+
     @Test func itKeepsUpWithTyping() {
-        let many = (0..<2_000).map { Item(position: $0, name: "Thing \($0)", brand: "Brand \($0 % 90)", category: "Home", type: "Things") }
-        let time = ContinuousClock().measure { #expect(CollectionSearch.results(for: "brand 7", in: many).count > 20) }
-        #expect(time < .milliseconds(300), "\(time)")
+        let many = (0..<2_000).map {
+            let item = Item(position: $0, name: "Thing \($0)", brand: "Brand \($0 % 90)", category: "Home", type: "Things")
+            item.details = "Number \($0), a folding two-section one with a steel frame, recycled canopy and natural bamboo handle."
+            return item
+        }
+        _ = CollectionSearch.results(for: "b", in: many)
+        for text in ["brand 7", "things", "hanndle"] {
+            let time = ContinuousClock().measure { #expect(CollectionSearch.results(for: text, in: many).count > 20) }
+            #expect(time < .milliseconds(300), "\(time)")
+        }
     }
 }
