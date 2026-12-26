@@ -33,7 +33,8 @@ import Testing
         ask: @escaping @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>? = { _ in .success(answer()) }
     ) -> ShopReader {
         ShopReader(page: { WebFetcher.Page(status: status, finalURL: finalURL ?? $0.absoluteString, html: html) },
-                   image: { _ in samplePNG() }, rate: { _ in rate }, ask: ask)
+                   image: { _ in samplePNG() }, rate: { _ in rate }, ask: ask,
+                   choose: { photos, _ in .success(Maggie.PhotoChoice(keep: Array(photos.indices))) })
     }
 
     private func draft(_ reader: ShopReader, link: String = "https://shop.example/products/boots", typing: (ItemDraft) -> Void = { _ in }) async -> ItemDraft {

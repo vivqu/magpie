@@ -19,23 +19,30 @@ public struct ShopReader: Sendable {
     public var rate: @Sendable (String) async -> ExchangeRate?
     /// Nil when Vivian has switched off sending pages to Claude.
     public var ask: @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>?
+    /// Picks which photos to keep. Nil when sending things to Claude is switched off.
+    public var choose: Choose
+
+    public typealias Choose = @Sendable ([Data], Maggie.Product) async -> Result<Maggie.PhotoChoice, Maggie.Problem>?
 
     public init(
         page: @escaping @Sendable (URL) async -> WebFetcher.Page, image: @escaping @Sendable (URL) async -> Data?,
         rate: @escaping @Sendable (String) async -> ExchangeRate?,
-        ask: @escaping @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>?
+        ask: @escaping @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>?,
+        choose: @escaping Choose = { _, _ in nil }
     ) {
         self.page = page
         self.image = image
         self.rate = rate
         self.ask = ask
+        self.choose = choose
     }
 
     /// Uses the real shops and exchange rates.
-    public init(ask: @escaping @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>?) {
+    public init(ask: @escaping @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>?, choose: @escaping Choose) {
         let web = WebFetcher()
         let rates = ExchangeRates()
-        self.init(page: { await web.page($0) }, image: { await web.image($0) }, rate: { await rates.latest(from: $0) }, ask: ask)
+        self.init(page: { await web.page($0) }, image: { await web.image($0) }, rate: { await rates.latest(from: $0) }, ask: ask,
+                  choose: choose)
     }
 
     /// First, the page's own product data. An empty result means the page couldn't be read.

@@ -69,6 +69,9 @@ struct WallLayout: Equatable, Sendable {
         }
     }
 
+    /// Width over height of the tile a photo gets. A portrait's changes by a hair with the window's width.
+    static func tileShape(for shape: Double) -> Double { shape < tallest ? 0.65 : 1 }
+
     /// Photos narrower than this get a portrait tile.
     private static let tallest = 0.85
 
@@ -88,20 +91,23 @@ struct WallTile: Equatable, Identifiable, Sendable {
     let id: PersistentIdentifier
     let label: String
     let photo: WallLayout.Photo
+    let fit: PhotoFit?
 
     /// Every item with a photo, in the collection's order. Read away from the main thread.
     @concurrent static func all(in container: ModelContainer, files: ImageFiles = .shared) async -> [WallTile] {
         let context = ModelContext(container)
-        var request = FetchDescriptor<ItemImage>(sortBy: [SortDescriptor(\.order)])
+        var request = FetchDescriptor<ItemImage>(predicate: #Predicate { !$0.isUnused }, sortBy: [SortDescriptor(\.order)])
         request.relationshipKeyPathsForPrefetching = [\.item]
-        var first: [PersistentIdentifier: (item: Item, file: String)] = [:]
+        var first: [PersistentIdentifier: (item: Item, image: ItemImage)] = [:]
         for image in (try? context.fetch(request)) ?? [] {
-            if let item = image.item, first[item.persistentModelID] == nil { first[item.persistentModelID] = (item, image.originalFile) }
+            if let item = image.item, first[item.persistentModelID] == nil { first[item.persistentModelID] = (item, image) }
         }
-        return first.values.sorted { $0.item.position < $1.item.position }.compactMap { item, file in
-            guard let shape = files.shape(file) else { return nil }
+        return first.values.sorted { $0.item.position < $1.item.position }.compactMap { item, image in
+            let file = image.originalFile
+            guard let shape = image.shape ?? files.shape(file) else { return nil }
             let label = item.brand.isEmpty ? item.name : "\(item.brand), \(item.name)"
-            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape))
+            return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape),
+                            fit: image.tileFit.flatMap(PhotoFit.init))
         }
     }
 }
@@ -147,7 +153,7 @@ struct ExploreScreen: View {
             if layout.frames.count == tiles.count {
                 ForEach(tiles.indices.filter { layout.frames[$0].maxY > shown.lowerBound && layout.frames[$0].minY < shown.upperBound }.map { (tiles[$0], layout.frames[$0]) }, id: \.0.id) { tile, frame in
                     Button { show(tile) } label: {
-                        TilePhoto(file: tile.photo.file, size: frame.size)
+                        TilePhoto(file: tile.photo.file, size: frame.size, fit: tile.fit)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -167,11 +173,9 @@ struct ExploreScreen: View {
         if tiles == nil {
             progress(0.3)
             // The first view's photos are read before it shows, so it never appears half empty.
-            let first = zip(found, new.frames).filter { $1.minY < size.height }.map { ($0.photo.file, $1.width / $1.height) }
+            let first = zip(found, new.frames).filter { $1.minY < size.height }.map { $0.0.photo.file }
             await withTaskGroup { group in
-                for (file, shape) in first {
-                    group.addTask { if let image = await ImageCache.shared.load(file, .small) { _ = await PhotoFit.of(file, image, in: shape) } }
-                }
+                for file in first { group.addTask { _ = await ImageCache.shared.load(file, .small) } }
                 var done = 0.0
                 for await _ in group {
                     done += 1

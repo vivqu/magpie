@@ -66,6 +66,9 @@ struct ImageFiles: Sendable {
         return new
     }
 
+    /// Leaves only the small copy, for a photo that isn't needed but can be downloaded again.
+    func deleteOriginal(_ name: String) { try? FileManager.default.removeItem(at: original(name)) }
+
     func delete(_ name: String) {
         try? FileManager.default.removeItem(at: original(name))
         try? FileManager.default.removeItem(at: small(name))

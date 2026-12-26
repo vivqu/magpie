@@ -1,0 +1,124 @@
+import Foundation
+import MagpieCore
+import SwiftData
+import Testing
+@testable import Magpie
+
+/// Which of a shop's photos are kept, and what happens to the rest.
+@MainActor @Suite struct PhotoRuleTests {
+    private let files: ImageFiles
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        files = ImageFiles(folder: FileManager.default.temporaryDirectory.appending(path: "MagpieTests-\(UUID().uuidString)"))
+        container = try Storage.open(inMemory: true)
+    }
+
+    private func reader(_ choose: @escaping ShopReader.Choose) -> ShopReader {
+        ShopReader(page: { url in
+            WebFetcher.Page(status: 200, finalURL: url.absoluteString, html: """
+                <script type="application/ld+json">{"@type":"Product","name":"Towel","image":["https://shop.example/a.png","https://shop.example/b.png","https://shop.example/c.png"]}</script>
+                """)
+        }, image: { _ in samplePNG() }, rate: { _ in nil }, ask: { _ in nil }, choose: choose)
+    }
+
+    private func newDraft(_ choose: @escaping ShopReader.Choose) async -> ItemDraft {
+        let draft = ItemDraft(newIn: context, link: "https://shop.example/towel", files: files)
+        draft.startReading(with: reader(choose))
+        await draft.finishReading()
+        return draft
+    }
+
+    private func letters(_ photos: [ItemDraft.Photo]) -> String { photos.compactMap { $0.source?.suffix(5).prefix(1) }.joined() }
+
+    @Test func onlyChosenPhotosAreKeptAndTheRestCanComeBack() async throws {
+        let draft = await newDraft { photos, product in
+            #expect(photos.count == 3 && product.name == "Towel")
+            return .success(Maggie.PhotoChoice(keep: [2, 0], badges: [2]))
+        }
+        #expect(letters(draft.fields.photos) == "ca" && letters(draft.fields.unused) == "b")
+        #expect(draft.save())
+        let item = try #require(draft.item)
+        #expect(item.orderedImages.map(\.hasBadge) == [true, false] && !item.imageChosen)
+        let unused = try #require(item.unusedImages.first)
+        // Only a small copy of the unused one stays, and it isn't counted as missing.
+        #expect(item.unusedImages.count == 1 && !files.exists(unused.originalFile) && files.load(unused.originalFile, small: true) != nil)
+        let missing = MissingPhotos()
+        missing.files = files
+        missing.check(context)
+        #expect(missing.count == MissingPhotos.Count())
+        #expect(await WallTile.all(in: container, files: files).map(\.photo.file) == [item.orderedImages[0].originalFile])
+
+        let edit = ItemDraft(item, files: files)
+        await edit.use(edit.fields.unused[0], image: { _ in nil })
+        #expect(edit.fields.unused.count == 1 && !edit.message.isEmpty)
+        await edit.use(edit.fields.unused[0], image: { _ in samplePNG() })
+        #expect(letters(edit.fields.photos) == "cab" && edit.fields.unused.isEmpty && edit.message.isEmpty)
+        #expect(edit.save() && item.orderedImages.count == 3 && item.imageChosen && files.exists(unused.originalFile))
+    }
+
+    @Test func removingAShopPhotoKeepsItsAddress() async throws {
+        let draft = await newDraft { photos, _ in .success(Maggie.PhotoChoice(keep: Array(photos.indices))) }
+        #expect(draft.save())
+        let item = try #require(draft.item)
+        let edit = ItemDraft(item, files: files)
+        await edit.add(samplePNG())
+        edit.remove(edit.fields.photos[1])
+        edit.remove(edit.fields.photos[0])
+        #expect(letters(edit.fields.photos) == "bc" && letters(edit.fields.unused) == "a")
+        // The photo Vivian added is simply gone.
+        #expect(edit.save() && item.images.count == 3 && item.unusedImages.map(\.sourceURL) == ["https://shop.example/a.png"])
+    }
+
+    @Test func withoutClaudeTheMacDropsRepeats() async {
+        // The three photos are the same picture.
+        for choose: ShopReader.Choose in [{ _, _ in nil }, { _, _ in .failure(.offline) }] {
+            let draft = await newDraft(choose)
+            #expect(letters(draft.fields.photos) == "a" && letters(draft.fields.unused) == "bc")
+        }
+    }
+
+    @Test func onePhotoIsNeverAskedAbout() async throws {
+        let file = try #require(try files.save(samplePNG()))
+        let chooser = PhotoChooser(files: files) { _, _ in
+            Issue.record("Asked")
+            return nil
+        }
+        let result = await chooser.pick(from: [file], of: Maggie.Product(name: "Mug", brand: "", link: nil))
+        #expect(result.choice.keep == [0])
+    }
+
+    @Test func theCatalogKeepsUnusedAddresses() throws {
+        let header = "id,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,more_image_urls,unused_image_urls,where_to_buy,found_through,found_through_url,description,notes,date_added"
+        let row = "a,,Mug,Home,,,,,,,,,https://shop.example/1.png,https://shop.example/2.png,https://shop.example/3.png,,,,,,"
+        try CatalogImporter.importOnce(header + "\n" + row, into: context)
+        let item = try #require(try context.fetch(FetchDescriptor<Item>()).first)
+        #expect(item.orderedImages.count == 2 && item.unusedImages.map(\.sourceURL) == ["https://shop.example/3.png"])
+    }
+
+    #if DEBUG
+    @Test func thePassLeavesViviansPhotosAlone() throws {
+        func item(_ id: String, chosen: Bool = false) throws -> Item {
+            let item = Item(catalogID: id, position: 0, name: id, category: "Home")
+            context.insert(item)
+            for order in 0..<3 { item.images.append(ItemImage(originalFile: try #require(try files.save(samplePNG())), sourceURL: "https://shop.example/\(order).png", order: order)) }
+            item.imageChosen = chosen
+            return item
+        }
+        let (one, two, three) = (try item("one"), try item("two", chosen: true), try item("three"))
+        func row(_ item: Item) -> PhotoPass.Row {
+            PhotoPass.Row(id: item.name, name: item.name, outcome: "chosen", files: item.orderedImages.map(\.originalFile), shows: [], keep: [2, 0], badges: [2], dollars: 0)
+        }
+        var changed = row(three)
+        changed.files.reverse()
+        let (order, aside) = (one.orderedImages.map(\.originalFile), files.folder.appending(path: "aside"))
+        let total = try PhotoPass.apply([row(one), row(two), changed], in: context, files: files, aside: aside)
+        #expect(total == (1, 2, 1))
+        #expect(one.orderedImages.map(\.originalFile) == [order[2], order[0]] && one.unusedImages.map(\.originalFile) == [order[1]])
+        #expect(two.orderedImages.count == 3 && three.orderedImages.count == 3)
+        // The file is moved, not deleted.
+        #expect(!files.exists(order[1]) && FileManager.default.fileExists(atPath: aside.appending(path: order[1]).path))
+    }
+    #endif
+}

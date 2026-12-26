@@ -124,18 +124,33 @@ import Testing
 
     @Test func productsAreNeverCutOff() throws {
         // Plain background may go, but not a product that reaches the edge.
-        #expect(try PhotoFit.of(studio(600, 400, product: CGRect(x: 40, y: 30, width: 20, height: 40)), in: 1) == .fills)
-        #expect(try PhotoFit.of(studio(600, 400, product: CGRect(x: 5, y: 30, width: 90, height: 40)), in: 1) == .whole)
-        #expect(try PhotoFit.of(studio(400, 500, product: CGRect(x: 4, y: 20, width: 92, height: 60)), in: 0.65) == .whole)
-        #expect(try PhotoFit.of(studio(400, 400, product: CGRect(x: 0, y: 0, width: 100, height: 60)), in: 1) == .fills)
+        #expect(try PhotoFit.plain(studio(600, 400, product: CGRect(x: 40, y: 30, width: 20, height: 40)), in: 1) == .fills)
+        #expect(try PhotoFit.plain(studio(600, 400, product: CGRect(x: 5, y: 30, width: 90, height: 40)), in: 1) == .whole)
+        #expect(try PhotoFit.plain(studio(400, 500, product: CGRect(x: 4, y: 20, width: 92, height: 60)), in: 0.65) == .whole)
+        #expect(try PhotoFit.plain(studio(400, 400, product: CGRect(x: 0, y: 0, width: 100, height: 60)), in: 1) == .fills)
         // A cutout has room around it.
-        #expect(try PhotoFit.of(studio(600, 300, product: CGRect(x: 10, y: 10, width: 80, height: 80), background: nil), in: 1) == .spaced)
+        #expect(try PhotoFit.plain(studio(600, 300, product: CGRect(x: 10, y: 10, width: 80, height: 80), background: nil), in: 1) == .spaced)
     }
 
     @Test func fourColumnsAt1280() {
         let wall = WallLayout(photos: photos(120), width: 1280)
         #expect(Set(wall.frames.map { Int($0.width) }) == [295, 610])
         #expect(WallLayout(photos: [], width: 1280).frames.isEmpty && WallLayout(photos: photos(3), width: 0).frames.isEmpty)
+    }
+
+    @Test func eachPhotoIsLookedAtOnce() async throws {
+        let file = try #require(try files.save(samplePNG()))
+        item("Mug", [(file, nil), ("not here.png", nil)])
+        try context.save()
+        let worker = PhotoWorker()
+        worker.files = files
+        worker.start(context)
+        await worker.finish()
+        let images = try context.fetch(FetchDescriptor<ItemImage>(sortBy: [SortDescriptor(\.order)]))
+        // The sample is wide and see-through. The missing one waits.
+        #expect(images.map(\.shape) == [640.0 / 427, nil] && images.map(\.tileFit) == ["spaced", nil])
+        let tile = try #require(await WallTile.all(in: container, files: files).first)
+        #expect(tile.fit == .spaced && tile.photo.shape == 640.0 / 427)
     }
 
     @Test func itemsWithoutAPhotoAreLeftOut() async throws {

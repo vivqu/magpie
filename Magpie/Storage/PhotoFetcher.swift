@@ -14,6 +14,7 @@ struct PhotoFetcher {
     var pauseForSameShop = Duration.seconds(5)
     var page: @Sendable (URL) async -> WebFetcher.Page
     var image: @Sendable (URL) async -> Data?
+    var choose: ShopReader.Choose = ShopReader.live.choose
 
     init(context: ModelContext) {
         self.context = context
@@ -45,16 +46,22 @@ struct PhotoFetcher {
                 try await Task.sleep(for: pause)
             }
 
+            let product = Maggie.Product(name: item.name, brand: item.brand, link: url)
+            let choice = await PhotoChooser(files: files, choose: choose).pick(from: saved.map(\.name), of: product).choice
+
             // Vivian may have added an image or deleted the item in the meantime.
             guard needsPhotos(item) else {
                 saved.forEach { files.delete($0.name) }
                 continue
             }
             for (order, photo) in saved.enumerated() {
-                item.images.append(ItemImage(originalFile: photo.name, sourceURL: photo.source.absoluteString, order: order))
+                let place = choice.keep.firstIndex(of: order)
+                item.images.append(ItemImage(originalFile: photo.name, sourceURL: photo.source.absoluteString, order: place ?? saved.count + order,
+                                             isUnused: place == nil, hasBadge: choice.badges.contains(order)))
             }
             item.photosTried = .now
             try context.save()
+            for (order, photo) in saved.enumerated() where !choice.keep.contains(order) { files.deleteOriginal(photo.name) }
         }
     }
 

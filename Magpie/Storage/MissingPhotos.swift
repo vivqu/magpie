@@ -76,7 +76,7 @@ final class MissingPhotos {
 
     private static func missing(in context: ModelContext, files: ImageFiles) -> [ItemImage] {
         let photos = (try? context.fetch(FetchDescriptor<ItemImage>(sortBy: [SortDescriptor(\.order)]))) ?? []
-        return photos.filter { !files.exists($0.originalFile) }
+        return photos.filter { !$0.isUnused && !files.exists($0.originalFile) }
             .sorted { ($0.item?.position ?? 0, $0.order) < ($1.item?.position ?? 0, $1.order) }
     }
 }

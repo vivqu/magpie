@@ -41,6 +41,7 @@ struct PhotoRow: View {
     }
 
     @State private var width: CGFloat = 0
+    @State private var showsUnused = false
     @State private var drag: Drag?
     /// Set while a drag ends, so letting go doesn't also count as a click.
     @State private var hasJustDragged = false
@@ -69,8 +70,43 @@ struct PhotoRow: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            row
+            if !draft.fields.unused.isEmpty { unused }
+        }
+    }
+
+    /// The shop's other photos, out of the way until they're asked for.
+    @ViewBuilder private var unused: some View {
+        let photos = draft.fields.unused
+        Button { showsUnused.toggle() } label: {
+            Text("\(showsUnused ? "Hide" : "Show") \(photos.count) unused photo\(photos.count == 1 ? "" : "s")")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        if showsUnused {
+            ScrollView(.horizontal) {
+                HStack(spacing: Theme.Space.m) {
+                    ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                        Button { Task { await draft.use(photo, undo: undo) } } label: {
+                            PhotoTile(file: photo.file, isSelected: false).opacity(draft.returning.contains(photo.file) ? 0.4 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Add this photo back")
+                        .accessibilityLabel("Add back unused photo \(index + 1)")
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var row: some View {
         let ids = ids
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             Color.clear.frame(height: places.height(photos.count + 1))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             ForEach(Array((width > 0 ? photos : []).enumerated()), id: \.element.id) { index, photo in

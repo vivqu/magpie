@@ -44,7 +44,7 @@ private struct ShopPagesRow: View {
                 Toggle("Send shop pages to Claude", isOn: $isOn)
                     .toggleStyle(.checkbox)
                     .font(Theme.Fonts.body)
-                Text("When you add a link, Maggie sends the page’s text and link to Claude to fill in what’s missing. Your collection and notes are never sent.")
+                Text("When you add a link, Maggie sends the page’s text, link and photos to Claude to fill in what’s missing and choose which photos to keep. Your own photos, collection and notes are never sent.")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)

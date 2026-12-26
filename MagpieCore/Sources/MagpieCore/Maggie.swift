@@ -78,35 +78,36 @@ public struct Maggie: Sendable {
     }
 
     public func read(_ page: Page, key: String) async -> Reply {
-        var usage = ClaudeUsage()
-        var problem = Problem.failed
-        // An answer that doesn't fit the form is worth asking for once more. Nothing else is.
-        for _ in 0..<2 {
-            let reply = await ask(page, key: key)
-            usage.add(reply.usage)
-            switch reply.result {
-            case .success: return Reply(result: reply.result, usage: usage)
-            case .failure(let failure): problem = failure
-            }
-            if problem != .noMatch || Task.isCancelled { break }
-        }
-        return Reply(result: .failure(problem), usage: usage)
+        let (result, usage) = await ask(Self.body(for: page), key: key) { Self.checked($0, page: page) }
+        return Reply(result: result, usage: usage)
     }
 
-    private func ask(_ page: Page, key: String) async -> Reply {
+    /// Sends one question. An answer that doesn't fit is worth asking for once more. Nothing else is.
+    func ask<Value: Sendable>(_ body: Data, key: String, check: ([String: Any]) -> Value?) async -> (Result<Value, Problem>, ClaudeUsage) {
+        var usage = ClaudeUsage()
+        var problem = Problem.failed
+        for _ in 0..<2 {
+            let (data, status) = await send(body, key: key)
+            guard let data else { return (.failure(.offline), usage) }
+            let (value, failure, spent) = Self.value(in: data, status: status, check: check)
+            usage.add(spent)
+            if let value { return (.success(value), usage) }
+            problem = failure
+            if problem != .noMatch || Task.isCancelled { break }
+        }
+        return (.failure(problem), usage)
+    }
+
+    private func send(_ body: Data, key: String) async -> (Data?, status: Int) {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = Self.body(for: page)
-        do {
-            let (data, response) = try await session.data(for: request)
-            return Self.readReply(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0, page: page)
-        } catch {
-            // The error itself is dropped, so nothing about the request can end up in a message.
-            return Reply(result: .failure(.offline), usage: ClaudeUsage())
-        }
+        request.httpBody = body
+        // An error itself is dropped, so nothing about the request can end up in a message.
+        guard let (data, response) = try? await session.data(for: request) else { return (nil, 0) }
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     // MARK: Asking
@@ -188,14 +189,19 @@ public struct Maggie: Sendable {
 
             Fill in the form for this product.\(extra)
             """
+        return request(instructions, content: message, properties: properties, effort: "low")
+    }
+
+    /// Every question is asked the same way: no tools, and an answer that has to fit the given fields.
+    static func request(_ instructions: String, content: Any, properties: [String: Any], effort: String, maxTokens: Int = 4_000) -> Data {
         let body: [String: Any] = [
             "model": model,
-            // Room for some thinking as well as the answer, which is under 300 tokens.
-            "max_tokens": 4_000,
+            // Room for some thinking as well as the answer.
+            "max_tokens": maxTokens,
             "system": instructions,
-            "messages": [["role": "user", "content": message]],
+            "messages": [["role": "user", "content": content]],
             "output_config": [
-                "effort": "low",
+                "effort": effort,
                 "format": [
                     "type": "json_schema",
                     "schema": [
@@ -210,13 +216,18 @@ public struct Maggie: Sendable {
     }
 
     /// A page can't close its own block early.
-    private static func fenced(_ text: String) -> String {
-        text.replacing(/<\/?\s*shop_(page|shipping)[^>]*>/.ignoresCase(), with: "")
+    static func fenced(_ text: String) -> String {
+        text.replacing(/<\/?\s*(shop_(page|shipping)|product)[^>]*>/.ignoresCase(), with: "")
     }
 
     // MARK: Checking the answer
 
     static func readReply(_ data: Data, status: Int, page: Page) -> Reply {
+        let (value, problem, usage) = value(in: data, status: status) { checked($0, page: page) }
+        return Reply(result: value.map { .success($0) } ?? .failure(problem), usage: usage)
+    }
+
+    static func value<Value>(in data: Data, status: Int, check: ([String: Any]) -> Value?) -> (Value?, Problem, ClaudeUsage) {
         let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard status == 200 else {
             let error = root["error"] as? [String: Any]
@@ -228,10 +239,10 @@ public struct Maggie: Sendable {
             case 429, 500...599: .busy
             default: .failed
             }
-            return Reply(result: .failure(problem), usage: ClaudeUsage())
+            return (nil, problem, ClaudeUsage())
         }
         let usage = ClaudeUsage(root["usage"] as? [String: Any] ?? [:])
-        func fail(_ problem: Problem) -> Reply { Reply(result: .failure(problem), usage: usage) }
+        func fail(_ problem: Problem) -> (Value?, Problem, ClaudeUsage) { (nil, problem, usage) }
         switch root["stop_reason"] as? String {
         case "end_turn": break
         case "refusal": return fail(.refused)
@@ -241,8 +252,9 @@ public struct Maggie: Sendable {
         }
         let blocks = root["content"] as? [[String: Any]] ?? []
         guard let text = blocks.last(where: { $0["type"] as? String == "text" })?["text"] as? String,
-              let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return fail(.noMatch) }
-        return Reply(result: .success(checked(fields, page: page)), usage: usage)
+              let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+              let value = check(fields) else { return fail(.noMatch) }
+        return (value, .noMatch, usage)
     }
 
     static func checked(_ fields: [String: Any], page: Page) -> Answer {

@@ -13,6 +13,8 @@ public struct CatalogItem: Equatable, Sendable {
     public var url: String?
     /// The main photo's address first.
     public var imageURLs: [String]
+    /// Photos from the shop that aren't needed.
+    public var unusedImageURLs: [String]
     public var buyIn: BuyIn
     public var recommendedBy: String
     public var recommendedByURL: String?
@@ -127,6 +129,7 @@ public enum Catalog {
             isPriceEnteredByHand: !text("price_entered_by").isEmpty,
             url: try link("url"),
             imageURLs: try links("image_url") + links("more_image_urls"),
+            unusedImageURLs: try links("unused_image_urls"),
             buyIn: buyIn,
             recommendedBy: text("found_through"),
             recommendedByURL: try link("found_through_url"),

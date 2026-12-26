@@ -324,6 +324,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
             return page
         }
         fetcher.image = image
+        fetcher.choose = { photos, _ in .success(Maggie.PhotoChoice(keep: Array(photos.indices))) }
         return fetcher
     }
 

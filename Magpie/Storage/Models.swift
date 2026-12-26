@@ -2,15 +2,15 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-typealias Item = SchemaV3.Item
-typealias Price = SchemaV3.Price
-typealias ItemImage = SchemaV3.ItemImage
-typealias ItemLink = SchemaV3.ItemLink
-typealias CatalogImport = SchemaV3.CatalogImport
+typealias Item = SchemaV4.Item
+typealias Price = SchemaV4.Price
+typealias ItemImage = SchemaV4.ItemImage
+typealias ItemLink = SchemaV4.ItemLink
+typealias CatalogImport = SchemaV4.CatalogImport
 
 /// The current shape of the stored data. Once a version is in use, a change gets a new version and a step in MigrationPlan.
-enum SchemaV3: VersionedSchema {
-    static let versionIdentifier = Schema.Version(3, 0, 0)
+enum SchemaV4: VersionedSchema {
+    static let versionIdentifier = Schema.Version(4, 0, 0)
     static let models: [any PersistentModel.Type] = [
         Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
     ]
@@ -44,7 +44,10 @@ enum SchemaV3: VersionedSchema {
         @Relationship(deleteRule: .cascade, inverse: \ItemLink.from) var linksOut: [ItemLink] = []
         @Relationship(deleteRule: .cascade, inverse: \ItemLink.to) var linksIn: [ItemLink] = []
 
-        var orderedImages: [ItemImage] { images.sorted { $0.order < $1.order } }
+        /// The photos in use, main one first.
+        var orderedImages: [ItemImage] { images.filter { !$0.isUnused }.sorted { $0.order < $1.order } }
+        /// Photos from the shop that were left out. Only their addresses and small copies are kept.
+        var unusedImages: [ItemImage] { images.filter(\.isUnused).sorted { $0.order < $1.order } }
 
         var buyIn: BuyIn {
             get { BuyIn(rawValue: buyInValue) ?? .anywhere }
@@ -110,16 +113,32 @@ enum SchemaV3: VersionedSchema {
         var isGenerated: Bool
         /// True for an image Vivian uploaded, false for one from the shop's page.
         var isUploaded: Bool = false
+        /// True for a shop photo that isn't needed, such as a close-up or another color. It can be added back in Edit.
+        var isUnused: Bool = false
+        /// True when the shop put an award badge or a sticker on the photo, which a cutout would keep.
+        var hasBadge: Bool = false
+        /// Width over height, and how it sits on Explore. Nil until it's been looked at.
+        var shape: Double?
+        var tileFit: String?
+        /// True once removing the background has been tried.
+        var cutoutChecked: Bool = false
+        /// True when Vivian prefers the photo as it came.
+        var showsOriginal: Bool = false
         var item: Item?
 
+        /// The file to show: the cutout, unless there isn't one or Vivian prefers the original.
+        var shownFile: String { showsOriginal ? originalFile : cutoutFile ?? originalFile }
+
         init(originalFile: String, cutoutFile: String? = nil, sourceURL: String? = nil, order: Int, isGenerated: Bool = false,
-             isUploaded: Bool = false) {
+             isUploaded: Bool = false, isUnused: Bool = false, hasBadge: Bool = false) {
             self.originalFile = originalFile
             self.cutoutFile = cutoutFile
             self.sourceURL = sourceURL
             self.order = order
             self.isGenerated = isGenerated
             self.isUploaded = isUploaded
+            self.isUnused = isUnused
+            self.hasBadge = hasBadge
         }
     }
 
@@ -127,6 +146,8 @@ enum SchemaV3: VersionedSchema {
     @Model
     final class ItemLink {
         var madeByMaggie: Bool
+        /// True once Vivian has removed it. It's kept so Maggie never suggests it again.
+        var isRemoved: Bool = false
         var from: Item?
         var to: Item?
 
@@ -171,9 +192,10 @@ extension Item {
 }
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self]
+    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self]
     static let stages: [MigrationStage] = [
         .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
         .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
+        .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
     ]
 }

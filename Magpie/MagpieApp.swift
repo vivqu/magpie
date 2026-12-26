@@ -16,6 +16,10 @@ struct MagpieApp: App {
                         .toolbarVisibility(startup.isReady ? .automatic : .hidden, for: .windowToolbar)
                         .task { await startup.fetchPhotos() }
                         .task { await startup.convertPrices() }
+                        // New photos, however they got here.
+                        .onChange(of: startup.isReady) { startup.lookAtPhotos() }
+                        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in startup.lookAtPhotos() }
+                        .onChange(of: ImageCache.arrivals.count) { startup.lookAtPhotos() }
                         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                             Task { await startup.convertPrices() }
                         }
@@ -48,7 +52,7 @@ final class Startup {
     // Tests run inside the app, and must never touch the real collection or contact a shop.
     nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     #if DEBUG
-    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || SpeedTest.itemsToMake > 0 }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || PhotoPass.results != nil || PhotoPass.chosen != nil || SpeedTest.itemsToMake > 0 }
     #else
     static let isTrial = false
     #endif
@@ -91,6 +95,14 @@ final class Startup {
             Task { await LinkTrial.run(links, in: container.mainContext) }
         } else if let file = USACheck.results {
             Task { await USACheck.run(file, in: container.mainContext) }
+        } else if let file = PhotoPass.results {
+            Task { await PhotoPass.run(file, in: container.mainContext) }
+        } else if let file = PhotoPass.chosen {
+            let rows = try JSONDecoder().decode([PhotoPass.Row].self, from: Data(contentsOf: URL(filePath: file)))
+            let day = Date.now.formatted(.iso8601.year().month().day())
+            let aside = Storage.folder.appending(path: "Backups/\(day) unused photos", directoryHint: .isDirectory)
+            print("Sorted \(try PhotoPass.apply(rows, in: container.mainContext, aside: aside))")
+            Task { NSApp.terminate(nil) }
         } else if let file = USACheck.chosen {
             let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)
             print("Tagged \(try USACheck.tag(Set(ids), in: container.mainContext))")
@@ -134,6 +146,11 @@ final class Startup {
         // Photos are a nicety. A failure leaves the placeholder, and the rest is tried the next time the app opens.
         try? await PhotoFetcher(context: container.mainContext).run()
         isFetchingPhotos = false
+    }
+
+    func lookAtPhotos() {
+        guard !Self.isTesting, isReady, let container else { return }
+        PhotoWorker.shared.start(container.mainContext)
     }
 
     /// Runs whenever the app comes forward. It does nothing unless a price is waiting.
