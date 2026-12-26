@@ -66,6 +66,15 @@ struct ImageFiles: Sendable {
         return new
     }
 
+    /// Saves a photo without its background beside the original, which stays as it is.
+    func saveCutout(_ image: CGImage, of name: String) throws -> String? {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return try write(data as Data, as: "\((name as NSString).deletingPathExtension)-cutout.heic", minimumSide: 1)
+    }
+
     /// Leaves only the small copy, for a photo that isn't needed but can be downloaded again.
     func deleteOriginal(_ name: String) { try? FileManager.default.removeItem(at: original(name)) }
 

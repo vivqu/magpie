@@ -67,7 +67,7 @@ struct EditPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             Group {
-                if let shown {
+                if let shown = draft.fields.photos.first(where: { $0.file == shown })?.shown {
                     StoredImage(file: shown, size: .full).id(shown)
                         .contentShape(.rect)
                         .photoMenu(shown, name: draft.fields.name)

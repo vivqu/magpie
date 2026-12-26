@@ -5,18 +5,24 @@ import SwiftUI
 nonisolated enum LoadingPhotos {
     private static let file = Storage.folder.appending(path: "Loading photos.json")
 
-    static func saved() -> [String] {
-        ((try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? [])
-            .filter { FileManager.default.fileExists(atPath: ImageFiles.shared.small($0).path) }
+    struct Entry: Codable, Equatable, Sendable {
+        let file: String
+        /// True for a picture without a background, which is shown whole with room around it.
+        let isSpaced: Bool
+    }
+
+    static func saved() -> [Entry] {
+        ((try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? [])
+            .filter { FileManager.default.fileExists(atPath: ImageFiles.shared.small($0.file).path) }
     }
 
     /// Roughly square photos first, because they fit the tiles with the least cut off.
-    static func pick(from photos: [WallLayout.Photo]) -> [String] {
-        let square = photos.filter { (0.9...1.4).contains($0.shape) }
-        return (square + photos.filter { !square.contains($0) }).prefix(6).map(\.file)
+    static func pick(from tiles: [WallTile]) -> [Entry] {
+        let isSquare = { (tile: WallTile) in (0.9...1.4).contains(tile.photo.shape) }
+        return (tiles.filter(isSquare) + tiles.filter { !isSquare($0) }).prefix(6).map { Entry(file: $0.photo.file, isSpaced: $0.fit == .spaced) }
     }
 
-    static func save(_ files: [String]) {
+    static func save(_ files: [Entry]) {
         guard files != saved() else { return }
         try? JSONEncoder().encode(files).write(to: file, options: .atomic)
     }
@@ -85,7 +91,11 @@ struct LoadingScreen: View {
                 let index = row * 2 + side
                 ZStack {
                     Theme.Colors.tile
-                    if index < files.count { StoredImage(file: files[index], fills: true) }
+                    if index < files.count {
+                        let isSpaced = files[index].isSpaced
+                        StoredImage(file: files[index].file, fills: !isSpaced)
+                            .padding(isSpaced ? Theme.Size.loadingTile * Theme.Size.tileInset : 0)
+                    }
                 }
                 .frame(width: Theme.Size.loadingTile, height: Self.heights[side][row])
                 .clipped()

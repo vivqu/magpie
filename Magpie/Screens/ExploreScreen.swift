@@ -103,7 +103,7 @@ struct WallTile: Equatable, Identifiable, Sendable {
             if let item = image.item, first[item.persistentModelID] == nil { first[item.persistentModelID] = (item, image) }
         }
         return first.values.sorted { $0.item.position < $1.item.position }.compactMap { item, image in
-            let file = image.originalFile
+            let file = image.shownFile
             guard let shape = image.shape ?? files.shape(file) else { return nil }
             let label = item.brand.isEmpty ? item.name : "\(item.brand), \(item.name)"
             return WallTile(id: item.persistentModelID, label: label, photo: WallLayout.Photo(file: file, shape: shape),
@@ -184,8 +184,7 @@ struct ExploreScreen: View {
             }
         }
         (tiles, layout) = (found, new)
-        let photos = found.map(\.photo)
-        Task.detached { LoadingPhotos.save(LoadingPhotos.pick(from: photos)) }
+        Task.detached { LoadingPhotos.save(LoadingPhotos.pick(from: found)) }
         progress(1)
     }
 

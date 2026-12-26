@@ -41,7 +41,7 @@ struct ItemPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             Group {
-                if let shown {
+                if let shown = photos.first(where: { $0.originalFile == shown })?.shownFile {
                     StoredImage(file: shown, size: .full).id(shown)
                         .contentShape(.rect)
                         .photoMenu(shown, name: item.name)
@@ -79,10 +79,10 @@ struct ItemPage: View {
         HStack(spacing: Theme.Space.m) {
             ForEach(Array(photos.enumerated()), id: \.element.originalFile) { index, photo in
                 Button { shownFile = photo.originalFile } label: {
-                    PhotoTile(file: photo.originalFile, isSelected: photo.originalFile == shown)
+                    PhotoTile(file: photo.shownFile, isSelected: photo.originalFile == shown)
                 }
                 .buttonStyle(.plain)
-                .photoMenu(photo.originalFile, name: item.name)
+                .photoMenu(photo.shownFile, name: item.name)
                 .accessibilityLabel("Photo \(index + 1)")
                 .accessibilityAddTraits(photo.originalFile == shown ? .isSelected : [])
             }

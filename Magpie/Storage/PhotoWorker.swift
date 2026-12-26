@@ -2,13 +2,14 @@ import CoreGraphics
 import Foundation
 import SwiftData
 
-/// Looks at each new photo once, after it's saved, and keeps what Explore needs to know.
+/// Looks at each new photo once, after it's saved. It removes a plain background, and keeps what Explore needs to know.
 /// It works out what's left each time it runs, so stopping loses nothing.
 @MainActor
 final class PhotoWorker {
     static let shared = PhotoWorker()
 
     var files = ImageFiles.shared
+    var cut: @Sendable (URL) -> CGImage? = { Cutout.make(from: $0).image }
     private var task: Task<Void, Never>?
     private var isWanted = false
 
@@ -27,27 +28,48 @@ final class PhotoWorker {
 
     func finish() async { await task?.value }
 
+    private struct Found: Sendable {
+        var cutout: String?
+        var isChecked: Bool
+        var shape: Double
+        var fit: PhotoFit
+    }
+
     private func run(_ context: ModelContext) async {
-        let photos = (try? context.fetch(FetchDescriptor<ItemImage>(predicate: #Predicate { $0.tileFit == nil && !$0.isUnused }))) ?? []
-        let files = files
-        var found: [(photo: ItemImage, file: String, shape: Double, fit: PhotoFit)] = []
-        for photo in photos {
-            let file = photo.originalFile
-            guard let (shape, fit) = await Self.look(at: file, in: files) else { continue }
-            found.append((photo, file, shape, fit))
+        let photos = (try? context.fetch(FetchDescriptor<ItemImage>(predicate: #Predicate { !$0.isUnused }))) ?? []
+        let (files, cut) = (files, cut)
+        var found: [(photo: ItemImage, file: String, showsOriginal: Bool, result: Found)] = []
+        for photo in photos where !photo.isDeleted && photo.modelContext != nil {
+            // Cutouts have no web address, so on a new Mac they're made again.
+            let isLost = photo.cutoutFile.map { !files.exists($0) } ?? false
+            guard photo.tileFit == nil || !photo.cutoutChecked || isLost else { continue }
+            let (file, showsOriginal) = (photo.originalFile, photo.showsOriginal)
+            // Vivian's own photos stay as they are. A badge would be cut out along with the product.
+            let canCut = !photo.isUploaded && !photo.isGenerated && !photo.hasBadge
+            guard let result = await Self.look(at: file, cutout: isLost ? nil : photo.cutoutFile, tries: canCut && (!photo.cutoutChecked || isLost),
+                                               showsOriginal: showsOriginal, cut: cut, in: files) else { continue }
+            found.append((photo, file, showsOriginal, result))
         }
         var changed = false
-        for (photo, file, shape, fit) in found where !photo.isDeleted && photo.modelContext != nil && photo.originalFile == file {
-            (photo.shape, photo.tileFit) = (shape, fit.rawValue)
+        for (photo, file, showsOriginal, result) in found where !photo.isDeleted && photo.modelContext != nil && photo.originalFile == file {
+            // Left out while it was being looked at.
+            if photo.isUnused { result.cutout.map(files.delete); continue }
+            (photo.cutoutFile, photo.cutoutChecked) = (result.cutout, result.isChecked)
+            if photo.showsOriginal == showsOriginal { (photo.shape, photo.tileFit) = (result.shape, result.fit.rawValue) }
             changed = true
         }
         if changed { try? context.save() }
     }
 
-    @concurrent private static func look(at file: String, in files: ImageFiles) async -> (Double, PhotoFit)? {
+    @concurrent private static func look(at file: String, cutout: String?, tries: Bool, showsOriginal: Bool,
+                                         cut: @Sendable (URL) -> CGImage?, in files: ImageFiles) async -> Found? {
         // A photo that isn't here yet is looked at once it's been downloaded.
-        guard let image = files.load(file, small: true) else { return nil }
+        guard files.exists(file) else { return nil }
+        var cutout = cutout
+        if tries, let image = cut(files.original(file)) { cutout = try? files.saveCutout(image, of: file) }
+        guard let image = files.load(showsOriginal ? file : cutout ?? file, small: true) else { return nil }
         let shape = Double(image.width) / Double(image.height)
-        return (shape, await PhotoFit.of(image, in: WallLayout.tileShape(for: shape)))
+        let fit = cutout != nil && !showsOriginal ? .spaced : await PhotoFit.of(image, in: WallLayout.tileShape(for: shape))
+        return Found(cutout: cutout, isChecked: true, shape: shape, fit: fit)
     }
 }

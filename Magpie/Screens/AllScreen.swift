@@ -157,7 +157,7 @@ private struct ItemGrid: View {
                     ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
                         Button { open(item) } label: { ItemCell(item: item) }
                             .buttonStyle(.plain)
-                            .photoMenu(item.orderedImages.first?.originalFile, name: item.name)
+                            .photoMenu(item.orderedImages.first?.shownFile, name: item.name)
                             .overlay(alignment: .trailing) {
                                 // No line against the window's edge.
                                 if (index + 1) % count != 0 {
@@ -210,7 +210,7 @@ private struct ItemCell: View {
     }
 
     @ViewBuilder private var picture: some View {
-        if let file = item.orderedImages.first?.originalFile {
+        if let file = item.orderedImages.first?.shownFile {
             StoredImage(file: file)
                 .frame(width: Theme.Size.cellImage.width, height: Theme.Size.cellImage.height)
                 // Centered between the name and the price.

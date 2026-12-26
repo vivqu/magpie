@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import MagpieCore
 import SwiftData
@@ -184,4 +185,92 @@ import Testing
         #expect(try PhotoPass.apply([back], in: context, files: files, aside: aside) == (0, 0, 0))
     }
     #endif
+
+    // MARK: Cutouts
+
+    private func worker(cuts: Bool = true) -> PhotoWorker {
+        let worker = PhotoWorker()
+        worker.files = files
+        worker.cut = { _ in cuts ? ImageFiles.sample(300, 500) : nil }
+        return worker
+    }
+
+    private func work(_ worker: PhotoWorker) async {
+        worker.start(context)
+        await worker.finish()
+    }
+
+    private func itemWithPhotos(_ photos: [ItemImage]) throws -> Item {
+        let item = Item(position: 0, name: "Lamp", category: "Home")
+        context.insert(item)
+        item.images = photos
+        try context.save()
+        return item
+    }
+
+    private func photo(_ order: Int, isUploaded: Bool = false, hasBadge: Bool = false) throws -> ItemImage {
+        ItemImage(originalFile: try #require(try files.save(samplePNG())), sourceURL: "https://shop.example/\(order).png", order: order,
+                  isUploaded: isUploaded, hasBadge: hasBadge)
+    }
+
+    @Test func onlyShopPhotosWithoutABadgeAreCutOut() async throws {
+        let item = try itemWithPhotos([photo(0), photo(1, isUploaded: true), photo(2, hasBadge: true)])
+        await work(worker())
+        let photos = item.orderedImages
+        let cutout = try #require(photos[0].cutoutFile)
+        #expect(photos.map { $0.cutoutFile != nil } == [true, false, false] && photos.allSatisfy(\.cutoutChecked))
+        #expect(photos[0].shownFile == cutout && photos[0].tileFit == "spaced" && photos[0].shape == 0.6)
+        // The original stays, and the new file is see-through.
+        #expect(files.exists(photos[0].originalFile) && files.load(cutout, small: false)?.alphaInfo.isSeeThrough == true)
+        #expect(await WallTile.all(in: container, files: files).first?.photo.file == cutout)
+
+        // It's only tried once, but a cutout whose file is gone is made again.
+        await work(worker(cuts: false))
+        #expect(photos[0].cutoutFile == cutout)
+        files.delete(cutout)
+        await work(worker())
+        #expect(photos[0].cutoutFile == cutout && files.exists(cutout))
+    }
+
+    @Test func theOriginalCanBeUsedInstead() async throws {
+        let item = try itemWithPhotos([photo(0), photo(1)])
+        await work(worker())
+        let (original, cutout) = (item.orderedImages[0].originalFile, try #require(item.orderedImages[0].cutoutFile))
+        let edit = ItemDraft(item, files: files)
+        #expect(edit.fields.photos[0].shown == cutout)
+        edit.toggleOriginal(edit.fields.photos[0])
+        #expect(edit.fields.photos[0].shown == original && edit.save())
+        #expect(item.orderedImages[0].shownFile == original && files.exists(cutout))
+        await work(worker())
+        #expect(item.orderedImages[0].shape == 640.0 / 427 && item.orderedImages[0].cutoutFile == cutout)
+
+        let again = ItemDraft(item, files: files)
+        again.toggleOriginal(again.fields.photos[0])
+        #expect(again.save() && item.orderedImages[0].shownFile == cutout)
+
+        // Deleting a photo deletes its cutout.
+        let last = ItemDraft(item, files: files)
+        last.remove(last.fields.photos[0])
+        #expect(files.exists(cutout) && last.save())
+        #expect(!files.exists(cutout) && !files.exists(original) && files.load(cutout, small: true) == nil && item.images.count == 1)
+    }
+
+    @Test func aPhotoWithNothingInItIsLeftAlone() throws {
+        let file = try #require(try files.save(samplePNG()))
+        #expect(Cutout.make(from: files.original(file)).image == nil)
+    }
+}
+
+private extension ImageFiles {
+    /// A see-through picture with something in the middle.
+    nonisolated static func sample(_ width: Int, _ height: Int) -> CGImage? {
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.fillEllipse(in: CGRect(x: 20, y: 20, width: width - 40, height: height - 40))
+        return context?.makeImage()
+    }
+}
+
+private extension CGImageAlphaInfo {
+    var isSeeThrough: Bool { ![.none, .noneSkipFirst, .noneSkipLast].contains(self) }
 }

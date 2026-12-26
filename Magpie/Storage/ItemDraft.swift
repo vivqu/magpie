@@ -11,7 +11,12 @@ final class ItemDraft {
         var source: String?
         var isUploaded = false
         var hasBadge = false
+        /// The photo without its background, when there is one.
+        var cutout: String?
+        var showsOriginal = false
         var id: String { file }
+        /// The file to show.
+        var shown: String { showsOriginal ? file : cutout ?? file }
     }
 
     struct Fields: Equatable {
@@ -93,7 +98,8 @@ final class ItemDraft {
 
     private static func fields(of item: Item) -> Fields {
         func photo(_ image: ItemImage) -> Photo {
-            Photo(file: image.originalFile, source: image.sourceURL, isUploaded: image.isUploaded, hasBadge: image.hasBadge)
+            Photo(file: image.originalFile, source: image.sourceURL, isUploaded: image.isUploaded, hasBadge: image.hasBadge,
+                  cutout: image.cutoutFile, showsOriginal: image.showsOriginal)
         }
         return Fields(
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
@@ -218,6 +224,14 @@ final class ItemDraft {
         guard PhotoSet(fields) != before else { return }
         hasArrangedPhotos = true
         if let undo { allowUndo(name, from: PhotoSet(fields), to: before, with: undo) }
+    }
+
+    /// Switches between the photo as it came and the one without its background.
+    func toggleOriginal(_ photo: Photo, undo: UndoManager? = nil) {
+        guard photo.cutout != nil else { return }
+        arrange(photo.showsOriginal ? "Remove Background" : "Use Original Photo", undo: undo) { fields in
+            if let index = fields.photos.firstIndex(where: { $0.id == photo.id }) { fields.photos[index].showsOriginal.toggle() }
+        }
     }
 
     private struct PhotoSet: Equatable {
@@ -473,7 +487,9 @@ final class ItemDraft {
         let kept = Set(all.map(\.file))
         // A second copy leaves the first one's photos alone.
         let removed = isNew ? [] : Set((original.photos + original.unused).map(\.file)).subtracting(kept)
+        var gone = removed
         for image in item.images where removed.contains(image.originalFile) {
+            if let cutout = image.cutoutFile { gone.insert(cutout) }
             item.images.removeAll { $0 === image }
             context.delete(image)
         }
@@ -486,8 +502,15 @@ final class ItemDraft {
         for image in item.images {
             image.order = places[image.originalFile] ?? image.order
             image.isUnused = unused.contains(image.originalFile)
+            if image.isUnused, let cutout = image.cutoutFile {
+                gone.insert(cutout)
+                (image.cutoutFile, image.cutoutChecked, image.showsOriginal) = (nil, false, false)
+            }
+            let showsOriginal = fields.photos.first { $0.file == image.originalFile }?.showsOriginal ?? false
+            // Looked at again, because the other picture has another shape.
+            if image.showsOriginal != showsOriginal { (image.showsOriginal, image.shape, image.tileFit) = (showsOriginal, nil, nil) }
         }
         item.imageChosen = !isNew || hasArrangedPhotos || fields.photos.contains(where: \.isUploaded)
-        return removed
+        return gone
     }
 }

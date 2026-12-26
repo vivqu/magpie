@@ -127,14 +127,15 @@ struct PhotoRow: View {
 
     private func tile(_ photo: ItemDraft.Photo, _ index: Int) -> some View {
         Button { if !hasJustDragged { preview(photo.file) } } label: {
-            PhotoTile(file: photo.file, isSelected: photo.file == shown)
+            PhotoTile(file: photo.shown, isSelected: photo.file == shown)
         }
         .buttonStyle(.plain)
         .simultaneousGesture(moving(photo, index))
-        .photoMenu(photo.file, name: draft.fields.name) {
+        .photoMenu(photo.shown, name: draft.fields.name) {
             if index > 0 { Button("Make main photo") { makeMain(photo) } }
             if index > 0 { Button("Move left") { draft.move(photo, to: index - 1, undo: undo) } }
             if index < photos.count - 1 { Button("Move right") { draft.move(photo, to: index + 1, undo: undo) } }
+            if photo.cutout != nil { Button(photo.showsOriginal ? "Remove background" : "Use original photo") { draft.toggleOriginal(photo, undo: undo) } }
             Button("Remove photo") { draft.remove(photo, undo: undo) }
         }
         .accessibilityLabel(index == 0 ? "Photo 1, main" : "Photo \(index + 1)")
@@ -146,7 +147,7 @@ struct PhotoRow: View {
         }
         .overlay(alignment: .topTrailing) {
             Button { draft.remove(photo, undo: undo) } label: {
-                RemoveMark(file: photo.file)
+                RemoveMark(file: photo.shown)
             }
             .buttonStyle(.plain)
             .help("Remove photo")
