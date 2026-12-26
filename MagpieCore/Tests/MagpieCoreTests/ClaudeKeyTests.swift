@@ -22,7 +22,7 @@ import Testing
 }
 
 @Suite(.serialized) struct ClaudeKeyCheckTests {
-    @Test(arguments: [(200, "Key works"), (401, "Claude didn’t accept this key"), (403, "Claude didn’t accept this key"),
+    @Test(arguments: [(200, "Valid API key added."), (401, "Claude didn’t accept this key"), (403, "Claude didn’t accept this key"),
                       (429, "Couldn’t reach Claude"), (500, "Couldn’t reach Claude"), (0, "Couldn’t reach Claude")])
     func messages(status: Int, expected: String) async {
         FakeClaude.status = status

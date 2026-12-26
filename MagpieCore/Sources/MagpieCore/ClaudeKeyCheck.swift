@@ -7,7 +7,7 @@ public enum ClaudeKeyCheck {
 
         public var message: String {
             switch self {
-            case .works: "Key works"
+            case .works: "Valid API key added."
             case .notAccepted: "Claude didn’t accept this key"
             case .unreachable: "Couldn’t reach Claude"
             }
