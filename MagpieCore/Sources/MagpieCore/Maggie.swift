@@ -122,6 +122,7 @@ public struct Maggie: Sendable {
         ("Hobbies", ["Books", "Cookbooks", "Stationery"]),
         ("Home", ["Audio", "Clocks", "Decor", "Desk", "Furniture", "Household", "Kitchen", "Lamps", "Rugs"]),
         ("Jewelry", ["Bracelets", "Brooches", "Earrings", "Necklaces", "Rings"]),
+        ("Misc", ["Umbrellas"]),
         ("Pets", ["Leashes"]),
         ("Shoes", ["Boots", "Heels", "Sandals", "Sneakers"]),
         ("Tech", ["Audio", "Gadgets"]),
@@ -136,7 +137,7 @@ public struct Maggie: Sendable {
         products, an error or a robot check, use null for every field.
 
         category and type: pick from this list. If the category fits but no type does, give a short plural noun of \
-        your own as the type. If no category fits, use null for both. Go by what the thing itself is, not by one of \
+        your own as the type. Misc is only for a product that fits no other category, also with a short plural noun as the type. Go by what the thing itself is, not by one of \
         its features. Footwear described anywhere as a boot is Boots, whatever its heel. A book of recipes or about cooking is Cookbooks. Any other book is Books, \
         and something to cook with is never Cookbooks.
         \(types.map { "- \($0.category): \($0.types.joined(separator: ", "))" }.joined(separator: "\n"))

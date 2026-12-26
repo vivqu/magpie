@@ -267,10 +267,11 @@ struct EditPage: View {
 
     // MARK: Type
 
-    /// The types in the collection, and Cookbooks, which Vivian asked for before anything had it.
+    /// The types in the collection, and two that Vivian asked for, which are there even when nothing has them.
     static func types(of items: [Item]) -> [String: [String]] {
         var types = Dictionary(grouping: items, by: \.category).mapValues { Set($0.map(\.type)).subtracting([""]) }
         types["Hobbies", default: []].insert("Cookbooks")
+        types["Misc", default: []].insert("Umbrellas")
         return types.mapValues { $0.sorted() }
     }
 

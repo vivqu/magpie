@@ -118,7 +118,7 @@ import Testing
     }
 
     @Test func cookbooksCanBeChosenBeforeAnythingIsOne() {
-        #expect(EditPage.types(of: items) == ["Any": ["Boots", "Dresses", "Earrings"], "Hobbies": ["Cookbooks"]])
+        #expect(EditPage.types(of: items) == ["Any": ["Boots", "Dresses", "Earrings"], "Hobbies": ["Cookbooks"], "Misc": ["Umbrellas"]])
         let book = Item(position: 9, name: "Korean Home Cooking", category: "Hobbies", type: "Cookbooks")
         #expect(EditPage.types(of: [book])["Hobbies"] == ["Cookbooks"])
         #expect(ItemSearch.matches("cookbook", in: items + [book], leavingOut: []).map(\.name) == ["Korean Home Cooking"])
