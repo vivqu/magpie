@@ -108,6 +108,8 @@ extension Maggie {
             if photo.shows == "product", photo.angle == "other" || angles.insert(photo.angle).inserted { products.append(index) }
             if photo.shows == "person" { people.append(index) }
         }
+        // A product photo is never lost to a larger repeat of it.
+        if products.isEmpty, let first = (0..<count).first(where: { seen[$0]!.shows == "product" }) { products = [first] }
         var keep = products + people.prefix(1)
         // Something always stays.
         if keep.isEmpty { keep = [wanted.first ?? 0] }

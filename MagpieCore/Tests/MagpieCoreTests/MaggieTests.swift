@@ -302,6 +302,7 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
     }
 
     @Test func somethingAlwaysStays() {
+        #expect(choice([("product", "front"), ("person", "front"), ("repeat", "front")], keep: [3, 2])?.keep == [0, 1])
         #expect(choice([("close_up", "other"), ("close_up", "other")], keep: [2])?.keep == [1])
         #expect(choice([("text", "other"), ("unrelated", "other")], keep: [])?.keep == [0])
     }
