@@ -30,7 +30,6 @@ enum Theme {
         static let tag = Font.system(size: 11, weight: .semibold)
         static let plusIcon = Font.system(size: 18)
         static let backIcon = Font.system(size: 16, weight: .medium)
-        static let removeIcon = Font.system(size: 8, weight: .bold)
         static let chevronIcon = Font.system(size: 12, weight: .semibold)
     }
 
@@ -60,9 +59,12 @@ enum Theme {
         static let cellImage = CGSize(width: 200, height: 160)
         static let detailsColumn: CGFloat = 364
         static let missingImage = CGSize(width: 360, height: 440)
-        static let photoTile = CGSize(width: 68, height: 78)
-        /// The × on a photo, and the larger area around it that takes a click.
-        static let removeMark: CGFloat = 16
+        static let photoTile = CGSize(width: 68, height: 68)
+        /// The × on a photo, how far it is from the corner, and the larger area around it that takes a click.
+        static let removeMark: CGFloat = 9
+        static let removeLine: CGFloat = 1.25
+        static let removeLineHover: CGFloat = 1.75
+        static let removeInset: CGFloat = 8
         static let removeArea: CGFloat = 24
         static let formLabel: CGFloat = 144
         static let formRow: CGFloat = 52

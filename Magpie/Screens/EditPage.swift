@@ -38,6 +38,11 @@ struct EditPage: View {
             }
         }
         .foregroundStyle(Theme.Colors.ink)
+        .photoKeys { isRight in
+            guard let next = PhotoKeys.next(after: shown, in: draft.fields.photos.map(\.file), forward: isRight) else { return false }
+            previewed = next
+            return true
+        }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image]) { result in
             guard let url = try? result.get() else { return }
             Task { await add(try? Data(contentsOf: url)) }
@@ -47,6 +52,12 @@ struct EditPage: View {
     // MARK: Pictures
 
     private var shown: String? { draft.fields.photos.first { $0.file == previewed }?.file ?? draft.fields.photos.first?.file }
+
+    /// Also stops typing, so the arrow keys go on from this photo.
+    private func preview(_ file: String?) {
+        previewed = file
+        NSApp.keyWindow?.makeFirstResponder(nil)
+    }
 
     /// Shows the new one, which goes first.
     private func add(_ data: Data?) async {
@@ -98,7 +109,7 @@ struct EditPage: View {
     }
 
     private var photoRow: some View {
-        PhotoRow(draft: draft, shown: shown, isDropTarget: isDropTarget, preview: { previewed = $0 }, upload: { isChoosingFile = true })
+        PhotoRow(draft: draft, shown: shown, isDropTarget: isDropTarget, preview: preview, upload: { isChoosingFile = true })
     }
 
     // MARK: Form

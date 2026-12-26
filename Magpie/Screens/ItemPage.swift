@@ -56,20 +56,37 @@ struct ItemPage: View {
             .accessibilityLabel(shown == nil ? "No image yet" : "Photo of \(item.name)")
             // One photo is already showing, so a row of one would add nothing.
             if photos.count > 1 {
-                HStack(spacing: Theme.Space.m) {
-                    ForEach(Array(photos.enumerated()), id: \.element.originalFile) { index, photo in
-                        Button { shownFile = photo.originalFile } label: {
-                            PhotoTile(file: photo.originalFile, isSelected: photo.originalFile == shown)
-                        }
-                        .buttonStyle(.plain)
-                        .photoMenu(photo.originalFile, name: item.name)
-                        .accessibilityLabel("Photo \(index + 1)")
-                        .accessibilityAddTraits(photo.originalFile == shown ? .isSelected : [])
-                    }
+                ScrollViewReader { row in
+                    ScrollView(.horizontal) { photoRow.padding(2 * Theme.Size.outline) }
+                        .scrollIndicators(.hidden)
+                        .scrollBounceBehavior(.basedOnSize)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // Room for the outline, which sits outside the photo.
+                        .padding(-2 * Theme.Size.outline)
+                        .onChange(of: shown) { if let shown { row.scrollTo(shown) } }
                 }
             }
         }
         .padding(.horizontal, Theme.Space.section)
+        .photoKeys { isRight in
+            guard let next = PhotoKeys.next(after: shown, in: photos.map(\.originalFile), forward: isRight) else { return false }
+            shownFile = next
+            return true
+        }
+    }
+
+    private var photoRow: some View {
+        HStack(spacing: Theme.Space.m) {
+            ForEach(Array(photos.enumerated()), id: \.element.originalFile) { index, photo in
+                Button { shownFile = photo.originalFile } label: {
+                    PhotoTile(file: photo.originalFile, isSelected: photo.originalFile == shown)
+                }
+                .buttonStyle(.plain)
+                .photoMenu(photo.originalFile, name: item.name)
+                .accessibilityLabel("Photo \(index + 1)")
+                .accessibilityAddTraits(photo.originalFile == shown ? .isSelected : [])
+            }
+        }
     }
 
     private var details: some View {

@@ -192,11 +192,38 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
 
     @Test func placesInTheRow() {
         let row = PhotoPlaces(width: 560)
-        #expect(row.columns == 7 && row.height(7) == 78 && row.height(8) == 168)
-        #expect(row.origin(0) == .zero && row.origin(8) == CGPoint(x: 80, y: 90))
+        #expect(row.columns == 7 && row.height(7) == 68 && row.height(8) == 148)
+        #expect(row.origin(0) == .zero && row.origin(8) == CGPoint(x: 80, y: 80))
         #expect(row.nearest(to: CGPoint(x: 45, y: 5), count: 3) == 1 && row.nearest(to: CGPoint(x: 35, y: -50), count: 3) == 0)
         #expect(row.nearest(to: CGPoint(x: 500, y: 0), count: 3) == 2 && row.nearest(to: CGPoint(x: 10, y: 95), count: 9) == 7)
         #expect(PhotoPlaces(width: 0).columns == 1)
+    }
+
+    @Test func theRemoveMarkIsReadableOnAnyPhoto() throws {
+        /// A photo of one gray, with a square of another in its top right corner.
+        func photo(_ width: Int, _ height: Int, gray: CGFloat, corner: CGFloat? = nil, alpha: CGFloat = 1) throws -> CGImage {
+            let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(gray: gray, alpha: alpha)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            if let corner {
+                context.setFillColor(gray: corner, alpha: 1)
+                context.fill(CGRect(x: width * 2 / 3, y: height * 2 / 3, width: width, height: height))
+            }
+            return try #require(context.makeImage())
+        }
+        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0.95)).isEmpty)
+        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0.1)).contains(CGRect(x: 0, y: 0, width: 24, height: 24)))
+        // Only the corner matters.
+        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0.1, corner: 0.9)).isEmpty)
+        #expect(try !RemoveMark.darkPart(photo(300, 300, gray: 0.9, corner: 0.1)).isEmpty)
+        // Beside a narrow photo, above a wide one and through a cutout, the light tile shows.
+        #expect(try RemoveMark.darkPart(photo(100, 300, gray: 0)).isEmpty)
+        #expect(try RemoveMark.darkPart(photo(300, 100, gray: 0)).isEmpty)
+        #expect(try RemoveMark.darkPart(photo(300, 300, gray: 0, alpha: 0)).isEmpty)
+        // A dark photo that ends partway under the × makes only that part white.
+        let edge = try RemoveMark.darkPart(photo(200, 300, gray: 0)).maxX
+        #expect(edge > 7 && edge < 16)
     }
 
     @Test func deletingTakesEverythingAndStaysDeleted() async throws {

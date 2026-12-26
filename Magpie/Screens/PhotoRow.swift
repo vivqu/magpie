@@ -110,12 +110,7 @@ struct PhotoRow: View {
         }
         .overlay(alignment: .topTrailing) {
             Button { draft.remove(photo, undo: undo) } label: {
-                Image(systemName: "xmark").font(Theme.Fonts.removeIcon)
-                    .foregroundStyle(Theme.Colors.ink)
-                    .frame(width: Theme.Size.removeMark, height: Theme.Size.removeMark)
-                    .background(Theme.Colors.paper)
-                    .frame(width: Theme.Size.removeArea, height: Theme.Size.removeArea, alignment: .topTrailing)
-                    .contentShape(.rect)
+                RemoveMark(file: photo.file)
             }
             .buttonStyle(.plain)
             .help("Remove photo")
