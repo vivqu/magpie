@@ -1,0 +1,92 @@
+# Design language
+
+## Name
+
+The app is **Magpie**, after the bird known in folklore for collecting shiny things. The app does the same: it's a place to gather things that catch your eye. The name is short, plain and a little playful.
+
+The agent that powers it is **Maggie**, a nickname for Magpie. Use Maggie for the work AI does in the app, and Magpie for the app itself.
+
+## Feel
+A warm paper catalog of things you might buy. The items carry the color and personality; the app is paper, thin ink lines and type. It should feel like a high-end app made by Apple: few controls, exact alignment, nothing decorative.
+
+## Color
+| Token | Hex | Use | Contrast on `paper` |
+|---|---|---|---|
+| `paper` | #FDFBF7 | Window, All grid, forms | |
+| `tile` | #F4EEE1 | Explore tiles, large image areas, drop areas | |
+| `line` | #DED6C3 | Header line, form row lines. Never the only sign of a control | 1.4:1 |
+| `edge` | #8C877E | Dashed drop areas. Never text | 3.5:1 |
+| `ink-soft` | #5F5B55 | Labels, unselected tab, old prices | 6.5:1 |
+| `ink` | #1D1D1F | Text, Ledger lines, solid buttons | 16.3:1 |
+| `yellow` | #FEE079 | The accent. Behind a price that has dropped | |
+| `green` | #03725A | Reserved | 5.7:1 |
+| `pink` | #ECB5BC | Reserved | |
+| `purple` | #9CACD7 | Reserved | |
+| `blue` | #0299DB | Reserved | 3.1:1 |
+
+- Text uses `ink` or `ink-soft` only. Both pass 4.5:1 on `paper` and `tile`. On `yellow`, use `ink` only.
+- `yellow` is the only accent in use. Use `ink` for all other emphasis, buttons included.
+- `green`, `pink`, `purple` and `blue` are reserved. Only Vivian decides where they go. Don't use one, or suggest it in a mock, until this file gives it a use.
+- Light appearance only.
+
+## Type
+Two families, both built into macOS. Use the system font APIs and don't bundle either one off Apple platforms. Check the licences before shipping.
+
+- **SF Pro** for everything on Explore, All and in forms. In web views: `-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif`.
+- **New York**, the system serif, for Question and Title only. In web views: `ui-serif, "New York", Georgia, serif`. Browsers that can't reach New York show Georgia.
+
+| Style | Size / line | Weight | Use |
+|---|---|---|---|
+| Question | 40 / 44 | 400, New York | First add screen only |
+| Title | 26 / 31 | 400, New York | Screen title |
+| Price | 18 / 24 | 400 | Ledger price; 600 on the save form |
+| Body | 15 / 22 | 400 | Fields, buttons, notes |
+| Filter | 17 / 24 | 400, value 600 | Filter bar on All |
+| Control | 14 / 20 | 400, 600 when selected | Tabs, field labels |
+| Caption | 13 / 17 | 400 | Maker and name in the Ledger |
+| Tag | 11 / 14 | 600 | UK and EU tags. Nothing smaller |
+
+Sentence case everywhere. Prices use tabular figures in columns.
+
+## Space, lines, corners
+- Spacing steps: 4, 8, 12, 16, 20, 28, 40, 56. Window margin on Explore: 20.
+- Design window: 1280 x 800. Header: 52 high. Content scrolls under a fixed header.
+- Lines are 1 px: `ink` in the Ledger, `line` elsewhere.
+- Corners are square inside the window. macOS rounds the window itself.
+- No shadows or gradients.
+
+## Images
+- Items are flat cutouts, front on, evenly lit, with the background removed.
+- On All, cutouts sit directly on `paper`. On Explore, they sit on `tile`.
+- Cutouts need a transparent background. A white box around an item shows on warm paper.
+- Photos of an item being worn or in a room fill their tile edge to edge. Never put text over them.
+- Never stretch or recolor a product. Mark generated images as generated.
+
+## Components
+- **Loading screen:** a small ink drawing of a magpie standing in front of two centered columns of saved items, six in all, on tiles. No header, text or spinner, and lots of empty space around it. It closes as soon as the app is ready.
+- **Header:** window controls left, Explore and All centered, plus button right. Selected tab is `ink` 600, the other `ink-soft` 400. No underline or pill.
+- **Mood wall (Explore):** four columns at 1280, 20 gaps, 32 row unit. A few tiles span two columns. Image only, with maker and name available to VoiceOver.
+- **Ledger (All):** five columns at 1280, shared 1 px `ink` lines. Maker left, name right, cutout centered, price bottom left. A lower price goes first, on `yellow`, with the old one struck through in `ink-soft`.
+- **Filter bar (All only):** three wide filters, Category, Price and Buy in (Anywhere, UK, Europe). Each spans more than one grid column so the bar doesn't read as part of the grid: 60 high, 17 text. Label left, value right in 600. No sort or size control.
+- **Item page:** large cutout on `paper` with a row of small photos at the bottom left; the one showing has a 2 px `ink` outline. Once items are linked, a numbered "Related items" list always shows under the details. A small eye icon beside its label hides or shows their images on the left: crossed out when hidden, open when shown. Shown images sit loose around a smaller cutout, with numbers that match the list. If the main cutout needs to move or resize when images are shown or hidden, it animates to its new position. With none linked, the whole section is gone. Details on the right, actions at the bottom right. "Recommended by" is hidden when empty and added through Edit.
+- **Add form:** Name, Brand, Price, Type, Recommended by, Description, Notes, Related items (search your collection). UK and Europe tags and Style or Home are worked out automatically, not asked. Label column 128 wide, value beside it, `line` between rows. No boxed inputs.
+- **Buttons:** 44 high, square. One solid `ink` button per screen; the rest have a 1 px `ink` outline or are plain text.
+- **Tag:** 1 px `ink` outline, 11 text at 600: UK or EU.
+- **Notice:** one line of plain `ink` text at the top of the form.
+- **Focus:** 2 px `ink` outline, 2 px away.
+
+## UX principles
+
+**Collecting comes before buying.** The app is a collection of things you like, and buying them is optional. Items stay for as long as you want them, without reminders, expiry dates or prompts to purchase. Price is one detail among several, so it never outranks the item itself.
+
+**Let the objects shine.** The objects supply the color, character and playfulness, and the interface stays quiet so they are what you notice. Layout can be expressive through the scale and placement of the objects, while type, lines and controls stay the same on every screen.
+
+**Let AI organize, keep the taste.** AI handles the work of keeping a collection in order, including product details, categories, currency and links between related items, and you can correct anything it gets wrong. What goes into the collection is always your decision, so the app doesn’t rank, score or recommend.
+
+## Do and don't
+- Do leave empty space empty. Don't fill it with badges, counts or tips.
+- Do use weight and position for emphasis. Don't use a reserved color.
+- Do ask only for what the app can't work out.
+- Do keep the same header on every screen. Don't add a sidebar.
+- Don't show category sections on Explore.
+- Don't add hand-drawn marks, including on empty screens. The magpie on the loading screen is the only drawing.
