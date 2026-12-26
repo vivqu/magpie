@@ -25,9 +25,8 @@ final class ItemDraft {
         var recommendedByURL: String
         var details: String
         var notes: String
+        /// The first one is the main photo everywhere.
         var photos: [Photo]
-        /// The photo shown first everywhere.
-        var mainPhoto: String?
     }
 
     /// What the form is still waiting for while a page is read.
@@ -51,6 +50,9 @@ final class ItemDraft {
     private var filledPrice: (price: PriceDetails?, isByHand: Bool) = (nil, true)
     private var reading: Task<Void, Never>?
     private var isClosed = false
+    /// True once Vivian has added, moved or removed a photo.
+    private var hasArrangedPhotos = false
+    private var undoManagers: [UndoManager] = []
 
     // The price row while it's being typed over.
     private(set) var isEditingPrice = false
@@ -88,7 +90,7 @@ final class ItemDraft {
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
             type: item.type, url: item.url ?? "", recommendedBy: item.recommendedBy,
             recommendedByURL: item.recommendedByURL ?? "", details: item.details, notes: item.notes,
-            photos: photos, mainPhoto: photos.first?.file)
+            photos: photos)
     }
 
     var isReading: Bool { !waiting.isEmpty }
@@ -141,7 +143,7 @@ final class ItemDraft {
 
     // MARK: Photos
 
-    func add(_ data: Data) async {
+    func add(_ data: Data, undo: UndoManager? = nil) async {
         let files = files
         let name = try? await Task.detached { try files.save(data) }.value
         guard let name else {
@@ -150,14 +152,45 @@ final class ItemDraft {
         }
         guard !isClosed else { return files.delete(name) }
         newFiles.insert(name)
-        fields.photos.append(Photo(file: name, isUploaded: true))
-        fields.mainPhoto = name
+        arrange("Add Photo", undo: undo) { $0.insert(Photo(file: name, isUploaded: true), at: 0) }
         message = ""
     }
 
-    func remove(_ photo: Photo) {
-        fields.photos.removeAll { $0 == photo }
-        if fields.mainPhoto == photo.file { fields.mainPhoto = fields.photos.first?.file }
+    /// The file itself stays until Save, so this can be undone.
+    func remove(_ photo: Photo, undo: UndoManager? = nil) {
+        arrange("Remove Photo", undo: undo) { $0.removeAll { $0.id == photo.id } }
+    }
+
+    /// Moves a photo to a place in the row, counted from 0. The first place makes it the main one.
+    func move(_ photo: Photo, to place: Int, undo: UndoManager? = nil) {
+        arrange("Move Photo", undo: undo) { photos in
+            guard let from = photos.firstIndex(where: { $0.id == photo.id }) else { return }
+            let moved = photos.remove(at: from)
+            photos.insert(moved, at: min(max(place, 0), photos.count))
+        }
+    }
+
+    private func arrange(_ name: String, undo: UndoManager?, _ change: (inout [Photo]) -> Void) {
+        let before = fields.photos
+        change(&fields.photos)
+        guard fields.photos != before else { return }
+        hasArrangedPhotos = true
+        if let undo { allowUndo(name, from: fields.photos, to: before, with: undo) }
+    }
+
+    private func allowUndo(_ name: String, from after: [Photo], to before: [Photo], with undo: UndoManager) {
+        if !undoManagers.contains(where: { $0 === undo }) { undoManagers.append(undo) }
+        undo.registerUndo(withTarget: self) { draft in
+            MainActor.assumeIsolated {
+                guard !draft.isClosed else { return }
+                let now = draft.fields.photos
+                // Photos that came from the shop's page in the meantime stay.
+                let arrived = now.filter { photo in !before.contains { $0.id == photo.id } && !after.contains { $0.id == photo.id } }
+                draft.fields.photos = before + arrived
+                draft.allowUndo(name, from: draft.fields.photos, to: now, with: undo)
+            }
+        }
+        undo.setActionName(name)
     }
 
     // MARK: Reading a link
@@ -197,7 +230,6 @@ final class ItemDraft {
             }
             newFiles.insert(name)
             fields.photos.append(Photo(file: name, source: url.absoluteString))
-            if fields.mainPhoto == nil { fields.mainPhoto = name }
         }
         waiting.remove(.photos)
 
@@ -275,7 +307,6 @@ final class ItemDraft {
                 let copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded)
                 newFiles.insert(copy.file)
                 fields.photos = fields.photos.map { $0 == photo ? copy : $0 }
-                if fields.mainPhoto == photo.file { fields.mainPhoto = copy.file }
                 return copy
             }
         } catch {
@@ -314,6 +345,7 @@ final class ItemDraft {
             context.rollback()
             return fail("Couldn’t save. \(error.localizedDescription)")
         }
+        original = fields
         // Files go only once the change is safely stored.
         let kept = Set(fields.photos.map(\.file))
         removed.union(newFiles.subtracting(kept)).forEach(files.delete)
@@ -335,6 +367,7 @@ final class ItemDraft {
         isClosed = true
         reading?.cancel()
         waiting = []
+        undoManagers.forEach { $0.removeAllActions(withTarget: self) }
     }
 
     /// "https://…" or "instagram.com/p/…", but not "Maya" or "mum".
@@ -360,7 +393,7 @@ final class ItemDraft {
     }
 
     private func savePhotos(of item: Item, adding newPhotos: [Photo], in context: ModelContext) -> Set<String> {
-        guard isNew || fields.photos != original.photos || fields.mainPhoto != original.mainPhoto else { return [] }
+        guard isNew || fields.photos != original.photos else { return [] }
         let kept = Set(fields.photos.map(\.file))
         // A second copy leaves the first one's photos alone.
         let removed = isNew ? [] : Set(original.photos.map(\.file)).subtracting(kept)
@@ -372,12 +405,9 @@ final class ItemDraft {
             item.images.append(ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count,
                                          isUploaded: photo.isUploaded))
         }
-        let main = fields.mainPhoto
-        let sorted = item.images.sorted {
-            ($0.originalFile == main ? -1 : $0.order) < ($1.originalFile == main ? -1 : $1.order)
-        }
-        for (order, image) in sorted.enumerated() { image.order = order }
-        item.imageChosen = !isNew || fields.photos.contains(where: \.isUploaded) || main != fields.photos.first?.file
+        let places = Dictionary(fields.photos.enumerated().map { ($1.file, $0) }, uniquingKeysWith: { first, _ in first })
+        for image in item.images { image.order = places[image.originalFile] ?? image.order }
+        item.imageChosen = !isNew || hasArrangedPhotos || fields.photos.contains(where: \.isUploaded)
         return removed
     }
 }

@@ -73,16 +73,20 @@ struct PhotoCopier {
 }
 
 extension View {
-    /// The menu for a photo. It isn't there while only a placeholder is showing.
-    func photoMenu(_ file: String?, name: String, remove: (() -> Void)? = nil) -> some View {
-        modifier(PhotoMenu(file: file, name: name, remove: remove))
+    /// The menu for a photo. Copying isn't there while only a placeholder is showing.
+    func photoMenu(_ file: String?, name: String) -> some View {
+        photoMenu(file, name: name) { EmptyView() }
+    }
+
+    func photoMenu(_ file: String?, name: String, @ViewBuilder more: () -> some View) -> some View {
+        modifier(PhotoMenu(file: file, name: name, more: more()))
     }
 }
 
-private struct PhotoMenu: ViewModifier {
+private struct PhotoMenu<More: View>: ViewModifier {
     let file: String?
     let name: String
-    let remove: (() -> Void)?
+    let more: More
 
     func body(content: Content) -> some View {
         // Looked at again when a missing photo arrives.
@@ -91,7 +95,7 @@ private struct PhotoMenu: ViewModifier {
             if let file, ImageFiles.shared.exists(file) {
                 Button("Copy Photo") { Task { await PhotoCopier.shared.copy(file, name: name) } }
             }
-            if let remove { Button("Remove photo", action: remove) }
+            more
         }
     }
 }

@@ -118,13 +118,13 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         let (main, other) = (item.orderedImages[0].originalFile, item.orderedImages[1].originalFile)
 
         let second = ItemDraft(item, files: files)
-        second.fields.mainPhoto = other
+        second.move(second.fields.photos[1], to: 0)
         #expect(second.save())
         #expect(item.orderedImages.map(\.originalFile) == [other, main])
 
         let cancelled = ItemDraft(item, files: files)
         await cancelled.add(samplePNG())
-        let upload = try #require(cancelled.fields.mainPhoto)
+        let upload = try #require(cancelled.fields.photos.first?.file)
         #expect(FileManager.default.fileExists(atPath: files.original(upload).path))
         cancelled.discard()
         #expect(!FileManager.default.fileExists(atPath: files.original(upload).path))
@@ -135,6 +135,68 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(item.orderedImages.map(\.originalFile) == [main])
         #expect(!FileManager.default.fileExists(atPath: files.original(other).path))
         #expect(FileManager.default.fileExists(atPath: files.small(main).path))
+    }
+
+    /// Three photos called a, b and c, in that order.
+    private func threePhotos() async throws -> (item: Item, names: [String: String]) {
+        let item = try items(open())[0]
+        let draft = ItemDraft(item, files: files)
+        for _ in 0..<3 { await draft.add(samplePNG()) }
+        #expect(draft.save() && item.imageChosen)
+        return (item, Dictionary(uniqueKeysWithValues: zip(item.orderedImages.map(\.originalFile), ["a", "b", "c"])))
+    }
+
+    @Test func photosMoveAndTheFirstIsMain() async throws {
+        let (item, names) = try await threePhotos()
+        let draft = ItemDraft(item, files: files)
+        func row() -> String { draft.fields.photos.compactMap { names[$0.file] }.joined() }
+        #expect(row() == "abc" && !draft.hasChanges)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        func step(_ change: () -> Void) {
+            undo.beginUndoGrouping()
+            change()
+            undo.endUndoGrouping()
+        }
+        step { draft.move(draft.fields.photos[2], to: 0, undo: undo) }
+        #expect(row() == "cab" && draft.hasChanges)
+        step { draft.remove(draft.fields.photos[0], undo: undo) }
+        #expect(row() == "ab")
+        step { draft.move(draft.fields.photos[0], to: 9, undo: undo) }
+        #expect(row() == "ba")
+        undo.undo()
+        #expect(row() == "ab")
+        undo.undo()
+        #expect(row() == "cab")
+        undo.redo()
+        #expect(row() == "ab")
+        undo.undo()
+        undo.undo()
+        #expect(row() == "abc" && !draft.hasChanges)
+
+        step { draft.move(draft.fields.photos[1], to: 0, undo: undo) }
+        #expect(draft.save() && !undo.canUndo)
+        #expect(item.orderedImages.compactMap { names[$0.originalFile] } == ["b", "a", "c"])
+        #expect(ItemDraft(item, files: files).fields.photos.first?.file == item.orderedImages[0].originalFile)
+    }
+
+    @Test func cancelBringsPhotosAndTheirOrderBack() async throws {
+        let (item, names) = try await threePhotos()
+        let draft = ItemDraft(item, files: files)
+        draft.remove(draft.fields.photos[0])
+        draft.move(draft.fields.photos[1], to: 0)
+        draft.discard()
+        #expect(item.orderedImages.compactMap { names[$0.originalFile] } == ["a", "b", "c"])
+        #expect(item.orderedImages.allSatisfy { files.exists($0.originalFile) })
+    }
+
+    @Test func placesInTheRow() {
+        let row = PhotoPlaces(width: 560)
+        #expect(row.columns == 7 && row.height(7) == 78 && row.height(8) == 168)
+        #expect(row.origin(0) == .zero && row.origin(8) == CGPoint(x: 80, y: 90))
+        #expect(row.nearest(to: CGPoint(x: 45, y: 5), count: 3) == 1 && row.nearest(to: CGPoint(x: 35, y: -50), count: 3) == 0)
+        #expect(row.nearest(to: CGPoint(x: 500, y: 0), count: 3) == 2 && row.nearest(to: CGPoint(x: 10, y: 95), count: 9) == 7)
+        #expect(PhotoPlaces(width: 0).columns == 1)
     }
 
     @Test func deletingTakesEverythingAndStaysDeleted() async throws {

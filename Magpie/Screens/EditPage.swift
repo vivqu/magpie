@@ -13,6 +13,9 @@ struct EditPage: View {
     let open: (Item) -> Void
     @State private var isConfirmingDelete = false
     @Query private var items: [Item]
+    /// The photo being looked at, which needn't be the main one.
+    @State private var previewed: String?
+    @Environment(\.undoManager) private var undo
     @State private var isNamingType = false
     @State private var isChoosingFile = false
     @State private var isDropTarget = false
@@ -37,19 +40,27 @@ struct EditPage: View {
         .foregroundStyle(Theme.Colors.ink)
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.image]) { result in
             guard let url = try? result.get() else { return }
-            Task { await draft.add((try? Data(contentsOf: url)) ?? Data()) }
+            Task { await add(try? Data(contentsOf: url)) }
         }
     }
 
     // MARK: Pictures
 
+    private var shown: String? { draft.fields.photos.first { $0.file == previewed }?.file ?? draft.fields.photos.first?.file }
+
+    /// Shows the new one, which goes first.
+    private func add(_ data: Data?) async {
+        await draft.add(data ?? Data(), undo: undo)
+        previewed = nil
+    }
+
     private var pictures: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             Group {
-                if let main = draft.fields.mainPhoto {
-                    StoredImage(file: main, size: .full).id(main)
+                if let shown {
+                    StoredImage(file: shown, size: .full).id(shown)
                         .contentShape(.rect)
-                        .photoMenu(main, name: draft.fields.name)
+                        .photoMenu(shown, name: draft.fields.name)
                 } else if draft.isNew && !draft.waiting.contains(.photos) {
                     DropArea(text: "Drop a photo here", isTarget: isDropTarget) { isChoosingFile = true }
                         .frame(maxWidth: Theme.Size.missingImage.width, maxHeight: Theme.Size.missingImage.height)
@@ -81,33 +92,13 @@ struct EditPage: View {
         .background(Theme.Colors.imageArea)
         .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
             guard let provider = providers.first else { return false }
-            Task { await draft.add(await DroppedImage.data(from: provider) ?? Data()) }
+            Task { await add(await DroppedImage.data(from: provider)) }
             return true
         }
     }
 
     private var photoRow: some View {
-        HStack(spacing: Theme.Space.m) {
-            ForEach(Array(draft.fields.photos.enumerated()), id: \.element.id) { index, photo in
-                Button { draft.fields.mainPhoto = photo.file } label: {
-                    PhotoTile(file: photo.file, isSelected: photo.file == draft.fields.mainPhoto)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Show photo \(index + 1) first")
-                .photoMenu(photo.file, name: draft.fields.name) { draft.remove(photo) }
-            }
-            Button { isChoosingFile = true } label: {
-                Text("Upload").font(Theme.Fonts.caption)
-                    .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
-                    .overlay {
-                        Rectangle().strokeBorder(isDropTarget ? Theme.Colors.ink : Theme.Colors.edge,
-                                                 style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
-                    }
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .help("Choose an image, or drop one anywhere on this side")
-        }
+        PhotoRow(draft: draft, shown: shown, isDropTarget: isDropTarget, preview: { previewed = $0 }, upload: { isChoosingFile = true })
     }
 
     // MARK: Form

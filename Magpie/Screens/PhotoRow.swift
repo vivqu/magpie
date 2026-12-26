@@ -1,0 +1,177 @@
+import SwiftUI
+
+/// Where each photo goes: left to right, then onto another line when there's no room.
+struct PhotoPlaces: Equatable {
+    static let tile = Theme.Size.photoTile
+    static let gap = Theme.Space.m
+    let columns: Int
+
+    init(width: CGFloat) { columns = max(1, Int((width + Self.gap) / (Self.tile.width + Self.gap))) }
+
+    func origin(_ index: Int) -> CGPoint {
+        CGPoint(x: CGFloat(index % columns) * (Self.tile.width + Self.gap), y: CGFloat(index / columns) * (Self.tile.height + Self.gap))
+    }
+
+    func height(_ count: Int) -> CGFloat {
+        CGFloat((max(count, 1) - 1) / columns + 1) * (Self.tile.height + Self.gap) - Self.gap
+    }
+
+    /// The place nearest a tile that's being dragged, out of the ones that hold photos.
+    func nearest(to origin: CGPoint, count: Int) -> Int {
+        let column = min(max(Int((origin.x / (Self.tile.width + Self.gap)).rounded()), 0), columns - 1)
+        let line = max(Int((origin.y / (Self.tile.height + Self.gap)).rounded()), 0)
+        return min(line * columns + column, max(count - 1, 0))
+    }
+}
+
+/// The photos in Edit and on the save screen, in order. The first is the main one.
+/// A click shows a photo large. Holding or dragging it moves it.
+struct PhotoRow: View {
+    let draft: ItemDraft
+    let shown: String?
+    let isDropTarget: Bool
+    let preview: (String?) -> Void
+    let upload: () -> Void
+
+    private struct Drag: Equatable {
+        let id: String
+        let start: Int
+        var translation = CGSize.zero
+        var isLifted = false
+    }
+
+    @State private var width: CGFloat = 0
+    @State private var drag: Drag?
+    /// Set while a drag ends, so letting go doesn't also count as a click.
+    @State private var hasJustDragged = false
+    @Environment(\.undoManager) private var undo
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var photos: [ItemDraft.Photo] { draft.fields.photos }
+    private var places: PhotoPlaces { PhotoPlaces(width: width) }
+
+    /// Where the dragged photo would land.
+    private var target: Int? {
+        guard let drag, drag.isLifted else { return nil }
+        return places.nearest(to: position(of: drag), count: photos.count)
+    }
+
+    private func position(of drag: Drag) -> CGPoint {
+        let start = places.origin(drag.start)
+        return CGPoint(x: start.x + drag.translation.width, y: start.y + drag.translation.height)
+    }
+
+    /// The order as it looks while dragging, with the others moved aside.
+    private var ids: [String] {
+        var ids = photos.map(\.id)
+        if let drag, let target, let from = ids.firstIndex(of: drag.id) { ids.insert(ids.remove(at: from), at: target) }
+        return ids
+    }
+
+    var body: some View {
+        let ids = ids
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(height: places.height(photos.count + 1))
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            ForEach(Array((width > 0 ? photos : []).enumerated()), id: \.element.id) { index, photo in
+                let isLifted = drag?.id == photo.id && drag?.isLifted == true
+                let place = isLifted ? position(of: drag!) : places.origin(ids.firstIndex(of: photo.id) ?? index)
+                tile(photo, index)
+                    .scaleEffect(isLifted && !reduceMotion ? 1.06 : 1)
+                    .opacity(isLifted ? 0.9 : 1)
+                    .offset(x: place.x, y: place.y)
+                    .zIndex(isLifted ? 1 : 0)
+                    // The dragged photo follows the pointer exactly. Only the others glide, and only when the order changes.
+                    .animation(reduceMotion || isLifted ? nil : .snappy(duration: 0.2), value: ids)
+            }
+            uploadTile.offset(x: places.origin(photos.count).x, y: places.origin(photos.count).y)
+        }
+        .coordinateSpace(.named("photos"))
+    }
+
+    private func tile(_ photo: ItemDraft.Photo, _ index: Int) -> some View {
+        Button { if !hasJustDragged { preview(photo.file) } } label: {
+            PhotoTile(file: photo.file, isSelected: photo.file == shown)
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(moving(photo, index))
+        .photoMenu(photo.file, name: draft.fields.name) {
+            if index > 0 { Button("Make main photo") { makeMain(photo) } }
+            if index > 0 { Button("Move left") { draft.move(photo, to: index - 1, undo: undo) } }
+            if index < photos.count - 1 { Button("Move right") { draft.move(photo, to: index + 1, undo: undo) } }
+            Button("Remove photo") { draft.remove(photo, undo: undo) }
+        }
+        .accessibilityLabel(index == 0 ? "Photo 1, main" : "Photo \(index + 1)")
+        .accessibilityAddTraits(photo.file == shown ? .isSelected : [])
+        .accessibilityActions {
+            if index > 0 { Button("Make main photo") { makeMain(photo) } }
+            if index > 0 { Button("Move left") { draft.move(photo, to: index - 1, undo: undo) } }
+            if index < photos.count - 1 { Button("Move right") { draft.move(photo, to: index + 1, undo: undo) } }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { draft.remove(photo, undo: undo) } label: {
+                Image(systemName: "xmark").font(Theme.Fonts.removeIcon)
+                    .foregroundStyle(Theme.Colors.ink)
+                    .frame(width: Theme.Size.removeMark, height: Theme.Size.removeMark)
+                    .background(Theme.Colors.paper)
+                    .frame(width: Theme.Size.removeArea, height: Theme.Size.removeArea, alignment: .topTrailing)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Remove photo")
+            .accessibilityLabel("Remove photo \(index + 1)")
+        }
+    }
+
+    private func makeMain(_ photo: ItemDraft.Photo) {
+        draft.move(photo, to: 0, undo: undo)
+        preview(nil)
+    }
+
+    /// Holding a photo lifts it. So does dragging it straight away.
+    private func moving(_ photo: ItemDraft.Photo, _ index: Int) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("photos"))
+            .onChanged { value in
+                if drag?.id != photo.id {
+                    let new = Drag(id: photo.id, start: index)
+                    drag = new
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        if drag?.id == new.id, photos.count > 1 { lift() }
+                    }
+                }
+                drag?.translation = value.translation
+                if hypot(value.translation.width, value.translation.height) > 5, photos.count > 1 { lift() }
+            }
+            .onEnded { _ in
+                if let target {
+                    draft.move(photo, to: target, undo: undo)
+                    hasJustDragged = true
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        hasJustDragged = false
+                    }
+                }
+                drag = nil
+            }
+    }
+
+    private func lift() {
+        guard drag?.isLifted == false else { return }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { drag?.isLifted = true }
+    }
+
+    private var uploadTile: some View {
+        Button(action: upload) {
+            Text("Upload").font(Theme.Fonts.caption)
+                .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
+                .overlay {
+                    Rectangle().strokeBorder(isDropTarget ? Theme.Colors.ink : Theme.Colors.edge,
+                                             style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Choose an image, or drop one anywhere on this side")
+    }
+}

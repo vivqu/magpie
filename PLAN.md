@@ -65,6 +65,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Build the item page with its photo row
 - [x] Build Edit for every field, with uploading and dropping in an image
 - [x] Fetch photos for the existing items from their shop pages
+- [x] Put a × on each photo in Edit, and drag photos to reorder them. The first is the main photo everywhere
 - [x] Look up the missing prices on the shops' own pages
 - [x] Sort by price from the Price menu
 - [x] Add USA to Buy in, for items sold only in the US
