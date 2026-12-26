@@ -150,21 +150,27 @@ extension FilterMenu where More == EmptyView {
     }
 }
 
-private struct ItemGrid: View {
+struct ItemGrid: View {
     let items: [Item]
+    /// Where each search result matches, for those whose title and brand don't show it.
+    var notes: [PersistentIdentifier: AttributedString] = [:]
     let isShowing: Bool
+    /// Going to another value scrolls to the top.
+    var top = ""
     let open: (Item) -> Void
+    @State private var place = ScrollPosition()
 
     var body: some View {
         GeometryReader { proxy in
             let count = max(1, Int(proxy.size.width / Theme.Size.minimumCellWidth))
             let lastRow = (items.count - 1) / count
             // Lines go on past the last row only when the list fills the window, so none run through blank space.
-            let fills = CGFloat(lastRow + 1) * Theme.Size.cellHeight >= proxy.size.height
+            let height = Theme.Size.cellHeight + (notes.isEmpty ? 0 : Theme.Size.cellNote)
+            let fills = CGFloat(lastRow + 1) * height >= proxy.size.height
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
-                        Button { open(item) } label: { ItemCell(item: item) }
+                        Button { open(item) } label: { ItemCell(item: item, note: notes[item.persistentModelID], height: height) }
                             .quiet(outlineInside: true)
                             .photoMenu(item.orderedImages.first?.shownFile, name: item.name)
                             .overlay(alignment: .trailing) {
@@ -182,16 +188,21 @@ private struct ItemGrid: View {
                 }
                 .accessibilityHidden(!isShowing)
             }
+            .scrollPosition($place)
+            .onChange(of: top) { place.scrollTo(edge: .top) }
         }
     }
 }
 
 private struct ItemCell: View {
     let item: Item
+    let note: AttributedString?
+    let height: CGFloat
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             picture.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(height: Theme.Size.cellHeight)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: Theme.Space.m) {
                     ViewThatFits(in: .horizontal) {
@@ -203,6 +214,10 @@ private struct ItemCell: View {
                 }
                 .font(Theme.Fonts.caption)
                 Spacer()
+                if let note {
+                    Text(note).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.inkSoft).lineLimit(2)
+                        .padding(.bottom, Theme.Space.xs)
+                }
                 if let price = item.price {
                     Text(Prices.main(price.details)).font(Theme.Fonts.price)
                 }
@@ -212,7 +227,7 @@ private struct ItemCell: View {
             .padding(.bottom, Theme.Space.m)
         }
         .foregroundStyle(Theme.Colors.ink)
-        .frame(height: Theme.Size.cellHeight)
+        .frame(height: height)
         .overlay(alignment: .bottom) { Theme.Colors.ink.frame(height: Theme.Size.line) }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

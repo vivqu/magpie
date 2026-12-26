@@ -14,6 +14,10 @@ struct MainWindow: View {
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
+    @State private var isSearching = false
+    @State private var searchText = ""
+    /// The open item, and the ones before it, from when the search was opened.
+    @State private var trailBeforeSearch: [Item] = []
     @State private var find = NewFind()
     @Environment(\.modelContext) private var context
     /// Where to go once Vivian has decided about unsaved changes.
@@ -26,26 +30,16 @@ struct MainWindow: View {
         nonmutating set { trail = newValue.map { [$0] } ?? [] }
     }
 
-    private var isAllShowing: Bool { screen == .all && openItem == nil }
-    private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
+    private var isAllShowing: Bool { screen == .all && openItem == nil && !isSearching }
+    private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil && !isSearching }
+    /// The search line and its results. An item opened from them goes in front.
+    private var isSearchShowing: Bool { isSearching && openItem == nil && draft == nil }
+    private var canSearch: Bool { draft == nil && screen != .add }
 
     var body: some View {
         VStack(spacing: 0) {
-            (isAllShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
-            ZStack {
-                // Stays in place under an open item, so going back keeps the filters and the scroll position.
-                ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
-                if hasOpenedAll { AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears) { openItem = $0 }.showing(isAllShowing && draft == nil) }
-                if let draft {
-                    EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
-                        .id(ObjectIdentifier(draft))
-                } else if let openItem {
-                    ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) }, open: { trail.append($0) })
-                        .id(openItem.persistentModelID)
-                } else if screen == .add {
-                    AddPage(find: find) { start(link: $0) }
-                }
-            }
+            (isAllShowing || isSearchShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
+            screens
         }
         .background(Theme.Colors.paper)
         // The cursor and selected text are ink. The outline in Pieces shows what has the keyboard.
@@ -60,6 +54,8 @@ struct MainWindow: View {
         } message: {
             Text(deleteProblem ?? "")
         }
+        .focusedSceneValue(\.findItems, searchAction)
+        .background { controlF }
         .toolbar { header }
         .toolbarBackground(Theme.Colors.paper, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
@@ -77,6 +73,26 @@ struct MainWindow: View {
                 leave()
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var screens: some View {
+        ZStack {
+            // Stays in place under an open item, so going back keeps the filters and the scroll position.
+            ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
+            if hasOpenedAll { AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears) { openItem = $0 }.showing(isAllShowing && draft == nil) }
+            if isSearching {
+                SearchScreen(text: $searchText, isShowing: isSearchShowing, close: closeSearch) { openItem = $0 }.showing(isSearchShowing)
+            }
+            if let draft {
+                EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
+                    .id(ObjectIdentifier(draft))
+            } else if let openItem {
+                ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) }, open: { trail.append($0) })
+                    .id(openItem.persistentModelID)
+            } else if screen == .add {
+                AddPage(find: find) { start(link: $0) }
+            }
         }
     }
 
@@ -120,7 +136,8 @@ struct MainWindow: View {
         draft.discard()
         self.draft = nil
         openItem = nil
-        screen = .all
+        // After deleting a search result, the other results are still there.
+        if isSearching { trailBeforeSearch = [] } else { screen = .all }
         do { try draft.item?.delete() } catch { deleteProblem = error.localizedDescription }
     }
 
@@ -134,7 +151,31 @@ struct MainWindow: View {
         }
     }
 
+    /// Nil where there's no search.
+    private var searchAction: (() -> Void)? { canSearch ? { toggleSearch() } : nil }
+
+    /// Opens the search, closes it, or goes back to its results from an item.
+    private func toggleSearch() {
+        if isSearchShowing { return closeSearch() }
+        if !isSearching { (isSearching, searchText, trailBeforeSearch) = (true, "", trail) }
+        trail = []
+    }
+
+    /// Control-F as well as Command-F. It's gone while the search is open or a form is, so there it still moves the cursor.
+    @ViewBuilder private var controlF: some View {
+        if canSearch, !isSearchShowing {
+            Button("Find", action: toggleSearch).keyboardShortcut("f", modifiers: .control).opacity(0).accessibilityHidden(true)
+        }
+    }
+
+    /// Back to where it was opened.
+    private func closeSearch() {
+        trail = trailBeforeSearch
+        (isSearching, searchText, trailBeforeSearch) = (false, "", [])
+    }
+
     private func leave() {
+        (isSearching, searchText, trailBeforeSearch) = (false, "", [])
         if let nextScreen { screen = nextScreen }
         nextScreen = nil
         openItem = nil

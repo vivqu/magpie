@@ -123,6 +123,13 @@ import Testing
 }
 
 @Suite struct ImageLinkTests {
+    @Test(arguments: [
+        ("https://www.crownaffair.com/products/the-towel?x=1", "crownaffair"), ("https://remio.substack.com/p/a", "remio.substack"),
+        ("https://www.toa.st/a", "toa"), ("https://shop.example.co.uk", "shop.example"), ("nothing", nil),
+    ]) func siteNames(link: String, name: String?) {
+        #expect(WebLink.siteName(link) == name)
+    }
+
     @Test func onlyPublicWebLinks() {
         #expect(WebFetcher.publicLink(URL(string: "http://cdn.example.com/a.jpg")!)?.absoluteString == "https://cdn.example.com/a.jpg")
         for bad in ["http://localhost/a.jpg", "http://192.168.1.1/a.jpg", "http://[::1]/a.jpg", "http://printer.local/a.jpg",

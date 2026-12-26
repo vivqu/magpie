@@ -10,6 +10,17 @@ public enum WebLink {
         return text
     }
 
+    /// What a site is called in its address: "crownaffair" for www.crownaffair.com, and "remio.substack" for remio.substack.com.
+    public static func siteName(_ link: String) -> String? {
+        guard let link = tidy(link), let host = URL(string: link)?.host()?.lowercased() else { return nil }
+        var parts = host.split(separator: ".")
+        if parts.first == "www" { parts.removeFirst() }
+        if parts.count > 1 { parts.removeLast() }
+        // Such as .co.uk and .com.au.
+        if parts.count > 1, let last = parts.last, ["co", "com"].contains(last) { parts.removeLast() }
+        return parts.isEmpty ? nil : parts.joined(separator: ".")
+    }
+
     /// The same for two links to one product, whatever page or campaign they came from.
     public static func sameProductKey(_ link: String) -> String? {
         guard let link = tidy(link), let parts = URLComponents(string: link), let host = parts.host?.lowercased() else { return nil }
