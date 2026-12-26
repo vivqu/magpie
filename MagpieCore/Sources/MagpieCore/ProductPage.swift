@@ -54,7 +54,17 @@ public enum ProductPage {
             }
             if let match { (result.price, result.currency) = (match.price, match.currency) }
         }
+        result.name = result.name.map { withoutShop($0, brand: result.brand, url: url) }
         return result
+    }
+
+    /// Page titles often end in the shop's name: "Cold Brewer — Manual" is "Cold Brewer".
+    static func withoutShop(_ name: String, brand: String?, url: URL) -> String {
+        guard let match = name.wholeMatch(of: /(.+?)\s+[|–—-]\s+([^|–—]+)/) else { return name }
+        func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let ending = letters(String(match.2))
+        let site = (url.host() ?? "").lowercased().split(separator: ".").map { letters(String($0)) }
+        return !ending.isEmpty && (site.contains(ending) || brand.map(letters) == ending) ? String(match.1) : name
     }
 
     /// What each source gives by itself, in order of trust. Sources with nothing are left out.

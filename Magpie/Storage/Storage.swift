@@ -5,9 +5,10 @@ import SwiftData
 /// Where everything is kept: ~/Library/Application Support/Magpie.
 enum Storage {
     /// `-CollectionFolder <path>` opens another collection instead, for trying things out away from the real one.
-    static let folder: URL = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["CollectionFolder"]
-        .flatMap { $0 as? String }.map { URL(filePath: $0, directoryHint: .isDirectory) }
-        ?? .applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory)
+    /// It starts empty, without the catalog.
+    static let otherFolder: URL? = (UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["CollectionFolder"] as? String)
+        .map { URL(filePath: $0, directoryHint: .isDirectory) }
+    static let folder: URL = otherFolder ?? .applicationSupportDirectory.appending(path: "Magpie", directoryHint: .isDirectory)
 
     static func open(inMemory: Bool = false) throws -> ModelContainer {
         guard inMemory else { return try open(in: folder) }

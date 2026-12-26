@@ -62,6 +62,7 @@ final class Startup {
                 return
             }
             #endif
+            guard Storage.otherFolder == nil else { return }
             let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
             try CatalogImporter.addMissingPrices(into: container.mainContext)
             if let record, !record.failures.isEmpty {

@@ -193,6 +193,11 @@ private final class FakeServer: URLProtocol, @unchecked Sendable {
 }
 
 @Suite struct UsageAndLinkTests {
+    @Test(arguments: [("Cold Brewer — Manual", "Cold Brewer"), ("Mug | Potter & Co", "Mug"), ("Tee - White", "Tee - White"), ("Semi-manual", "Semi-manual")])
+    func theShopsNameIsLeftOffTheEnd(name: String, expected: String) {
+        #expect(ProductPage.withoutShop(name, brand: "Potter & Co", url: URL(string: "https://www.manual.is/x")!) == expected)
+    }
+
     @Test func monthsAreCountedApart() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID()).json")
         defer { try? FileManager.default.removeItem(at: file) }

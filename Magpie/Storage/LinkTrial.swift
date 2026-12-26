@@ -16,7 +16,7 @@ enum LinkTrial {
     }
 
     private static let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-    static var links: String? { arguments["CollectionFolder"] == nil ? nil : arguments["TryLinks"] as? String }
+    static var links: String? { Storage.otherFolder == nil ? nil : arguments["TryLinks"] as? String }
 
     static func run(_ list: String, in context: ModelContext) async {
         let links = ((try? String(contentsOfFile: list, encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline).map(String.init)
