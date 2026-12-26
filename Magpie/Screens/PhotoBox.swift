@@ -79,10 +79,10 @@ struct PhotoBox: View {
     private func birds(ground: CGFloat, height: CGFloat) -> some View {
         let isEmpty = find.photos.isEmpty
         return ZStack(alignment: .topLeading) {
-            Bird.lookingUp.view(feet: CGPoint(x: Bird.lookingUpX, y: ground)).opacity(isEmpty ? 1 : 0)
+            Bird.lookingUp.view(feet: CGPoint(x: Bird.lookingUpX, y: ground), blinks: isEmpty).opacity(isEmpty ? 1 : 0)
                 .animation(Movement.magpieLeaving(reduceMotion: reduceMotion), value: isEmpty)
             // Cut off at the box's edge, as if the box were solid. It starts out of sight behind it.
-            Bird.peeking.view(feet: CGPoint(x: Bird.peekingRoom + Theme.Size.line + (isEmpty ? Bird.peekingRoom : Bird.peekingX), y: ground))
+            Bird.peeking.view(feet: CGPoint(x: Bird.peekingRoom + Theme.Size.line + (isEmpty ? Bird.peekingRoom : Bird.peekingX), y: ground), blinks: !isEmpty)
                 .frame(width: Bird.peekingRoom, height: height + Theme.Space.s, alignment: .topLeading)
                 .clipped()
                 .offset(x: -Bird.peekingRoom - Theme.Size.line)
@@ -176,30 +176,36 @@ struct PhotoBox: View {
 }
 
 /// A pose of the magpie, placed by its feet. To change a pose, replace its drawing and the numbers beside it.
-private struct Bird {
+struct Bird {
     let image: NSImage?
     /// In the drawing's own units.
     let size: CGSize
     let feet: CGPoint
+    let eye: CGPoint
+    let tilt: Angle
+    private static let eyeRadius: CGFloat = 9.5
 
-    static let lookingUp = Bird("CuriousMagpie", size: CGSize(width: 236, height: 246), feet: CGPoint(x: 172, y: 234))
-    static let peeking = Bird("PeekingMagpie", size: CGSize(width: 290, height: 246), feet: CGPoint(x: 112, y: 234))
+    static let lookingUp = Bird("CuriousMagpie", size: CGSize(width: 236, height: 246), feet: CGPoint(x: 172, y: 234), eye: CGPoint(x: 173, y: 51.5), tilt: .degrees(-36))
+    static let peeking = Bird("PeekingMagpie", size: CGSize(width: 290, height: 246), feet: CGPoint(x: 112, y: 234), eye: CGPoint(x: 93.4, y: 53.2), tilt: .degrees(14))
     /// From the box's left edge, which leaves the tail just outside it.
     static let lookingUpX: CGFloat = 91
     static let peekingX: CGFloat = -9
     /// The space it peeks out into, left of the box.
     static let peekingRoom: CGFloat = 100
 
-    private init(_ name: String, size: CGSize, feet: CGPoint) {
+    private init(_ name: String, size: CGSize, feet: CGPoint, eye: CGPoint, tilt: Angle) {
         image = NSImage(named: name) ?? Bundle.main.url(forResource: name, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
-        (self.size, self.feet) = (size, feet)
+        (self.size, self.feet, self.eye, self.tilt) = (size, feet, eye, tilt)
     }
 
-    @ViewBuilder func view(feet spot: CGPoint) -> some View {
+    @ViewBuilder func view(feet spot: CGPoint, blinks: Bool) -> some View {
         if let image {
             let scale = Theme.Size.addBird / size.height
             Image(nsImage: image).resizable()
                 .frame(width: size.width * scale, height: size.height * scale)
+                .overlay {
+                    BlinkingEye(isOn: blinks, radius: Self.eyeRadius * scale, tilt: tilt).position(x: eye.x * scale, y: eye.y * scale)
+                }
                 .offset(x: spot.x - feet.x * scale, y: spot.y - feet.y * scale)
         }
     }

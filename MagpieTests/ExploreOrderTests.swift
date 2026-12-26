@@ -167,4 +167,12 @@ import Testing
         take(.ended)
         #expect(shuffles == 1 && !state.isWaiting && clock.waited.isEmpty)
     }
+
+    @Test func theMagpieBlinksNowAndThen() {
+        var random = SystemRandomNumberGenerator()
+        let blinks = (0..<500).map { _ in Blink.next(using: &random) }
+        #expect(blinks.allSatisfy { (3...7).contains($0.wait) && (1...2).contains($0.times) })
+        #expect(Set(blinks.map(\.wait)).count > 400 && Set(blinks.map(\.times)) == [1, 2])
+        #expect(blinks.count { $0.times == 2 } < 250)
+    }
 }
