@@ -5,3 +5,21 @@ DerivedData/
 build/
 xcuserdata/
 *.xcuserstate
+
+# The collection lives in ~/Library/Application Support/Magpie. None of it belongs here.
+Images/
+Backups/
+*.store
+*.store-shm
+*.store-wal
+*.sqlite*
+Claude usage.json
+Loading photos.json
+# Shop photos usually come in these formats. The mocks and the icon are PNG and SVG.
+*.webp
+*.jpg
+*.jpeg
+*.avif
+*.heic
+!MagpieTests/**
+!MagpieCore/Tests/**
