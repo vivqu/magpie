@@ -39,14 +39,16 @@ struct AllScreen: View {
     private let clears: Int
     /// What's being searched for. Nil while the search is closed.
     private let search: Binding<String>?
+    private let searchFocus: Int
     private let closeSearch: () -> Void
     private let open: (Item) -> Void
 
     init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, clears: Int = 0, search: Binding<String>? = nil,
-         closeSearch: @escaping () -> Void = {}, open: @escaping (Item) -> Void = { _ in }) {
+         searchFocus: Int = 0, closeSearch: @escaping () -> Void = {}, open: @escaping (Item) -> Void = { _ in }) {
         self.isShowing = isShowing
         self.clears = clears
         self.search = search
+        self.searchFocus = searchFocus
         self.closeSearch = closeSearch
         self.open = open
         _filter = State(initialValue: filter)
@@ -60,7 +62,7 @@ struct AllScreen: View {
         VStack(spacing: 0) {
             // Menus stay reachable by VoiceOver even when hidden, so they're only here while All is.
             if let search {
-                SearchBar(text: search, count: results?.count ?? shown.count, isShowing: isShowing, close: closeSearch)
+                SearchBar(text: search, count: results?.count ?? shown.count, isShowing: isShowing, focus: searchFocus, close: closeSearch)
             } else if isShowing {
                 FilterBar(filter: $filter, categories: Set(items.map(\.category)).subtracting([""]).sorted())
             } else {

@@ -4,7 +4,8 @@ import SwiftUI
 import Testing
 @testable import Magpie
 
-@MainActor @Suite struct SearchBarTests {
+/// One at a time, because SwiftUI's text fields share one editor between all windows.
+@MainActor @Suite(.serialized) struct SearchBarTests {
     @Observable final class Search { var text: String? }
 
     private struct Page: View {
@@ -77,5 +78,56 @@ import Testing
         #expect(grids(view).count == 1 && grids(view).first === grid)
         #expect(try line() == closedLine && grid.convert(grid.bounds, to: nil) == frame && grid.contentView.bounds.origin.y == place)
         #expect(try picture() == scrolled)
+    }
+
+    /// Command-F and Control-F, in a window nobody sees. The keys go straight to that window, never through the Mac.
+    private func press(_ window: NSWindow, _ flags: NSEvent.ModifierFlags) throws -> Bool {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                  characters: flags == .control ? "\u{6}" : "f", charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3))
+        return window.performKeyEquivalent(with: event)
+    }
+
+    @Test func findAlwaysPutsTheCursorInTheField() async throws {
+        let container = try Storage.open(inMemory: true)
+        try importWithoutPhotos(into: container.mainContext)
+        let view = NSHostingView(rootView: MainWindow(startsOnAll: true).modelContainer(container))
+        view.frame = NSRect(x: 0, y: 0, width: 1280, height: 700)
+        let window = NSPanel(contentRect: NSRect(x: -6000, y: -6000, width: 1280, height: 700), styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.orderBack(nil)
+        defer { window.close() }
+
+        func fields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []).filter(\.isEditable) + view.subviews.flatMap(fields) }
+        func wait(_ isDone: () -> Bool) async throws {
+            for _ in 0..<100 where !isDone() { try await Task.sleep(for: .milliseconds(30)) }
+        }
+        func editor() -> NSText? { fields(view).first?.currentEditor() }
+        try await wait { view.subviews.count > 1 }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(fields(view).isEmpty)
+
+        #expect(try press(window, .control))
+        try await wait { editor() != nil }
+        try #require(editor() != nil && window.firstResponder === editor())
+
+        // Open already, with the keyboard somewhere else: back in the field, with what was typed selected.
+        editor()?.insertText("boots")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(fields(view).first?.stringValue == "boots" && editor()?.selectedRange.length == 0)
+        window.makeFirstResponder(nil)
+        #expect(editor() == nil)
+        #expect(try press(window, .control))
+        try await wait { editor()?.selectedRange.length == 5 }
+        #expect(editor()?.selectedRange == NSRange(location: 0, length: 5))
+
+        // And with the cursor in it. It doesn't close, and typing goes on without being selected again.
+        editor()?.selectedRange = NSRange(location: 5, length: 0)
+        #expect(try press(window, .control))
+        try await wait { editor()?.selectedRange.length == 5 }
+        #expect(editor()?.selectedRange.length == 5)
+        editor()?.insertText("s")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(fields(view).first?.stringValue == "s" && editor()?.selectedRange == NSRange(location: 1, length: 0))
     }
 }

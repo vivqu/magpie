@@ -6,6 +6,8 @@ struct MainWindow: View {
 
     /// Told how much of the first screen has loaded, from 0 to 1.
     var progress: (Double) -> Void = { _ in }
+    /// For tests.
+    var startsOnAll = false
 
     @State private var screen = Screen.explore
     /// All is built the first time it's opened.
@@ -16,6 +18,8 @@ struct MainWindow: View {
     @State private var draft: ItemDraft?
     @State private var isSearching = false
     @State private var searchText = ""
+    /// Goes up each time the search field should get the keyboard.
+    @State private var searchFocus = 0
     /// The open item, and the ones before it, from when the search was opened.
     @State private var trailBeforeSearch: [Item] = []
     @State private var find = NewFind()
@@ -32,8 +36,6 @@ struct MainWindow: View {
 
     private var isAllShowing: Bool { screen == .all && openItem == nil }
     private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
-    /// The search on All. An item opened from it goes in front.
-    private var isSearchShowing: Bool { isSearching && isAllShowing && draft == nil }
 
     /// Only on All, and on the items opened from it.
     static func canSearch(on screen: Screen, hasForm: Bool) -> Bool { screen == .all && !hasForm }
@@ -49,7 +51,7 @@ struct MainWindow: View {
         .tint(Theme.Colors.ink)
         .focusEffectDisabled()
         #if DEBUG
-        .onAppear { if SpeedTest.startsOnAll { screen = .all } }
+        .onAppear { if startsOnAll || SpeedTest.startsOnAll { screen = .all } }
         #endif
         .onChange(of: screen) { if screen == .all { hasOpenedAll = true } }
         .onChange(of: draft != nil, initial: true) { OpenWork.form.set(draft != nil) }
@@ -86,7 +88,7 @@ struct MainWindow: View {
             // Stays in place under an open item, so going back keeps the filters and the scroll position.
             ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
             if hasOpenedAll {
-                AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears, search: isSearching ? $searchText : nil, closeSearch: closeSearch) {
+                AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears, search: isSearching ? $searchText : nil, searchFocus: searchFocus, closeSearch: closeSearch) {
                     openItem = $0
                 }
                 .showing(isAllShowing && draft == nil)
@@ -160,19 +162,19 @@ struct MainWindow: View {
     }
 
     /// Nil where there's no search.
-    private var searchAction: (() -> Void)? { canSearch ? { toggleSearch() } : nil }
+    private var searchAction: (() -> Void)? { canSearch ? { showSearch() } : nil }
 
-    /// Opens the search, closes it, or goes back to its results from an item.
-    private func toggleSearch() {
-        if isSearchShowing { return closeSearch() }
+    /// Opens the search, or goes back to its results from an item. The field always gets the keyboard, with its text selected.
+    private func showSearch() {
+        searchFocus += 1
         if !isSearching { (isSearching, searchText, trailBeforeSearch) = (true, "", trail) }
         trail = []
     }
 
-    /// Control-F as well as Command-F. It's gone while the search is open or a form is, so there it still moves the cursor.
+    /// Control-F as well as Command-F. It's gone while a form is open, so there it still moves the cursor.
     @ViewBuilder private var controlF: some View {
-        if canSearch, !isSearchShowing {
-            Button("Find", action: toggleSearch).keyboardShortcut("f", modifiers: .control).focusable(false).opacity(0).accessibilityHidden(true)
+        if canSearch {
+            Button("Find", action: showSearch).keyboardShortcut("f", modifiers: .control).focusable(false).opacity(0).accessibilityHidden(true)
         } else if screen == .explore, draft == nil {
             // Both do nothing on Explore. Without these, the Mac would beep.
             Group {
