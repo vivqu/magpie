@@ -43,6 +43,8 @@ enum Theme {
         /// Gives five columns at 1280, more in a wider window and fewer in a narrower one.
         static let minimumCellWidth: CGFloat = 230
         static let placeholder: CGFloat = 120
+        static let settingsWidth: CGFloat = 660
+        static let settingsLabel: CGFloat = 150
     }
 }
 

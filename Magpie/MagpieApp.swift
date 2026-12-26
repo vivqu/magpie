@@ -24,6 +24,8 @@ struct MagpieApp: App {
         }
         .defaultSize(Theme.Size.window)
         .windowToolbarStyle(.unified(showsTitle: false))
+
+        Settings { SettingsWindow() }
     }
 }
 

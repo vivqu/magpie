@@ -56,7 +56,8 @@
 			SWIFT_COMPILATION_MODE = wholemodule;
 		}; name = Release; };
 		A10000000000000000000034 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
-			CODE_SIGN_IDENTITY = "-";
+			CODE_SIGN_IDENTITY = "Apple Development";
+			DEVELOPMENT_TEAM = CP838PN6ZU;
 			CODE_SIGN_STYLE = Manual;
 			CURRENT_PROJECT_VERSION = 1;
 			GENERATE_INFOPLIST_FILE = YES;
@@ -69,7 +70,8 @@
 			PRODUCT_BUNDLE_IDENTIFIER = com.vivqu.Magpie;
 		}; name = Debug; };
 		A10000000000000000000035 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
-			CODE_SIGN_IDENTITY = "-";
+			CODE_SIGN_IDENTITY = "Apple Development";
+			DEVELOPMENT_TEAM = CP838PN6ZU;
 			CODE_SIGN_STYLE = Manual;
 			CURRENT_PROJECT_VERSION = 1;
 			GENERATE_INFOPLIST_FILE = YES;
@@ -82,7 +84,8 @@
 			PRODUCT_BUNDLE_IDENTIFIER = com.vivqu.Magpie;
 		}; name = Release; };
 		A10000000000000000000036 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
-			CODE_SIGN_IDENTITY = "-";
+			CODE_SIGN_IDENTITY = "Apple Development";
+			DEVELOPMENT_TEAM = CP838PN6ZU;
 			CODE_SIGN_STYLE = Manual;
 			CURRENT_PROJECT_VERSION = 1;
 			GENERATE_INFOPLIST_FILE = YES;
@@ -93,7 +96,8 @@
 			TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Magpie.app/Contents/MacOS/Magpie";
 		}; name = Debug; };
 		A10000000000000000000037 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
-			CODE_SIGN_IDENTITY = "-";
+			CODE_SIGN_IDENTITY = "Apple Development";
+			DEVELOPMENT_TEAM = CP838PN6ZU;
 			CODE_SIGN_STYLE = Manual;
 			CURRENT_PROJECT_VERSION = 1;
 			GENERATE_INFOPLIST_FILE = YES;
