@@ -185,13 +185,7 @@ import Testing
 
 @Suite struct ReduceMotionTests {
     @Test func everythingGoesStraightThere() {
-        for motion in [LoadingScreen.Motion.columns, .items] {
-            for isEarly in [true, false] {
-                #expect(Movement.loadingDrift(motion, hasScrolled: !isEarly, reduceMotion: true) == 0)
-                #expect(Movement.areColumnsShown(motion, hasAppeared: !isEarly, reduceMotion: true))
-                #expect((0..<6).allSatisfy { Movement.isLoadingTileShown($0, motion, progress: isEarly ? 0 : 1, reduceMotion: true) })
-            }
-        }
+        for progress in [0.0, 1] { #expect((0..<6).allSatisfy { Movement.isLoadingTileShown($0, progress: progress, reduceMotion: true) }) }
         #expect(Movement.loadingFade(reduceMotion: true) == nil && Movement.related(reduceMotion: true) == nil)
         #expect(Movement.photosMakingRoom(reduceMotion: true) == nil && Movement.photoLifting(reduceMotion: true) == nil && Movement.photoDropped(reduceMotion: true) == nil)
         #expect(Movement.magpieLeaving(reduceMotion: true) == nil && Movement.wallShuffled(reduceMotion: true) == nil && Movement.wallLetGo(reduceMotion: true) == nil)
@@ -199,10 +193,8 @@ import Testing
     }
 
     @Test func otherwiseItMoves() {
-        #expect(Movement.loadingDrift(.columns, hasScrolled: false, reduceMotion: false) != Movement.loadingDrift(.columns, hasScrolled: true, reduceMotion: false))
-        #expect(!Movement.areColumnsShown(.columns, hasAppeared: false, reduceMotion: false) && Movement.areColumnsShown(.items, hasAppeared: false, reduceMotion: false))
         // One by one, as loading goes on.
-        #expect((0..<6).map { Movement.isLoadingTileShown($0, .items, progress: 0.5, reduceMotion: false) } == [true, true, true, true, false, false])
+        #expect((0..<6).map { Movement.isLoadingTileShown($0, progress: 0.5, reduceMotion: false) } == [true, true, true, true, false, false])
         #expect(Movement.loadingFade(reduceMotion: false) != nil && Movement.related(reduceMotion: false) != nil && Movement.liftedScale(reduceMotion: false) > 1)
     }
 }

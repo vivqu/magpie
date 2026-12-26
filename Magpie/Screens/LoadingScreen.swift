@@ -30,20 +30,9 @@ nonisolated enum LoadingPhotos {
 
 /// A small magpie in front of saved items. It's only there while the app is loading.
 struct LoadingScreen: View {
-    enum Motion: String {
-        /// Both columns fade in while they scroll slowly upward.
-        case columns
-        /// Each item fades in as loading reaches it.
-        case items
-
-        /// `-LoadingAnimation columns` shows the other one.
-        static var chosen: Motion { UserDefaults.standard.string(forKey: "LoadingAnimation").flatMap(Motion.init) ?? .items }
-    }
-
     /// From 0 to 1.
     let progress: Double
     var appeared: () -> Void = {}
-    var motion = Motion.chosen
     /// The tiles come in one by one over this part of the time, and then rest.
     @State private var paced = -1.0
 
@@ -52,8 +41,6 @@ struct LoadingScreen: View {
     /// When a tile may start to fade in. The last one is in with more than half a second to spare.
     static func start(of tile: Int) -> Duration { time * (0.05 + 0.12 * Double(tile)) }
     @State private var files = LoadingPhotos.saved()
-    @State private var hasAppeared = false
-    @State private var hasScrolled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let heights: [[CGFloat]] = [[160, 112, 146], [118, 172, 128]]
@@ -67,10 +54,6 @@ struct LoadingScreen: View {
                     column(0)
                     column(1)
                 }
-                // Photos that arrive while it's moving stay inside their tiles.
-                .geometryGroup()
-                .offset(y: Movement.loadingDrift(motion, hasScrolled: hasScrolled, reduceMotion: reduceMotion))
-                .opacity(Movement.areColumnsShown(motion, hasAppeared: hasAppeared, reduceMotion: reduceMotion) ? 1 : 0)
                 if let bird = Self.bird {
                     Image(nsImage: bird).resizable().scaledToFit()
                         .frame(height: Theme.Size.loadingBird)
@@ -80,11 +63,7 @@ struct LoadingScreen: View {
             .frame(width: Theme.Size.loadingTile * 2 + Theme.Space.m, height: 442, alignment: .topLeading)
         }
         .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.6)) { hasAppeared = true }
-            withAnimation(.easeOut(duration: Self.time / .seconds(1) * 0.8)) { hasScrolled = true }
-            appeared()
-        }
+        .onAppear(perform: appeared)
         .task {
             let begin = ContinuousClock.now
             for tile in 0..<6 {
@@ -118,6 +97,6 @@ struct LoadingScreen: View {
     }
 
     private func isShown(_ index: Int) -> Bool {
-        Movement.isLoadingTileShown(index, motion, progress: min(progress, paced), reduceMotion: reduceMotion)
+        Movement.isLoadingTileShown(index, progress: min(progress, paced), reduceMotion: reduceMotion)
     }
 }

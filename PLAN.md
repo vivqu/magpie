@@ -20,7 +20,7 @@ Each one leaves a working app.
 | 6. Design pass | DESIGN.md applied to every screen | Each screen is approved against the mocks |
 | 7. Export and generated images | CSV export, backup, their Settings rows, creating a flat cover photo from an item's photos | The exported CSV imports back without losing anything |
 
-In milestone 4, explore two animations for the loading screen. Either the grid fades in gently and scrolls slowly, as if scrolling through the app, or each item fades in at its own moment to show the loading progress.
+On the loading screen, each item fades in at its own moment to show the loading progress.
 
 Milestones 1 to 5 use the plain wireframe look. Colors, type and spacing live in one theme file from the start, so the design pass changes values instead of rebuilding screens.
 
@@ -86,7 +86,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Build Explore, a wall of the collection's photos that keeps its layout between launches
 - [x] Build the loading screen, with two animations to choose between
 - [x] Measure opening and scrolling with 2,000 made-up items
-- [ ] Choose a loading animation, and remove the other
+- [x] Choose a loading animation, and remove the other
 - [x] Remove photo backgrounds with Vision, and try it on 20 real photos
 - [x] Put cutouts on five light shades on Explore
 - [x] Keep one photo for each angle and one of a person, or a front and a back for clothes shown only on a person. The save screen offers the rest until the item is saved, and then they're deleted
@@ -105,7 +105,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 
 - [x] Put the colors, type, spacing and lines from DESIGN.md on every screen
 - [x] Show a square ink outline on what has the keyboard
-- [ ] Vivian approves each screen
+- [x] Vivian approves each screen
 
 ## Milestone 7 tasks
 

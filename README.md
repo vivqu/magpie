@@ -14,7 +14,7 @@ Open `Magpie.xcodeproj` in Xcode and press Cmd+R. Items and photos are stored in
 
 To try things without touching the real collection, start the app with `-CollectionFolder <an empty folder>`.
 
-`-LoadingAnimation columns` shows the other loading animation, and `-HoldLoading YES` keeps the loading screen up.
+`-HoldLoading YES` keeps the loading screen up.
 
 Photos aren't in this repo. To move to a new Mac, make a backup in Settings and restore it there. Without one, Download missing photos gets back the photos that came from shops.
 

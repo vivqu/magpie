@@ -28,17 +28,8 @@ enum Movement {
     // The loading screen.
     static func loadingFade(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeOut(duration: 0.35) }
 
-    static func loadingDrift(_ motion: LoadingScreen.Motion, hasScrolled: Bool, reduceMotion: Bool) -> CGFloat {
-        guard motion == .columns, !reduceMotion else { return 0 }
-        return hasScrolled ? -Theme.Space.section : Theme.Space.form
-    }
-
     /// Whether a tile on the loading screen shows yet.
-    static func isLoadingTileShown(_ index: Int, _ motion: LoadingScreen.Motion, progress: Double, reduceMotion: Bool) -> Bool {
-        motion == .columns || reduceMotion || progress * 6 >= Double(index)
-    }
-
-    static func areColumnsShown(_ motion: LoadingScreen.Motion, hasAppeared: Bool, reduceMotion: Bool) -> Bool {
-        motion != .columns || reduceMotion || hasAppeared
+    static func isLoadingTileShown(_ index: Int, progress: Double, reduceMotion: Bool) -> Bool {
+        reduceMotion || progress * 6 >= Double(index)
     }
 }
