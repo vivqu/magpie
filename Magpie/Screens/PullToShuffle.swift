@@ -67,12 +67,15 @@ struct Pull: Equatable {
 /// Kept apart from the wall, so pulling moves it without drawing it again.
 @Observable final class PullState {
     fileprivate(set) var pull = Pull()
+    /// When this pull first went far enough. The eye looks around from then on.
+    private(set) var reached: Date?
     @ObservationIgnored var isAtTop = true
 
     /// True when the scroll view shouldn't get this step.
     func take(_ step: Pull.Step, reduceMotion: Bool, shuffle: () -> Void) -> Bool {
         var next = pull
         let answer = next.take(step, isAtTop: isAtTop)
+        if step == .began { reached = nil } else if reached == nil, next.progress >= 1 { reached = .now }
         if next.distance < pull.distance, step == .ended || step == .cancelled {
             withAnimation(Movement.wallLetGo(reduceMotion: reduceMotion)) { pull = next }
         } else if next != pull {
@@ -89,20 +92,71 @@ struct Pulled: ViewModifier {
     func body(content: Content) -> some View { content.offset(y: state.pull.distance) }
 }
 
-/// Fills up in the space that opens above the tiles.
-struct PullRing: View {
+/// Fills up in the space that opens above the tiles, then opens into the magpie's eye. It keeps looking around for as
+/// long as the wall is held.
+struct PullEye: View {
     let state: PullState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let pull = state.pull
-        ProgressView(value: pull.progress)
-            .progressViewStyle(.circular)
-            .controlSize(.small)
-            .opacity(pull.progress)
-            .frame(maxWidth: .infinity)
-            .frame(height: pull.distance + Theme.Size.wallGap)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        let distance = state.pull.distance
+        // Stands still once the wall is let go, and closes as it goes back up.
+        TimelineView(.animation(paused: reduceMotion || distance == 0 || state.reached == nil)) { time in
+            Eye(distance: distance, gaze: state.reached.map { Gaze(at: time.date.timeIntervalSince($0)) } ?? Gaze(), staysRing: reduceMotion)
+        }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Where the eye looks, and whether it blinks, some seconds after it opened. It goes round every three seconds.
+    struct Gaze: Equatable {
+        /// In the drawing's own units, from the middle.
+        var x = 0.0, y = 0.0
+        /// From 0 to 1, when it's shut.
+        var shut = 0.0
+
+        init() {}
+
+        init(at seconds: Double) {
+            let time = max(0, seconds).truncatingRemainder(dividingBy: 3)
+            /// From 0 to 1 just after a moment.
+            func after(_ moment: Double) -> Double {
+                let part = min(max((time - moment) / 0.18, 0), 1)
+                return part * part * (3 - 2 * part)
+            }
+            // Left, right, down at the wall, and back to the middle.
+            x = -6 * after(0.6) + 12 * after(1.2) - 6 * after(1.9)
+            y = 6 * after(1.9) - 6 * after(2.6)
+            shut = [0.5, 1.8, 2.78].map { max(0, 1 - abs(time - $0 - 0.08) / 0.08) }.max() ?? 0
+        }
+    }
+
+    /// Drawn again for every step on the way back up.
+    private struct Eye: View, Animatable {
+        nonisolated var distance: CGFloat
+        let gaze: Gaze
+        let staysRing: Bool
+        nonisolated var animatableData: CGFloat {
+            get { distance }
+            set { distance = newValue }
+        }
+
+        var body: some View {
+            let progress = min(1, distance / Pull.threshold)
+            let open = staysRing ? 0 : min(max((progress - 0.4) / 0.6, 0), 1)
+            let filled = staysRing ? progress : min(1, progress / 0.4)
+            Canvas { context, size in
+                context.translateBy(x: size.width / 2, y: size.height / 2)
+                context.scaleBy(x: Theme.Size.pullEye, y: Theme.Size.pullEye * max(0.08, 1 - gaze.shut * open))
+                let ring = Path { $0.addArc(center: .zero, radius: 13 + 6 * open, startAngle: .degrees(-90), endAngle: .degrees(360 * Double(filled) - 90), clockwise: false) }
+                context.stroke(ring, with: .color(Theme.Colors.ink), lineWidth: 10 - 4 * open)
+                let pupil = CGRect(x: gaze.x * open, y: gaze.y * open, width: 0, height: 0).insetBy(dx: -8 * open, dy: -8 * open)
+                context.fill(Path(ellipseIn: pupil), with: .color(Theme.Colors.ink))
+            }
+            .frame(height: distance + Theme.Size.wallGap)
+            .opacity(progress)
+        }
     }
 }
 

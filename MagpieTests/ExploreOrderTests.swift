@@ -87,4 +87,32 @@ import Testing
         // A mouse wheel, and fingers resting on the trackpad.
         #expect(Listener.step(phase: [], momentum: [], down: 8, across: 0) == nil && Listener.step(phase: .mayBegin, momentum: [], down: 0, across: 0) == nil)
     }
+
+    /// The eye looks left, right, down and ahead again, blinking, for as long as the wall is held.
+    @Test func theEyeKeepsLookingAround() {
+        typealias Gaze = PullEye.Gaze
+        #expect(Gaze(at: 0) == Gaze() && Gaze(at: -1) == Gaze())
+        #expect([1.0, 1.6, 2.3, 2.95].map { Gaze(at: $0).x.rounded() } == [-6, 6, 0, 0])
+        #expect([1.0, 1.6, 2.3, 2.95].map { Gaze(at: $0).y.rounded() } == [0, 0, 6, 0])
+        #expect(Gaze(at: 0.58).shut > 0.95 && Gaze(at: 1).shut == 0)
+        // The same after a minute of holding, and no jump where it starts again.
+        #expect(abs(Gaze(at: 61).x - Gaze(at: 1).x) < 0.001)
+        #expect(abs(Gaze(at: 2.999).x) + abs(Gaze(at: 2.999).y) + Gaze(at: 2.999).shut < 0.01)
+    }
+
+    @Test func theEyeStartsOncePulledFarEnough() {
+        let state = PullState()
+        func take(_ step: Pull.Step) { _ = state.take(step, reduceMotion: true) {} }
+        take(.began)
+        take(.moved(40))
+        #expect(state.reached == nil)
+        take(.moved(200))
+        let reached = state.reached
+        #expect(reached != nil)
+        take(.moved(1))
+        #expect(state.reached == reached)
+        take(.ended)
+        take(.began)
+        #expect(state.reached == nil)
+    }
 }

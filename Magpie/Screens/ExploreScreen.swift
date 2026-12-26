@@ -162,7 +162,7 @@ struct ExploreScreen: View {
                     .background(PullListener(isOn: isShowing && tiles != nil) { step in
                         pulling.take(step, reduceMotion: reduceMotion) { shuffle(size: proxy.size) }
                     })
-                    .overlay(alignment: .top) { PullRing(state: pulling) }
+                    .overlay(alignment: .top) { PullEye(state: pulling) }
                     .focusedSceneValue(\.shuffleExplore, isShowing && tiles != nil ? {
                         place.scrollTo(edge: .top)
                         shuffle(size: proxy.size)
