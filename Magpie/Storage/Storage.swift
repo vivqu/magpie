@@ -18,6 +18,7 @@ enum Storage {
 
     static func open(in folder: URL) throws -> ModelContainer {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Backup.finishRestore(in: folder)
         let store = folder.appending(path: "Magpie.store")
         try backUpBeforeMigration(store, in: folder)
         let schema = Schema(versionedSchema: SchemaV5.self)

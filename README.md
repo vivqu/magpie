@@ -6,7 +6,7 @@ Maggie is the agent inside the app. Maggie reads shop pages, fills in and tags n
 
 ## Status
 
-Milestones 1 to 3 are built: the list of 104 items with filters and sorting by price, the item page with photos, Edit, adding an item from a link with Maggie filling in what's missing, and Settings. Explore and the loading screen are built too. Cutouts come next.
+The first version is built, apart from generating images. All seven milestones are in [PLAN.md](PLAN.md), with what's left.
 
 ## Opening it
 
@@ -16,7 +16,12 @@ To try things without touching the real collection, start the app with `-Collect
 
 `-LoadingAnimation columns` shows the other loading animation, and `-HoldLoading YES` keeps the loading screen up.
 
-Photos aren't in this repo. On a new Mac, use Download missing photos in Settings.
+Photos aren't in this repo. To move to a new Mac, make a backup in Settings and restore it there. Without one, Download missing photos gets back the photos that came from shops.
+
+Two things are built and switched off. They come on with these commands, and go off with `NO`:
+
+- Maggie checking each new item for related ones: `defaults write com.vivqu.Magpie LinksNewItems -bool YES`
+- Removing the background from new photos: `defaults write com.vivqu.Magpie CutsOutNewPhotos -bool YES`
 
 Cmd+U runs the app's tests. The page reading, price and CSV tests run without the app: `cd MagpieCore && swift test`.
 
@@ -27,7 +32,8 @@ Cmd+U runs the app's tests. The page reading, price and CSV tests run without th
 - **Item page:** photos, price, notes, who recommended it, and related items.
 - **Add:** paste a link, check the details, save.
 - **Prices in dollars:** pounds and euros are converted at that day's rate, and the original price is kept.
-- **CSV export:** the whole collection in one file.
+- **CSV file:** export the whole collection as one table, or import one. An import only adds items, and never changes one that's there.
+- **Backup:** a folder with the collection and every photo, made and restored from Settings.
 
 Everything is stored on this Mac. There's no server and no account.
 

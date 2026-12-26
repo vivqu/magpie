@@ -99,13 +99,22 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Have Maggie suggest links across the collection once. A link Vivian removes never comes back
 - [x] Check each new item saved from a link for related items, after it's saved (built, and off until Vivian has looked over Maggie's links)
 
+## Milestone 6 tasks
+
+- [x] Put the colors, type, spacing and lines from DESIGN.md on every screen
+- [x] Show a square ink outline on what has the keyboard
+- [ ] Vivian approves each screen
+
 ## Milestone 7 tasks
 
 - [x] Keep each photo's web address and order in `catalog.csv`, main photo first
 - [x] Add "Download missing photos" to Settings, for moving to a new Mac. It never replaces a photo, can be stopped and carried on, and lists the ones it couldn't get
 - [x] Include the photo files in the automatic backup made before a storage change
-- [ ] Carry the photo addresses in the CSV export
-- [ ] Include the photo files in the backup made from Settings. Photos added by hand have no web address, so only a backup can bring them back
+- [x] Export the collection as CSV from Settings, with photo addresses and related items
+- [x] Import a CSV file from Settings. It only adds items that aren't in the collection, and never changes one that is
+- [x] Back up to a folder from Settings, photo files included. Photos added by hand have no web address, so only a backup can bring them back
+- [x] Restore a backup from Settings. The collection it replaces is kept in Backups
+- [ ] Generate a flat image when no good photo exists. Waits for a choice of service, see Still to decide
 
 ## Settings
 
@@ -115,7 +124,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 | Shop page switch | Done |
 | This month's estimated cost, from the token counts in Claude's replies | Done |
 | Download missing photos | Done |
-| CSV import, CSV export and backup | 7 |
+| CSV import, CSV export, backup and restore | Done |
 
 ## Risks
 

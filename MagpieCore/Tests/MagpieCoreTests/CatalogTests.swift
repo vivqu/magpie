@@ -53,6 +53,23 @@ import Testing
         #expect(result.failures.map(\.line) == [3, 4, 5, 6, 7, 8, 9])
     }
 
+    @Test func anExportReadsBackTheSame() throws {
+        var items = try Self.realCatalog().items
+        items[0].notes = "Two lines,\nwith \"quotes\" and an é"
+        items[1].name = "=HYPERLINK(\"https://bad.example\")"
+        items[2].details = "'-already has one"
+        items[3].notes = "'90s style"
+        items[4].price = PriceDetails(originalAmount: Decimal(string: "33.5")!, originalCurrency: "EUR", usd: nil)
+        (items[5].related, items[5].relatedByMaggie, items[5].relatedRemoved) = (["item-001", "added-1a"], ["item-002"], ["item-003"])
+        items[6].dayAdded = "2026-12-26"
+        let text = Catalog.text(for: items)
+        let result = Catalog.parse(text)
+        #expect(result.failures.isEmpty && result.items == items)
+        #expect(Catalog.text(for: result.items) == text)
+        // Nothing a spreadsheet would run.
+        #expect(CSV.parse(text).dropFirst().allSatisfy { row in row.fields.allSatisfy { !"=+-@".contains($0.first ?? " ") } })
+    }
+
     @Test func missingColumnsStopTheImport() {
         #expect(Catalog.parse("id,name\n1,x").failures.count == 1)
         #expect(Catalog.parse("").failures.count == 1)

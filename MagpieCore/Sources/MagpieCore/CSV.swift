@@ -8,6 +8,16 @@ public enum CSV {
         public let fields: [String]
     }
 
+    /// One line for each row. A field is quoted when it has to be.
+    public static func write(_ rows: [[String]]) -> String {
+        rows.map { row in
+            row.map { field in
+                let isPlain = !field.contains { $0 == "," || $0 == "\"" || $0.isNewline } && field.first?.isWhitespace != true && field.last?.isWhitespace != true
+                return isPlain ? field : "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            }.joined(separator: ",") + "\n"
+        }.joined()
+    }
+
     public static func parse(_ text: String) -> [Record] {
         var records: [Record] = []
         var fields: [String] = []

@@ -21,6 +21,10 @@ struct SettingsWindow: View {
             if let container {
                 PhotosRow().modelContainer(container)
                 RowLine()
+                CSVRow().modelContainer(container)
+                RowLine()
+                BackupRow().modelContainer(container)
+                RowLine()
             }
         }
         .foregroundStyle(Theme.Colors.ink)
