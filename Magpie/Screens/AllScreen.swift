@@ -2,7 +2,7 @@ import MagpieCore
 import SwiftData
 import SwiftUI
 
-struct ItemFilter: Equatable {
+struct ItemFilter: Hashable {
     /// Nil shows every category.
     var category: String?
     var price = PriceBand.any
@@ -16,7 +16,11 @@ struct ItemFilter: Equatable {
 /// Every item, in a ruled grid under three filters.
 struct AllScreen: View {
     @Query(sort: \Item.position) private var items: [Item]
-    @State private var filter = ItemFilter()
+    @State private var filter: ItemFilter
+
+    init(filter: ItemFilter = ItemFilter()) {
+        _filter = State(initialValue: filter)
+    }
 
     var body: some View {
         let shown = items.filter(filter.includes)
@@ -32,8 +36,6 @@ struct AllScreen: View {
         }
     }
 }
-
-extension ItemFilter: Hashable {}
 
 private struct FilterBar: View {
     @Binding var filter: ItemFilter
@@ -88,6 +90,8 @@ private struct FilterMenu<Selection: Hashable, Options: View>: View {
             .padding(.horizontal, Theme.Space.l)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)
+            // Without this, VoiceOver reads the label, value and arrow as three buttons.
+            .accessibilityElement(children: .combine)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
