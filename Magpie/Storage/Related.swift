@@ -42,17 +42,15 @@ extension Item {
 
 /// Finding saved items by a few letters of what they're called.
 enum ItemSearch {
-    static let limit = 5
-
     /// Items with every typed word somewhere in the name, brand or type, in the collection's own order.
     static func matches(_ text: String, in items: [Item], leavingOut: [Item?]) -> [Item] {
         let words = text.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return [] }
         let out = Set(leavingOut.compactMap { $0?.persistentModelID })
-        return Array(items.lazy.filter { item in
+        return items.filter { item in
             !out.contains(item.persistentModelID) && words.allSatisfy {
                 "\(item.name) \(item.brand) \(item.type)".range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
-        }.prefix(limit))
+        }
     }
 }

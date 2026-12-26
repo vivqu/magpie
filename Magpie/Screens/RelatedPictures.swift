@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Where the main picture and the related ones sit, loosely around it. The numbers run the way the list does.
@@ -113,29 +114,29 @@ private struct RelatedRow: View {
     }
 }
 
-/// The Related items row in the form: the linked items, and a field that finds more.
+/// The Related items row in the form: a field that finds items, its matches in a box that never changes size,
+/// and the linked items under that, so linking one doesn't move the field.
 struct RelatedField: View {
     let draft: ItemDraft
     let items: [Item]
-    /// Told when the list of matches opens or closes, so the form can bring it into view.
-    let changed: () -> Void
+    /// Told when the field gets the keyboard, so the form can bring the matches into view.
+    let started: () -> Void
     @State private var text = ""
     @State private var highlighted = 0
+    @State private var place = ScrollPosition()
+    @State private var offset: CGFloat = 0
+    /// Where the pointer was when an arrow key was pressed. Rows sliding under a still pointer don't take the highlight.
+    @State private var pointer: CGPoint?
     @FocusState private var isFocused: Bool
 
-    private var matches: [Item] {
-        isFocused ? ItemSearch.matches(text, in: items, leavingOut: draft.fields.related + [draft.item]) : []
-    }
-
     var body: some View {
-        let matches = matches
+        let matches = ItemSearch.matches(text, in: items, leavingOut: draft.fields.related + [draft.item])
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            ForEach(draft.fields.related, id: \.persistentModelID) { item in chosen(item) }
             TextField("Related items", text: $text, prompt: Text("Search your items").foregroundStyle(Theme.Colors.inkSoft))
                 .textFieldStyle(.plain)
                 .labelsHidden()
                 .focused($isFocused)
-                .onSubmit { if matches.indices.contains(highlighted) { add(matches[highlighted]) } }
+                .onSubmit { if matches.indices.contains(highlighted) { add(matches[highlighted], from: matches) } }
                 .onKeyPress(.downArrow) { move(1, in: matches) }
                 .onKeyPress(.upArrow) { move(-1, in: matches) }
                 .onKeyPress(.escape) {
@@ -145,30 +146,66 @@ struct RelatedField: View {
                 }
                 .onChange(of: text) {
                     highlighted = 0
-                    changed()
+                    place.scrollTo(edge: .top)
                 }
-            if !matches.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(matches.enumerated()), id: \.element.persistentModelID) { index, item in
-                        Button { add(item) } label: { match(item, isHighlighted: index == highlighted) }
-                            .quiet()
-                            .onHover { if $0 { highlighted = index } }
+                .onChange(of: isFocused) { if isFocused { started() } }
+            box(matches)
+            ForEach(draft.fields.related, id: \.persistentModelID) { item in chosen(item) }
+        }
+    }
+
+    private func box(_ matches: [Item]) -> some View {
+        Group {
+            if matches.isEmpty {
+                Text(text.allSatisfy(\.isWhitespace) ? "Search by name, brand or type" : "Nothing matches")
+                    .font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(matches.enumerated()), id: \.element.persistentModelID) { index, item in
+                            Button { add(item, from: matches) } label: { match(item, isHighlighted: index == highlighted) }
+                                .quiet(outlineInside: true)
+                                .onHover { if $0, NSEvent.mouseLocation != pointer { highlighted = index } }
+                        }
                     }
                 }
-                .border(Theme.Colors.ink, width: Theme.Size.line)
+                .scrollPosition($place)
+                // A list that fits leaves scrolling to the form.
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { offset = $1 }
+                .overlay(alignment: .topTrailing) { bar(count: matches.count) }
             }
+        }
+        .frame(height: MatchList.height)
+        .padding(Theme.Size.line)
+        .border(matches.isEmpty ? Theme.Colors.line : Theme.Colors.ink, width: Theme.Size.line)
+    }
+
+    /// macOS hides its own scroll bar until something moves. This one stays while there's more than fits.
+    @ViewBuilder private func bar(count: Int) -> some View {
+        if let bar = MatchList.bar(count: count, offset: offset) {
+            Capsule().fill(Theme.Colors.inkSoft)
+                .frame(width: Theme.Size.matchBar, height: bar.length)
+                .offset(x: -Theme.Size.outline, y: bar.start)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
     private func move(_ step: Int, in matches: [Item]) -> KeyPress.Result {
         guard !matches.isEmpty else { return .ignored }
+        pointer = NSEvent.mouseLocation
         highlighted = min(max(highlighted + step, 0), matches.count - 1)
+        if let offset = MatchList.offset(showing: highlighted, from: offset) { place.scrollTo(y: offset) }
         return .handled
     }
 
-    private func add(_ item: Item) {
+    /// The search stays, so several can be added in a row.
+    private func add(_ item: Item, from matches: [Item]) {
         draft.fields.related.append(item)
-        text = ""
+        highlighted = max(0, min(highlighted, matches.count - 2))
         isFocused = true
     }
 
@@ -208,5 +245,27 @@ struct RelatedField: View {
         .background(isHighlighted ? Theme.Colors.imageArea : Theme.Colors.paper)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The sizes of the box of matches, which shows four at a time.
+enum MatchList {
+    static let row = Theme.Size.formRow
+    static let height = row * 4
+
+    /// How far to scroll so a match is whole in the box. Nil when it already is.
+    static func offset(showing index: Int, from offset: CGFloat) -> CGFloat? {
+        let top = CGFloat(index) * row
+        if top < offset { return top }
+        return top + row > offset + height ? top + row - height : nil
+    }
+
+    /// Where the scroll bar sits, or nil when everything fits.
+    static func bar(count: Int, offset: CGFloat) -> (start: CGFloat, length: CGFloat)? {
+        let content = CGFloat(count) * row
+        guard content > height else { return nil }
+        let edge = Theme.Size.outline, track = height - 2 * edge
+        let length = max(track * height / content, row / 2)
+        return (edge + (track - length) * min(max(offset / (content - height), 0), 1), length)
     }
 }

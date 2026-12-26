@@ -28,7 +28,7 @@ struct EditPage: View {
                 VStack(spacing: 0) {
                     ScrollViewReader { scroll in
                         ScrollView {
-                            form { withAnimation(nil) { scroll.scrollTo("end", anchor: .bottom) } }
+                            form { scroll.scrollTo("related") }
                                 .padding(.top, Theme.Space.xxl + Theme.Space.xs)
                         }
                         .scrollBounceBehavior(.basedOnSize)
@@ -118,7 +118,7 @@ struct EditPage: View {
 
     // MARK: Form
 
-    private func form(showEnd: @escaping () -> Void) -> some View {
+    private func form(showRelated: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             if !notice.isEmpty {
                 Text(notice).font(Theme.Fonts.body)
@@ -129,12 +129,9 @@ struct EditPage: View {
             RowLine()
             if draft.isNew { newRows } else { editRows }
             row("Related items") {
-                RelatedField(draft: draft, items: items) {
-                    // Once the matches have been laid out.
-                    Task { showEnd() }
-                }
+                RelatedField(draft: draft, items: items, started: showRelated)
             }
-            Color.clear.frame(height: 0).id("end")
+            .id("related")
         }
     }
 

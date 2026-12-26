@@ -59,6 +59,8 @@ enum Theme {
         static let filterBar: CGFloat = 44
         static let relatedRow: CGFloat = 32
         static let matchImage: CGFloat = 40
+        /// The scroll bar beside the matches.
+        static let matchBar: CGFloat = 4
         static let cellHeight: CGFloat = 283
         /// Gives five columns at 1280, more in a wider window and fewer in a narrower one.
         static let minimumCellWidth: CGFloat = 230

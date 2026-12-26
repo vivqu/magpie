@@ -114,7 +114,22 @@ import Testing
         #expect(found("dress", leavingOut: [items[1], nil]) == ["Blue dress"])
         #expect(found("  ").isEmpty && found("lamp").isEmpty)
         let many = (0..<20).map { Item(position: $0, name: "Dress \($0)", category: "Clothes") }
-        #expect(ItemSearch.matches("dress", in: many, leavingOut: []).count == ItemSearch.limit)
+        #expect(ItemSearch.matches("dress", in: many, leavingOut: []).count == 20)
+    }
+
+    @Test func arrowKeysKeepTheMatchInTheBox() {
+        #expect(MatchList.height == 208)
+        #expect(MatchList.offset(showing: 0, from: 0) == nil && MatchList.offset(showing: 3, from: 0) == nil)
+        #expect(MatchList.offset(showing: 4, from: 0) == 52 && MatchList.offset(showing: 4, from: 52) == nil)
+        #expect(MatchList.offset(showing: 0, from: 52) == 0)
+    }
+
+    @Test func theScrollBarShowsOnlyWhenThereIsMore() throws {
+        #expect(MatchList.bar(count: 1, offset: 0) == nil && MatchList.bar(count: 4, offset: 0) == nil)
+        let top = try #require(MatchList.bar(count: 5, offset: 0)), end = try #require(MatchList.bar(count: 5, offset: 52))
+        #expect(top.start == 2 && abs(end.start + end.length - 206) < 0.01)
+        // Bouncing past the end keeps it inside.
+        #expect(try #require(MatchList.bar(count: 90, offset: 99_999)).start < 206)
     }
 
     @Test(arguments: [CGSize(width: 480, height: 428), CGSize(width: 860, height: 628), CGSize(width: 1500, height: 1000)])
