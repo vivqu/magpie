@@ -69,18 +69,27 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Sort by price from the Price menu
 - [x] Add USA to Buy in, for items sold only in the US
 
+## Milestone 3 tasks
+
+- [x] Delete an item from Edit, after a confirmation that names it
+- [x] Read a pasted link's page, and convert its price at the latest European Central Bank rate
+- [x] Have Maggie fill in only what's missing, with every value checked
+- [x] Build every state of the add form, including pages that can't be read and links already saved
+- [x] Add the Settings rows for the shop page switch and this month's estimated cost
+- [x] Try 10 real links in a separate collection
+- [ ] Work out UK, Europe and USA tags for the existing items, once the cost is approved
+
 ## Settings
 
 | Row | Milestone |
 |---|---|
 | Claude API key | Done |
-| Shop page switch | 3 |
-| This month's estimated cost, from the token counts in Claude's replies | 3 |
+| Shop page switch | Done |
+| This month's estimated cost, from the token counts in Claude's replies | Done |
 | CSV import, CSV export and backup | 7 |
 
 ## Later tasks
 
-- [ ] Milestone 3: Maggie works out the USA tag for new and existing items from the shop's own shipping information, and leaves it blank when it isn't clear
 - [ ] Test loading and scrolling with thousands of items
 
 ## Risks
