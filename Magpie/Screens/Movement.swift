@@ -10,8 +10,11 @@ enum Movement {
     static func photoLifting(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.15) }
     static func liftedScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : 1.06 }
 
-    /// The magpie going behind a photo on the first add page.
+    /// The magpie going behind the photo box on the first add page.
     static func photoDropped(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeInOut(duration: 0.35) }
+
+    /// Gone before it comes out on the other side.
+    static func magpieLeaving(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeOut(duration: 0.12) }
 
     // The loading screen.
     static func loadingFade(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeOut(duration: 0.35) }

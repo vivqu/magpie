@@ -60,7 +60,7 @@ struct AddPage: View {
         .onChange(of: text) { message = "" }
     }
 
-    /// Shows the first photo with the magpie behind it, then goes on. Photos that can't be read go straight on, and the
+    /// Shows the first photo while the magpie peeks out, then goes on. Photos that can't be read go straight on, and the
     /// next page says so. Leaving the page stops it.
     @discardableResult
     private func take(_ load: @escaping @MainActor () async -> [Data]) -> Bool {

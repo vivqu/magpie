@@ -2,7 +2,7 @@ import ImageIO
 import SwiftUI
 
 /// The box on the first add page. The magpie looks up at the link until a photo is dropped in, then peeks out from
-/// behind it.
+/// behind the box's left side.
 struct PhotoBox: View {
     /// The photo that was just dropped in.
     let photo: CGImage?
@@ -19,14 +19,18 @@ struct PhotoBox: View {
             .overlay {
                 GeometryReader { box in
                     let place = Self.place(for: photo, in: box.size)
-                    let feet = CGPoint(x: photo == nil ? Bird.lookingUpX : place.minX - Theme.Size.addBird * 0.05, y: box.size.height - Theme.Size.line)
+                    let ground = box.size.height - Theme.Size.line
                     ZStack(alignment: .topLeading) {
-                        Bird.lookingUp.view(feet: feet).opacity(photo == nil ? 1 : 0)
-                        Bird.peeking.view(feet: feet).opacity(photo == nil ? 0 : 1)
+                        Bird.lookingUp.view(feet: CGPoint(x: Bird.lookingUpX, y: ground)).opacity(photo == nil ? 1 : 0)
+                            .animation(Movement.magpieLeaving(reduceMotion: reduceMotion), value: photo == nil)
+                        // Cut off at the box's edge, as if the box were solid. It starts out of sight behind it.
+                        Bird.peeking.view(feet: CGPoint(x: Bird.peekingRoom + Theme.Size.line + (photo == nil ? Bird.peekingRoom : Bird.peekingX), y: ground))
+                            .frame(width: Bird.peekingRoom, height: box.size.height + Theme.Space.s, alignment: .topLeading)
+                            .clipped()
+                            .offset(x: -Bird.peekingRoom - Theme.Size.line)
                         if let photo {
                             Image(decorative: photo, scale: 1).resizable().interpolation(.high)
                                 .frame(width: place.width, height: place.height)
-                                // Keeps the magpie from showing through a cutout.
                                 .background(Theme.Colors.tile)
                                 .offset(x: place.minX, y: place.minY)
                                 .transition(.opacity)
@@ -71,6 +75,9 @@ private struct Bird {
     static let peeking = Bird("PeekingMagpie", size: CGSize(width: 290, height: 246), feet: CGPoint(x: 112, y: 234))
     /// From the box's left edge, which leaves the tail just outside it.
     static let lookingUpX: CGFloat = 91
+    static let peekingX: CGFloat = -9
+    /// The space it peeks out into, left of the box.
+    static let peekingRoom: CGFloat = 100
 
     private init(_ name: String, size: CGSize, feet: CGPoint) {
         image = NSImage(named: name) ?? Bundle.main.url(forResource: name, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
