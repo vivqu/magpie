@@ -16,7 +16,8 @@ Backups/
 Claude usage.json
 OpenAI usage.json
 Loading photos.json
-# Shop photos usually come in these formats. The mocks and the icon are PNG and SVG.
+# Shop photos never go in the repo. The mocks, the icon and the tests are the only pictures here.
+*.png
 *.webp
 *.jpg
 *.jpeg
@@ -24,3 +25,5 @@ Loading photos.json
 *.heic
 !MagpieTests/**
 !MagpieCore/Tests/**
+!mocks/*.png
+!Magpie/AppIcon.icon/Assets/*.png
