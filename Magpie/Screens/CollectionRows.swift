@@ -192,8 +192,10 @@ enum Relaunch {
         let helper = Process()
         helper.executableURL = URL(filePath: "/bin/sh")
         // The path is an argument and not part of the script, whatever is in it.
-        helper.arguments = ["-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$2\"", "sh",
+        helper.arguments = ["-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; p=$2; shift 2; /usr/bin/open \"$p\" --args \"$@\"", "sh",
                             "\(ProcessInfo.processInfo.processIdentifier)", Bundle.main.bundlePath]
+        // Another collection, opened for trying things out, is the one that opens again.
+        if let folder = Storage.otherFolder { helper.arguments? += ["-CollectionFolder", folder.path] }
         try? helper.run()
         NSApp.terminate(nil)
     }
