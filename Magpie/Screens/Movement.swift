@@ -8,6 +8,9 @@ enum Movement {
     /// Explore's new order fading in over the old one.
     static func wallShuffled(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeInOut(duration: 0.25) }
 
+    /// The wall going back up after a pull.
+    static func wallLetGo(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
+
     // Photos in Edit.
     static func photosMakingRoom(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.2) }
     static func photoLifting(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.15) }

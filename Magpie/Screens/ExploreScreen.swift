@@ -156,13 +156,12 @@ struct ExploreScreen: View {
                     ZStack(alignment: .top) { wall(height: proxy.size.height).id(seed).transition(.opacity) }
                         .accessibilityHidden(!isShowing)
                 }
+                    .modifier(Pulled(state: pulling))
                     .scrollPosition($place)
-                    .scrollBounceBehavior(.always, axes: .vertical)
-                    // Zero except above the top, so ordinary scrolling doesn't come through here.
-                    .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { pulling.pull.move(to: $1) }
-                    .onScrollPhaseChange { _, phase in
-                        if pulling.pull.change(to: phase) { shuffle(size: proxy.size) }
-                    }
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { pulling.isAtTop = $1 }
+                    .background(PullListener(isOn: isShowing && tiles != nil) { step in
+                        pulling.take(step, reduceMotion: reduceMotion) { shuffle(size: proxy.size) }
+                    })
                     .overlay(alignment: .top) { PullRing(state: pulling) }
                     .focusedSceneValue(\.shuffleExplore, isShowing && tiles != nil ? {
                         place.scrollTo(edge: .top)

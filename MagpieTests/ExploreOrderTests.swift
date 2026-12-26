@@ -37,38 +37,54 @@ import Testing
     // MARK: The pull
 
     /// Goes through the steps and counts how often the wall would shuffle.
-    private func shuffles(_ steps: [(ScrollPhase, CGFloat)]) -> Int {
+    private func shuffles(_ steps: [Pull.Step], isAtTop: Bool = true) -> Int {
         var pull = Pull()
-        return steps.count { phase, distance in
-            let fires = pull.change(to: phase)
-            pull.move(to: distance)
-            return fires
-        }
+        return steps.count { pull.take($0, isAtTop: isAtTop).shuffles }
     }
 
+    private let drag = Array(repeating: Pull.Step.moved(10), count: 10)
+
     @Test func aPullShufflesOnceWhenItIsLetGo() {
-        #expect(shuffles([(.interacting, 0), (.interacting, 80), (.decelerating, 80), (.decelerating, 30), (.idle, 0)]) == 1)
-        #expect(shuffles([(.interacting, 0), (.interacting, 80), (.idle, 80), (.idle, 0)]) == 1)
-        // Pulled again before the wall came to rest.
-        #expect(shuffles([(.interacting, 80), (.decelerating, 75), (.interacting, 80), (.decelerating, 80), (.idle, 0)]) == 1)
-        #expect(shuffles([(.interacting, 80), (.idle, 0), (.interacting, 80), (.idle, 0)]) == 2)
+        #expect(shuffles([.began] + drag + [.ended]) == 1)
+        #expect(shuffles([.began] + drag + [.ended, .momentum, .momentum]) == 1)
+        #expect(shuffles([.began] + drag + [.ended] + [.began] + drag + [.ended]) == 2)
+        #expect(shuffles([.began] + drag) == 0)
     }
 
     @Test func nothingElseShuffles() {
-        // Too short, or pushed back before letting go.
-        #expect(shuffles([(.interacting, 60), (.decelerating, 60), (.idle, 0)]) == 0)
-        #expect(shuffles([(.interacting, 90), (.interacting, 20), (.decelerating, 20), (.idle, 0)]) == 0)
-        // A fast scroll that bounces at the top, and one the app makes.
-        #expect(shuffles([(.interacting, 0), (.decelerating, 0), (.decelerating, 120), (.idle, 0)]) == 0)
-        #expect(shuffles([(.animating, 0), (.animating, 120), (.idle, 0)]) == 0)
+        // Too short, pushed back before letting go, or stopped by macOS.
+        #expect(shuffles([.began] + drag.prefix(5) + [.ended]) == 0)
+        #expect(shuffles([.began] + drag + [.moved(-70), .ended]) == 0)
+        #expect(shuffles([.began] + drag + [.cancelled]) == 0)
+        // A swipe up from further down, however fast, and what follows it.
+        #expect(shuffles([.began, .moved(900), .moved(900), .ended, .momentum, .momentum], isAtTop: false) == 0)
+        // Sideways, and down into the wall and back.
+        #expect(shuffles([.began, .moved(5, across: 40), .moved(200), .ended]) == 0)
+        #expect(shuffles([.began, .moved(-40), .moved(300), .ended]) == 0)
     }
 
-    @Test func theRingShowsOnlyForAPull() {
+    @Test func theWallFollowsTheFingers() {
         var pull = Pull()
-        _ = pull.change(to: .interacting)
-        pull.move(to: 35)
-        #expect(pull.progress == 0.5)
-        _ = pull.change(to: .decelerating)
-        #expect(pull.progress == 0)
+        #expect(!pull.take(.began, isAtTop: true).isTaken)
+        #expect(pull.take(.moved(30), isAtTop: true).isTaken && pull.distance > 20 && pull.progress < 1)
+        let before = pull.distance
+        #expect(pull.take(.moved(100), isAtTop: true).isTaken && pull.distance > before && pull.distance < 110 && pull.progress == 1)
+        // Pushed all the way back, the wall doesn't scroll away under the same fingers.
+        #expect(pull.take(.moved(-500), isAtTop: true).isTaken && pull.distance == 0)
+        _ = pull.take(.ended, isAtTop: true)
+        #expect(pull.distance == 0 && pull.take(.momentum, isAtTop: true).isTaken)
+        // Ordinary scrolling is left alone.
+        _ = pull.take(.began, isAtTop: true)
+        #expect(!pull.take(.moved(-10), isAtTop: true).isTaken && !pull.take(.momentum, isAtTop: true).isTaken && pull.distance == 0)
+    }
+
+    @MainActor @Test func trackpadStepsAreToldApart() {
+        typealias Listener = PullListener.Listener
+        #expect(Listener.step(phase: .began, momentum: [], down: 1, across: 0) == .began)
+        #expect(Listener.step(phase: .changed, momentum: [], down: 8, across: 2) == .moved(8, across: 2))
+        #expect(Listener.step(phase: .ended, momentum: [], down: 0, across: 0) == .ended)
+        #expect(Listener.step(phase: [], momentum: .changed, down: 8, across: 0) == .momentum)
+        // A mouse wheel, and fingers resting on the trackpad.
+        #expect(Listener.step(phase: [], momentum: [], down: 8, across: 0) == nil && Listener.step(phase: .mayBegin, momentum: [], down: 0, across: 0) == nil)
     }
 }
