@@ -29,6 +29,7 @@ enum Theme {
         static let control = Font.system(size: 14)
         static let controlSelected = Font.system(size: 14, weight: .semibold)
         static let caption = Font.system(size: 13)
+        static let small = Font.system(size: 11)
         static let tag = Font.system(size: 11, weight: .semibold)
         static let plusIcon = Font.system(size: 18)
         static let backIcon = Font.system(size: 16, weight: .medium)
@@ -79,6 +80,10 @@ enum Theme {
         static let removeInset: CGFloat = 8
         static let removeArea: CGFloat = 24
         static let workingRing: CGFloat = 11
+        /// The height of the sparkle or the ring above the words in the cover photo box.
+        static let coverMark: CGFloat = 18
+        /// The edge of a box that takes a photo.
+        static let dashed = StrokeStyle(lineWidth: line, dash: [4, 3])
         /// How much of a photo shows while its background is being removed.
         static let workingOpacity = 0.4
         static let formLabel: CGFloat = 128

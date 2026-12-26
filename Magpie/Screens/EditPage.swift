@@ -98,7 +98,7 @@ struct EditPage: View {
                     }
                     .accessibilityHidden(true)
                 }
-            } else if !draft.isNew || !draft.fields.photos.isEmpty {
+            } else if !draft.isNew || !draft.fields.photos.isEmpty || draft.isCreatingCover {
                 photoRow
             }
         }

@@ -113,7 +113,7 @@ struct DropArea: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {
                     Rectangle().strokeBorder(isTarget ? Theme.Colors.ink : Theme.Colors.edge,
-                                             style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
+                                             style: Theme.Size.dashed)
                 }
                 .contentShape(.rect)
         }

@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import MagpieCore
 import SwiftData
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 @testable import Magpie
@@ -130,6 +131,95 @@ import UniformTypeIdentifiers
         #expect(try allFiles() == Set(item.images.flatMap(\.allFiles)) && allFiles().count == 2)
         try item.delete(files: files)
         #expect(try allFiles().isEmpty)
+    }
+
+    // MARK: Cover photo
+
+    private let covers = PhotoCleaner { _ in .failure(.failed) } cover: { _ in .success(picture(isClear: true)) }
+
+    @Test func aCoverIsMadeFromEveryPhotoAndGoesFirst() async throws {
+        let container = try Storage.open(in: folder.url)
+        folder.containers.append(container)
+        let draft = ItemDraft(newIn: container.mainContext, files: files)
+        #expect(draft.createCover(with: covers) == nil)
+        await draft.add([Self.picture(500, 500), Self.picture(300, 300), Self.picture()])
+        let before = draft.fields.photos
+        draft.fields.unused = [draft.fields.photos.remove(at: 0)]
+        draft.fields.name = "Bag"
+        let sent = Mutex<[Data]>([])
+        let task = draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { photos in
+            sent.withLock { $0 = photos }
+            return .success(Self.picture(isClear: true))
+        })
+        #expect(draft.isCreatingCover && !draft.save() && draft.message == ItemDraft.stillCreating && draft.createCover(with: covers) == nil)
+        let made = try #require(await task?.value)
+        // The used ones go first.
+        let expected = try [before[1], before[2], before[0]].map { try Data(contentsOf: files.original($0.file)) }
+        #expect(sent.withLock { $0 } == expected)
+        #expect(draft.fields.photos.map(\.file) == [made, before[1].file, before[2].file] && draft.fields.unused == [before[0]])
+        #expect(PhotoCleaner.isClear(try #require(files.load(made, small: true))))
+        #expect(draft.save())
+        let item = try #require(draft.item)
+        #expect(names(item) == [made, before[1].file, before[2].file] && item.orderedImages.map(\.isGenerated) == [true, false, false])
+        #expect(item.orderedImages[0].keptFile == nil && files.exists(made))
+    }
+
+    @Test func editCanMakeACoverAndCancelIt() async throws {
+        let item = try await savedItem()
+        let (before, saved) = (names(item), try allFiles())
+        var draft = ItemDraft(item, files: files)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        let made = try #require(await draft.createCover(undo: undo, with: covers)?.value)
+        undo.endUndoGrouping()
+        #expect(draft.fields.photos.map(\.file) == [made] + before && names(item) == before)
+        undo.undo()
+        #expect(draft.fields.photos.map(\.file) == before)
+        undo.redo()
+        draft.discard()
+        #expect(try names(item) == before && allFiles() == saved)
+
+        draft = ItemDraft(item, files: files)
+        let cover = try #require(await draft.createCover(with: covers)?.value)
+        #expect(draft.save() && names(item) == [cover] + before && item.orderedImages[0].isGenerated)
+        // An earlier cover isn't one of the shop's photos, so the next one isn't made from it.
+        let count = Mutex(0)
+        draft = ItemDraft(item, files: files)
+        _ = await draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { photos in
+            count.withLock { $0 = photos.count }
+            return .failure(.busy)
+        })?.value
+        #expect(count.withLock { $0 } == 2)
+        // A failure says so and changes nothing.
+        #expect(!draft.hasChanges && draft.message == PhotoCleaner.Problem.busy.coverMessage && draft.message.contains("Your photos are as they were"))
+    }
+
+    @Test func aStoppedCoverLeavesNothing() async throws {
+        let item = try await savedItem()
+        let saved = try allFiles()
+        let draft = ItemDraft(item, files: files)
+        let task = draft.createCover(with: PhotoCleaner { _ in .failure(.failed) } cover: { _ in
+            try? await Task.sleep(for: .milliseconds(50))
+            return .success(Self.picture(isClear: true))
+        })
+        draft.stopCreatingCover()
+        #expect(await task?.value == nil && !draft.isCreatingCover && !draft.hasChanges)
+        #expect(try allFiles() == saved)
+    }
+
+    @Test func aCoverKeepsItsFrameAndNeedsAClearBackground() async throws {
+        let photo = Self.picture(3000, 2000)
+        let made = await PhotoCleaner.cover(from: Array(repeating: photo, count: 20)) { pngs in
+            #expect(pngs.count == 16)
+            let size = NSBitmapImageRep(data: pngs[0]).map { [$0.pixelsWide, $0.pixelsHigh] }
+            #expect(size == [1024, 683])
+            return .success(Self.picture(800, 800, isClear: true))
+        }
+        let image = try #require(NSBitmapImageRep(data: try made.get()))
+        #expect(image.pixelsWide == 800 && image.pixelsHigh == 800)
+        #expect(await PhotoCleaner.cover(from: [photo]) { _ in .success(photo) } == .failure(.unclean))
+        #expect(await PhotoCleaner.cover(from: [Data([1])]) { _ in .success(photo) } == .failure(.failed))
     }
 
     @Test func aBackupHasTheOriginals() async throws {
@@ -355,10 +445,12 @@ import UniformTypeIdentifiers
             func end() { now -= 1 }
         }
         let count = Count()
+        // Its own turns, because other tests take some of the shared ones.
+        let turns = PhotoCleaner.Turns()
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<7 {
                 group.addTask {
-                    _ = await PhotoCleaner.clean(Self.picture(300, 300)) { _, _ in
+                    _ = await PhotoCleaner.clean(Self.picture(300, 300), turns: turns) { _, _ in
                         await count.start()
                         try? await Task.sleep(for: .milliseconds(80))
                         await count.end()

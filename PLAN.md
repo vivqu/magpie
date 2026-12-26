@@ -18,7 +18,7 @@ Each one leaves a working app.
 | 4. Cutouts and Explore | Background removal, picking the best photo, the image wall, the loading screen | Tiles on Explore are confirmed with real product images, or changed |
 | 5. Related items | Linking by hand, the eye icon and its animation, then links suggested by Maggie | Images show and hide smoothly, and any link Maggie made can be removed |
 | 6. Design pass | DESIGN.md applied to every screen | Each screen is approved against the mocks |
-| 7. Export and generated images | CSV export, backup, their Settings rows, generating a flat image when no good photo exists | The exported CSV imports back without losing anything |
+| 7. Export and generated images | CSV export, backup, their Settings rows, creating a flat cover photo from an item's photos | The exported CSV imports back without losing anything |
 
 In milestone 4, explore two animations for the loading screen. Either the grid fades in gently and scrolls slowly, as if scrolling through the app, or each item fades in at its own moment to show the loading progress.
 
@@ -116,7 +116,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Import a CSV file from Settings. It only adds items that aren't in the collection, and never changes one that is
 - [x] Back up to a folder from Settings, photo files included. Photos added by hand have no web address, so only a backup can bring them back
 - [x] Restore a backup from Settings. The collection it replaces is kept in Backups
-- [ ] Generate a flat image when no good photo exists. Waits for a choice of service, see Still to decide
+- [x] Create a flat cover photo from an item's photos with OpenAI, when adding or editing it. Only on a click, and offered until the first photo is one without a background
 
 ## Settings
 
@@ -136,7 +136,3 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 | Cutouts look rough on jewelry, straps and white items | Try 20 real photos before milestone 4 | Keep the original photo, or upload a better one |
 | Type and UK or Europe tags are wrong | Compare with the 104 items. Most tags in the current CSV are unchecked guesses | Every tag can be edited, and an edit is never overwritten |
 | Data is lost when storage changes | Back up before each update, and test a CSV export and re-import | Restore from the backup |
-
-## Still to decide
-
-- Which service generates flat images? Claude can't generate photos, so this needs a second provider. Decide once the real collection is in the app and it's clear how many items lack a good photo. (Milestone 7)

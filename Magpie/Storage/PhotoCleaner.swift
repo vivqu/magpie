@@ -4,21 +4,27 @@ import ImageIO
 import MagpieCore
 import UniformTypeIdentifiers
 
-/// Takes a photo's background away with OpenAI. It's only ever started by a click on the photo's sparkle.
+/// Takes a photo's background away with OpenAI, or has it make a cover photo. It's only ever started by a click.
 struct PhotoCleaner: Sendable {
     typealias Problem = BackgroundRemover.Problem
 
     var clean: @Sendable (Data) async -> Result<Data, Problem>
+    /// Makes one flat photo of the product in all of these.
+    var cover: @Sendable ([Data]) async -> Result<Data, Problem> = { _ in .failure(.failed) }
 
     /// The key is read from the Keychain for each photo and never kept. Tests never get through to OpenAI.
     static let live = PhotoCleaner { photo in
+        await clean(photo) { png, size in await withKey { await remover.remove(from: png, size: size, key: $0) } }
+    } cover: { photos in
+        await cover(from: photos) { pngs in await withKey { await remover.cover(from: pngs, key: $0) } }
+    }
+
+    private static func withKey(_ ask: (String) async -> (Result<Data, Problem>, ImageUsage)) async -> Result<Data, Problem> {
         guard !Startup.isTesting else { return .failure(.failed) }
-        return await clean(photo) { png, size in
-            guard let key = try? KeychainStore.openAIKey.read(), !key.isEmpty else { return .failure(.noKey) }
-            let (result, usage) = await remover.remove(from: png, size: size, key: key)
-            await MainActor.run { try? UsageLog.images.add(usage) }
-            return result
-        }
+        guard let key = try? KeychainStore.openAIKey.read(), !key.isEmpty else { return .failure(.noKey) }
+        let (result, usage) = await ask(key)
+        await MainActor.run { try? UsageLog.images.add(usage) }
+        return result
     }
 
     private static let remover = BackgroundRemover()
@@ -26,19 +32,34 @@ struct PhotoCleaner: Sendable {
     static var hasKey: Bool { !Startup.isTesting && (try? KeychainStore.openAIKey.exists()) == true }
 
     /// Prepares the photo, waits for its turn, and looks at what comes back.
-    static func clean(_ photo: Data, ask: @Sendable (Data, BackgroundRemover.Size) async -> Result<Data, Problem>) async -> Result<Data, Problem> {
+    static func clean(_ photo: Data, turns: Turns = .shared, ask: @Sendable (Data, BackgroundRemover.Size) async -> Result<Data, Problem>) async -> Result<Data, Problem> {
         guard let (png, size) = await prepare(photo) else { return .failure(.failed) }
-        guard await Turns.shared.take() else { return .failure(.failed) }
+        guard await turns.take() else { return .failure(.failed) }
         let result = await ask(png, size)
-        await Turns.shared.giveBack()
+        await turns.giveBack()
         guard case .success(let picture) = result else { return result }
         return await finish(picture, of: photo).map { .success($0) } ?? .failure(.unclean)
     }
 
+    /// The same for a cover photo. It keeps the whole frame that comes back.
+    static func cover(from photos: [Data], ask: @Sendable ([Data]) async -> Result<Data, Problem>) async -> Result<Data, Problem> {
+        var pngs: [Data] = []
+        for photo in photos {
+            guard pngs.count < BackgroundRemover.maximumPhotos, !Task.isCancelled else { break }
+            if let png = await reference(photo) { pngs.append(png) }
+        }
+        guard !pngs.isEmpty, await Turns.shared.take() else { return .failure(.failed) }
+        let result = await ask(pngs)
+        await Turns.shared.giveBack()
+        guard case .success(let picture) = result else { return result }
+        return await finish(picture, of: picture).map { .success($0) } ?? .failure(.unclean)
+    }
+
     /// At most three are with OpenAI at once. The rest wait.
-    @MainActor private final class Turns {
-        static let shared = Turns()
+    @MainActor final class Turns {
+        nonisolated static let shared = Turns()
         private var taken = 0
+        nonisolated init() {}
 
         /// False when it was cancelled while waiting.
         func take() async -> Bool {
@@ -64,12 +85,20 @@ struct PhotoCleaner: Sendable {
     @concurrent static func prepare(_ photo: Data) async -> (Data, BackgroundRemover.Size)? {
         guard let image = read(photo, side: 3840) else { return nil }
         let size = BackgroundRemover.size(width: image.width, height: image.height)
-        guard let context = canvas(size.width, size.height) else { return nil }
+        return redrawn(image, size.width, size.height).map { ($0, size) }
+    }
+
+    /// A photo to make a cover from, in its own shape. This is large enough to see the material.
+    @concurrent static func reference(_ photo: Data) async -> Data? {
+        read(photo, side: 1024).flatMap { redrawn($0, $0.width, $0.height) }
+    }
+
+    private static func redrawn(_ image: CGImage, _ width: Int, _ height: Int) -> Data? {
+        guard let context = canvas(width, height) else { return nil }
         context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height))
-        context.draw(image, in: place(image.width, image.height, in: CGSize(width: size.width, height: size.height)))
-        guard let png = context.makeImage().flatMap(png) else { return nil }
-        return (png, size)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: place(image.width, image.height, in: CGSize(width: width, height: height)))
+        return context.makeImage().flatMap(png)
     }
 
     /// What came back, in the photo's own frame, so the item keeps the margins it had. Only what `prepare` added to reach

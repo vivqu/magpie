@@ -150,7 +150,7 @@ private struct CostRow: View {
                 Text("About \(text(usage.dollars + images.dollars))")
                     .font(Theme.Fonts.body)
                 Text(images.requests == 0 ? "Estimated from the tokens Claude counted and its published price. Your Claude Console has the exact bill."
-                    : "Claude \(text(usage.dollars)), OpenAI \(text(images.dollars)) for \(images.requests) background\(images.requests == 1 ? "" : "s"). Estimated from the tokens they counted and their published prices.")
+                    : "Claude \(text(usage.dollars)), OpenAI \(text(images.dollars)) for \(images.requests) photo\(images.requests == 1 ? "" : "s"). Estimated from the tokens they counted and their published prices.")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)

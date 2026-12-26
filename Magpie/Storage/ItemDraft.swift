@@ -11,6 +11,8 @@ final class ItemDraft {
         var source: String?
         var isUploaded = false
         var hasBadge = false
+        /// Made by OpenAI from the other photos.
+        var isCover = false
         /// The photo without its background, when there is one.
         var cutout: String?
         var showsOriginal = false
@@ -77,6 +79,7 @@ final class ItemDraft {
     private var undoManagers: [UndoManager] = []
     /// Photos whose background is being removed.
     private var cleaning: [String: Task<String?, Never>] = [:]
+    private var creatingCover: Task<String?, Never>?
 
     // The price row while it's being typed over.
     private(set) var isEditingPrice = false
@@ -111,7 +114,7 @@ final class ItemDraft {
     private static func fields(of item: Item, files: ImageFiles) -> Fields {
         func photo(_ image: ItemImage) -> Photo {
             let kept = image.keptFile.flatMap { files.exists($0) ? Photo(file: $0, source: image.keptSourceURL, isUploaded: image.keptIsUploaded, hasBadge: image.hasBadge) : nil }
-            return Photo(file: image.originalFile, source: image.sourceURL, isUploaded: image.isUploaded, hasBadge: image.hasBadge,
+            return Photo(file: image.originalFile, source: image.sourceURL, isUploaded: image.isUploaded, hasBadge: image.hasBadge, isCover: image.isGenerated && kept == nil,
                   cutout: image.cutoutFile, showsOriginal: image.showsOriginal, earlier: kept.map { [$0] } ?? [])
         }
         return Fields(
@@ -124,7 +127,7 @@ final class ItemDraft {
     var isReading: Bool { !waiting.isEmpty }
     var canSave: Bool { !isNew || (!isReading && !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
-    var hasChanges: Bool { fields != original || !cleaning.isEmpty || (isEditingPrice && typedPrice != .some(fields.price)) }
+    var hasChanges: Bool { fields != original || !cleaning.isEmpty || creatingCover != nil || (isEditingPrice && typedPrice != .some(fields.price)) }
 
     // MARK: Related items
 
@@ -283,6 +286,48 @@ final class ItemDraft {
         guard let earlier = photo.earlier.first else { return nil }
         replace(photo, with: earlier, "Bring Back Original", undo: undo)
         return earlier.file
+    }
+
+    // MARK: Cover photo
+
+    var isCreatingCover: Bool { creatingCover != nil }
+
+    /// Sends OpenAI every photo of the item, the unused ones last, and puts the flat photo it makes in front of them.
+    /// The task gives the new file, or nil when nothing changed.
+    @discardableResult
+    func createCover(undo: UndoManager? = nil, with cleaner: PhotoCleaner = .live) -> Task<String?, Never>? {
+        let photos = (fields.photos + fields.unused).filter { !$0.isCover }.map(\.shown)
+        guard !isClosed, creatingCover == nil, !photos.isEmpty else { return nil }
+        message = ""
+        let files = files
+        let task = Task<String?, Never> {
+            let data = await Task.detached { photos.compactMap { try? Data(contentsOf: files.original($0)) } }.value
+            guard !Task.isCancelled else { return nil }
+            let result = await cleaner.cover(data)
+            guard !Task.isCancelled else { return nil }
+            var made: String?
+            if case .success(let picture) = result { made = await Task.detached { try? files.save(picture) }.value }
+            guard !Task.isCancelled, !isClosed else {
+                made.map(files.delete)
+                return nil
+            }
+            creatingCover = nil
+            guard let made else {
+                message = if case .failure(let problem) = result { problem.coverMessage } else { PhotoCleaner.Problem.failed.coverMessage }
+                return nil
+            }
+            newFiles.insert(made)
+            hasOwnOrder = true
+            arrange("Create Cover Photo", undo: undo) { $0.photos.insert(Photo(file: made, isUploaded: true, isCover: true), at: 0) }
+            return made
+        }
+        creatingCover = task
+        return task
+    }
+
+    func stopCreatingCover() {
+        creatingCover?.cancel()
+        creatingCover = nil
     }
 
     private func replace(_ photo: Photo, with new: Photo, _ name: String, undo: UndoManager?) {
@@ -461,11 +506,13 @@ final class ItemDraft {
     // MARK: Finishing
 
     static let stillRemoving = "Still removing a background. Wait for it to finish, or stop it with the ×."
+    static let stillCreating = "Still creating the cover photo. Wait for it to finish, or stop it with the ×."
 
     /// Returns false, with a message, when something needs fixing first.
     func save() -> Bool {
         guard keepPrice() else { return false }
         guard cleaning.isEmpty else { return fail(Self.stillRemoving) }
+        guard creatingCover == nil else { return fail(Self.stillCreating) }
         func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
         let name = trimmed(fields.name)
@@ -487,7 +534,7 @@ final class ItemDraft {
             let saved = isNew ? [] : Set(original.photos.map(\.file))
             newPhotos = try fields.photos.filter { !saved.contains($0.file) }.map { photo in
                 guard !newFiles.contains(photo.file) else { return photo }
-                var copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded, earlier: photo.earlier)
+                var copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded, isCover: photo.isCover, earlier: photo.earlier)
                 copy.hasBadge = photo.hasBadge
                 newFiles.insert(copy.file)
                 fields.photos = fields.photos.map { $0 == photo ? copy : $0 }
@@ -560,6 +607,7 @@ final class ItemDraft {
         waiting = []
         cleaning.values.forEach { $0.cancel() }
         cleaning = [:]
+        stopCreatingCover()
         undoManagers.forEach { $0.removeAllActions(withTarget: self) }
     }
 
@@ -591,7 +639,7 @@ final class ItemDraft {
             context.delete(image)
         }
         for photo in newPhotos {
-            let image = ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count, isGenerated: !photo.earlier.isEmpty,
+            let image = ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count, isGenerated: photo.isCover || !photo.earlier.isEmpty,
                                   isUploaded: photo.isUploaded, hasBadge: photo.hasBadge)
             if let earlier = photo.earlier.first, let kept = originals[photo.file] {
                 (image.keptFile, image.keptSourceURL, image.keptIsUploaded) = (kept, earlier.source, earlier.isUploaded)

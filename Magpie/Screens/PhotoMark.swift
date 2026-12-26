@@ -149,16 +149,53 @@ struct BackgroundMark: View {
         if let image { PhotoMark(symbol, image: image, tile: tile) } else { PhotoMark(symbol, file: file) }
     }
 
+    private func start() { PhotoCleaner.start(remove, orOpen: openSettings) }
+}
+
+extension PhotoCleaner {
     /// Without a key there's nothing to ask with, so this goes to where one is added.
-    private func start() {
-        if PhotoCleaner.hasKey { return remove() }
+    @MainActor static func start(_ action: () -> Void, orOpen settings: OpenSettingsAction) {
+        if hasKey { return action() }
         SettingsTarget.shared.wantsOpenAIKey = true
-        openSettings()
+        settings()
     }
 }
 
-/// Turns while a background is being removed.
+/// The box before Upload that has a cover photo made from all the others. The ring turns while that's happening.
+struct CoverTile: View {
+    let isWorking: Bool
+    let create: () -> Void
+    let stop: () -> Void
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button { PhotoCleaner.start(create, orOpen: openSettings) } label: {
+            VStack(spacing: 0) {
+                Group {
+                    if isWorking { WorkingRing(label: "Creating cover photo") } else { Image(systemName: PhotoMark.Symbol.sparkle.rawValue).font(.system(size: Theme.Size.workingRing)) }
+                }
+                .frame(height: Theme.Size.coverMark)
+                Text("Create\ncover\nphoto").font(Theme.Fonts.small).multilineTextAlignment(.center).fixedSize()
+            }
+            .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
+            .overlay { Rectangle().strokeBorder(Theme.Colors.edge, style: Theme.Size.dashed) }
+            .contentShape(.rect)
+        }
+        .quiet()
+        .disabled(isWorking)
+        .help("Create a flat photo of the item from all its photos, with OpenAI")
+        .accessibilityLabel("Create cover photo")
+        .overlay(alignment: .topTrailing) {
+            if isWorking {
+                Button(action: stop) { PhotoMark(file: "") }.quiet().help("Stop creating the cover photo").accessibilityLabel("Stop creating the cover photo")
+            }
+        }
+    }
+}
+
+/// Turns while OpenAI is working on a photo.
 private struct WorkingRing: View {
+    var label = "Removing background"
     @State private var isTurned = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -170,6 +207,6 @@ private struct WorkingRing: View {
             .animation(Movement.working(reduceMotion: reduceMotion), value: isTurned)
             .onAppear { isTurned = !reduceMotion }
             .accessibilityElement()
-            .accessibilityLabel("Removing background")
+            .accessibilityLabel(label)
     }
 }

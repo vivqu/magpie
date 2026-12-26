@@ -47,10 +47,21 @@ struct PhotoRow: View {
     @State private var drag: Drag?
     /// Set while a drag ends, so letting go doesn't also count as a click.
     @State private var hasJustDragged = false
+    /// The last first photo that was looked at for a background.
+    @State private var looked = ""
     @Environment(\.undoManager) private var undo
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var photos: [ItemDraft.Photo] { draft.fields.photos }
+    /// Shown until the first photo is one without a background, because that's the cover.
+    private var hasCoverTile: Bool {
+        guard !draft.waiting.contains(.photos) else { return false }
+        if draft.isCreatingCover { return true }
+        // Read so that a photo's answer shows up once it's known.
+        _ = looked
+        return photos.first.map { PhotoCleaner.knownClear($0.shown) == false } ?? false
+    }
+
     private var places: PhotoPlaces { PhotoPlaces(width: width) }
 
     /// Where the dragged photo would land.
@@ -108,8 +119,9 @@ struct PhotoRow: View {
 
     private var row: some View {
         let ids = ids
+        let uploadPlace = places.origin(photos.count + (hasCoverTile ? 1 : 0))
         return ZStack(alignment: .topLeading) {
-            Color.clear.frame(height: places.height(photos.count + 1))
+            Color.clear.frame(height: places.height(photos.count + (hasCoverTile ? 2 : 1)))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             ForEach(Array((width > 0 ? photos : []).enumerated()), id: \.element.id) { index, photo in
                 let isLifted = drag?.id == photo.id && drag?.isLifted == true
@@ -122,7 +134,18 @@ struct PhotoRow: View {
                     // The dragged photo follows the pointer exactly. Only the others glide, and only when the order changes.
                     .animation(isLifted ? nil : Movement.photosMakingRoom(reduceMotion: reduceMotion), value: ids)
             }
-            uploadTile.offset(x: places.origin(photos.count).x, y: places.origin(photos.count).y)
+            if hasCoverTile {
+                CoverTile(isWorking: draft.isCreatingCover) {
+                    let task = draft.createCover(undo: undo)
+                    Task { if let new = await task?.value { present(new) } }
+                } stop: { draft.stopCreatingCover() }
+                .offset(x: places.origin(photos.count).x, y: places.origin(photos.count).y)
+            }
+            uploadTile.offset(x: uploadPlace.x, y: uploadPlace.y)
+        }
+        .task(id: "\(photos.first?.shown ?? "") \(ImageCache.arrivals.count)") {
+            guard let first = photos.first?.shown, await PhotoCleaner.isClear(file: first) != nil else { return }
+            looked = first
         }
         .coordinateSpace(.named("photos"))
     }
@@ -214,7 +237,7 @@ struct PhotoRow: View {
                 .frame(width: Theme.Size.photoTile.width, height: Theme.Size.photoTile.height)
                 .overlay {
                     Rectangle().strokeBorder(isDropTarget ? Theme.Colors.ink : Theme.Colors.edge,
-                                             style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 3]))
+                                             style: Theme.Size.dashed)
                 }
                 .contentShape(.rect)
         }

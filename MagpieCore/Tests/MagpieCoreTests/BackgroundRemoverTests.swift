@@ -26,7 +26,7 @@ import Testing
         let request = try #require(FakeOpenAI.request)
         #expect(FakeOpenAI.count == 1 && request.url?.absoluteString == "https://api.openai.com/v1/images/edits" && request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer made-up")
-        let body = try #require(JSONSerialization.jsonObject(with: BackgroundRemover.body(for: Data([9, 8, 7]), size: size)) as? [String: Any])
+        let body = try #require(JSONSerialization.jsonObject(with: BackgroundRemover.body(for: [Data([9, 8, 7])], prompt: BackgroundRemover.prompt, size: size)) as? [String: Any])
         #expect(Set(body.keys) == ["model", "prompt", "images", "background", "output_format", "quality", "size", "n", "store"])
         #expect(body["model"] as? String == "gpt-image-2.6-sunburst" && body["size"] as? String == "1536x1024" && body["quality"] as? String == "medium")
         #expect(body["background"] as? String == "transparent" && body["output_format"] as? String == "png" && body["store"] as? Bool == false)
@@ -35,6 +35,21 @@ import Testing
             #expect(prompt.contains(words))
         }
         #expect(body["images"] as? [[String: String]] == [["image_url": "data:image/png;base64,CQgH"]])
+    }
+
+    @Test func aCoverIsMadeFromAllThePhotos() async throws {
+        FakeOpenAI.reply = (200, Data(#"{"data":[{"b64_json":"AQID"}],"usage":{"input_tokens":10,"input_tokens_details":{"image_tokens":10},"output_tokens":5}}"#.utf8))
+        FakeOpenAI.count = 0
+        let (result, usage) = await remover().cover(from: [Data([1]), Data([2])], key: "made-up")
+        #expect(try result.get() == Data([1, 2, 3]))
+        #expect(usage.requests == 1 && FakeOpenAI.count == 1 && FakeOpenAI.request?.url?.absoluteString == "https://api.openai.com/v1/images/edits")
+        let sent = BackgroundRemover.body(for: [Data([1]), Data([2])], prompt: BackgroundRemover.coverPrompt, size: BackgroundRemover.coverSize)
+        let body = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        #expect(Set(body.keys) == ["model", "prompt", "images", "background", "output_format", "quality", "size", "n", "store"])
+        #expect(body["images"] as? [[String: String]] == [["image_url": "data:image/png;base64,AQ=="], ["image_url": "data:image/png;base64,Ag=="]])
+        #expect(body["background"] as? String == "transparent" && body["size"] as? String == "1536x1536" && body["n"] as? Int == 1)
+        let prompt = try #require(body["prompt"] as? String)
+        for words in ["flat lay", "people", "props", "fully transparent", "same margin on every side", "don't invent"] { #expect(prompt.contains(words)) }
     }
 
     @Test func problemsAreToldApart() async {
