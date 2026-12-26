@@ -52,7 +52,8 @@ final class Startup {
     // Tests run inside the app, and must never touch the real collection or contact a shop.
     nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     #if DEBUG
-    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || PhotoPass.results != nil || PhotoPass.chosen != nil || SpeedTest.itemsToMake > 0 }
+    static var deletesUnused: Bool { UserDefaults.standard.bool(forKey: "DeleteUnused") }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || deletesUnused || SpeedTest.itemsToMake > 0 }
     #else
     static let isTrial = false
     #endif
@@ -95,13 +96,8 @@ final class Startup {
             Task { await LinkTrial.run(links, in: container.mainContext) }
         } else if let file = USACheck.results {
             Task { await USACheck.run(file, in: container.mainContext) }
-        } else if let file = PhotoPass.results {
-            Task { await PhotoPass.run(file, in: container.mainContext) }
-        } else if let file = PhotoPass.chosen {
-            let rows = try JSONDecoder().decode([PhotoPass.Row].self, from: Data(contentsOf: URL(filePath: file)))
-            let day = Date.now.formatted(.iso8601.year().month().day())
-            let aside = Storage.folder.appending(path: "Backups/\(day) unused photos", directoryHint: .isDirectory)
-            print("Sorted \(try PhotoPass.apply(rows, in: container.mainContext, aside: aside))")
+        } else if Startup.deletesUnused {
+            print("Deleted \(try UnusedPhotos.delete(in: container.mainContext))")
             Task { NSApp.terminate(nil) }
         } else if let file = USACheck.chosen {
             let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)

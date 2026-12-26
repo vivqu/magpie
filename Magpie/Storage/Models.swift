@@ -44,10 +44,8 @@ enum SchemaV4: VersionedSchema {
         @Relationship(deleteRule: .cascade, inverse: \ItemLink.from) var linksOut: [ItemLink] = []
         @Relationship(deleteRule: .cascade, inverse: \ItemLink.to) var linksIn: [ItemLink] = []
 
-        /// The photos in use, main one first.
+        /// Main photo first.
         var orderedImages: [ItemImage] { images.filter { !$0.isUnused }.sorted { $0.order < $1.order } }
-        /// Photos from the shop that were left out. Only their addresses and small copies are kept.
-        var unusedImages: [ItemImage] { images.filter(\.isUnused).sorted { $0.order < $1.order } }
 
         var buyIn: BuyIn {
             get { BuyIn(rawValue: buyInValue) ?? .anywhere }
@@ -113,7 +111,7 @@ enum SchemaV4: VersionedSchema {
         var isGenerated: Bool
         /// True for an image Vivian uploaded, false for one from the shop's page.
         var isUploaded: Bool = false
-        /// True for a shop photo that isn't needed, such as a close-up or another color. It can be added back in Edit.
+        /// True for a photo Maggie left out, from when Magpie still kept those. See UnusedPhotos.
         var isUnused: Bool = false
         /// True when the shop put an award badge or a sticker on the photo, which a cutout would keep.
         var hasBadge: Bool = false
@@ -130,14 +128,13 @@ enum SchemaV4: VersionedSchema {
         var shownFile: String { showsOriginal ? originalFile : cutoutFile ?? originalFile }
 
         init(originalFile: String, cutoutFile: String? = nil, sourceURL: String? = nil, order: Int, isGenerated: Bool = false,
-             isUploaded: Bool = false, isUnused: Bool = false, hasBadge: Bool = false) {
+             isUploaded: Bool = false, hasBadge: Bool = false) {
             self.originalFile = originalFile
             self.cutoutFile = cutoutFile
             self.sourceURL = sourceURL
             self.order = order
             self.isGenerated = isGenerated
             self.isUploaded = isUploaded
-            self.isUnused = isUnused
             self.hasBadge = hasBadge
         }
     }

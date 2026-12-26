@@ -54,14 +54,13 @@ struct PhotoFetcher {
                 saved.forEach { files.delete($0.name) }
                 continue
             }
-            for (order, photo) in saved.enumerated() {
-                let place = choice.keep.firstIndex(of: order)
-                item.images.append(ItemImage(originalFile: photo.name, sourceURL: photo.source.absoluteString, order: place ?? saved.count + order,
-                                             isUnused: place == nil, hasBadge: choice.badges.contains(order)))
+            for (place, order) in choice.keep.enumerated() {
+                item.images.append(ItemImage(originalFile: saved[order].name, sourceURL: saved[order].source.absoluteString, order: place,
+                                             hasBadge: choice.badges.contains(order)))
             }
             item.photosTried = .now
             try context.save()
-            for (order, photo) in saved.enumerated() where !choice.keep.contains(order) { files.deleteOriginal(photo.name) }
+            for (order, photo) in saved.enumerated() where !choice.keep.contains(order) { files.delete(photo.name) }
         }
     }
 

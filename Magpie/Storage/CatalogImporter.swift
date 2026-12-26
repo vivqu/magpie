@@ -22,9 +22,6 @@ enum CatalogImporter {
             for (order, address) in entry.imageURLs.enumerated() {
                 item.images.append(ItemImage(originalFile: UUID().uuidString, sourceURL: address, order: order))
             }
-            for (order, address) in entry.unusedImageURLs.enumerated() {
-                item.images.append(ItemImage(originalFile: UUID().uuidString, sourceURL: address, order: entry.imageURLs.count + order, isUnused: true))
-            }
         }
         let record = CatalogImport(date: .now, itemCount: result.items.count, failures: result.failures.map(\.description))
         context.insert(record)

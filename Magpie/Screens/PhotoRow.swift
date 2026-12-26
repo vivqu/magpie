@@ -76,7 +76,7 @@ struct PhotoRow: View {
         }
     }
 
-    /// The shop's other photos, out of the way until they're asked for.
+    /// The photos Maggie left out of a new item, out of the way until they're asked for. They're deleted once it's saved.
     @ViewBuilder private var unused: some View {
         let photos = draft.fields.unused
         Button { showsUnused.toggle() } label: {
@@ -90,12 +90,12 @@ struct PhotoRow: View {
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Space.m) {
                     ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                        Button { Task { await draft.use(photo, undo: undo) } } label: {
-                            PhotoTile(file: photo.file, isSelected: false).opacity(draft.returning.contains(photo.file) ? 0.4 : 1)
+                        Button { draft.use(photo, undo: undo) } label: {
+                            PhotoTile(file: photo.file, isSelected: false)
                         }
                         .buttonStyle(.plain)
-                        .help("Add this photo back")
-                        .accessibilityLabel("Add back unused photo \(index + 1)")
+                        .help("Add this photo")
+                        .accessibilityLabel("Add unused photo \(index + 1)")
                     }
                 }
             }

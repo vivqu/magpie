@@ -33,7 +33,7 @@ final class ItemDraft {
         var notes: String
         /// The first one is the main photo everywhere.
         var photos: [Photo]
-        /// Photos from the shop that Maggie left out. Any of them can be added back.
+        /// Photos from a new item's shop that Maggie left out. Any of them can be added until it's saved, and then they're deleted.
         var unused: [Photo] = []
     }
 
@@ -62,8 +62,6 @@ final class ItemDraft {
     private var hasArrangedPhotos = false
     /// True once Vivian has moved or removed one, so the order is theirs.
     private var hasOwnOrder = false
-    /// Files being downloaded again.
-    private(set) var returning: Set<String> = []
     private var undoManagers: [UndoManager] = []
 
     // The price row while it's being typed over.
@@ -105,7 +103,7 @@ final class ItemDraft {
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
             type: item.type, url: item.url ?? "", recommendedBy: item.recommendedBy,
             recommendedByURL: item.recommendedByURL ?? "", details: item.details, notes: item.notes,
-            photos: item.orderedImages.map(photo), unused: item.unusedImages.map(photo))
+            photos: item.orderedImages.map(photo))
     }
 
     var isReading: Bool { !waiting.isEmpty }
@@ -185,22 +183,8 @@ final class ItemDraft {
         arrange("Remove Photo", undo: undo) { $0.photos.removeAll { $0.id == photo.id } }
     }
 
-    /// Puts an unused photo back at the end of the row, downloading it again if only its small copy is here.
-    func use(_ photo: Photo, undo: UndoManager? = nil, image: @Sendable (URL) async -> Data? = ShopReader.live.image) async {
-        guard !returning.contains(photo.file) else { return }
-        if !files.exists(photo.file) {
-            returning.insert(photo.file)
-            defer { returning.remove(photo.file) }
-            let files = files
-            let data = if let url = photo.source.flatMap({ URL(string: $0) }) { await image(url) } else { Data?.none }
-            let isBack = await Task.detached { (try? data.map { try files.restore($0, as: photo.file) }) ?? false }.value
-            guard !isClosed else { return isBack ? files.deleteOriginal(photo.file) : () }
-            guard isBack else {
-                message = "The shop no longer has that photo."
-                return
-            }
-            ImageCache.photoArrived()
-        }
+    /// Puts a photo Maggie left out at the end of the row.
+    func use(_ photo: Photo, undo: UndoManager? = nil) {
         arrange("Add Photo", undo: undo) {
             $0.unused.removeAll { $0.id == photo.id }
             $0.photos.append(photo)
@@ -357,8 +341,6 @@ final class ItemDraft {
     private func show(_ saved: Item) {
         let (notes, recommendedBy) = (fields.notes, fields.recommendedBy)
         fields = Self.fields(of: saved)
-        // A second copy starts with the photos in use.
-        fields.unused = []
         original = fields
         if !notes.isEmpty { fields.notes = notes }
         if !recommendedBy.isEmpty { fields.recommendedBy = recommendedBy }
@@ -389,7 +371,7 @@ final class ItemDraft {
         var newPhotos: [Photo] = []
         do {
             // Saving a second copy of an item gives it photo files of its own.
-            newPhotos = try (fields.photos + fields.unused).filter { isNew || newFiles.contains($0.file) }.map { photo in
+            newPhotos = try fields.photos.filter { isNew || newFiles.contains($0.file) }.map { photo in
                 guard !newFiles.contains(photo.file) else { return photo }
                 var copy = Photo(file: try files.copy(photo.file), source: photo.source, isUploaded: photo.isUploaded)
                 copy.hasBadge = photo.hasBadge
@@ -433,10 +415,10 @@ final class ItemDraft {
             context.rollback()
             return fail("Couldn’t save. \(error.localizedDescription)")
         }
+        fields.unused = []
         original = fields
         // Files go only once the change is safely stored.
-        fields.unused.map(\.file).forEach(files.deleteOriginal)
-        let kept = Set((fields.photos + fields.unused).map(\.file))
+        let kept = Set(fields.photos.map(\.file))
         removed.union(newFiles.subtracting(kept)).forEach(files.delete)
         newFiles = []
         close()
@@ -483,10 +465,9 @@ final class ItemDraft {
 
     private func savePhotos(of item: Item, adding newPhotos: [Photo], in context: ModelContext) -> Set<String> {
         guard isNew || PhotoSet(fields) != PhotoSet(original) else { return [] }
-        let all = fields.photos + fields.unused
-        let kept = Set(all.map(\.file))
+        let kept = Set(fields.photos.map(\.file))
         // A second copy leaves the first one's photos alone.
-        let removed = isNew ? [] : Set((original.photos + original.unused).map(\.file)).subtracting(kept)
+        let removed = isNew ? [] : Set(original.photos.map(\.file)).subtracting(kept)
         var gone = removed
         for image in item.images where removed.contains(image.originalFile) {
             if let cutout = image.cutoutFile { gone.insert(cutout) }
@@ -497,15 +478,9 @@ final class ItemDraft {
             item.images.append(ItemImage(originalFile: photo.file, sourceURL: photo.source, order: item.images.count,
                                          isUploaded: photo.isUploaded, hasBadge: photo.hasBadge))
         }
-        let places = Dictionary(all.enumerated().map { ($1.file, $0) }, uniquingKeysWith: { first, _ in first })
-        let unused = Set(fields.unused.map(\.file))
+        let places = Dictionary(fields.photos.enumerated().map { ($1.file, $0) }, uniquingKeysWith: { first, _ in first })
         for image in item.images {
             image.order = places[image.originalFile] ?? image.order
-            image.isUnused = unused.contains(image.originalFile)
-            if image.isUnused, let cutout = image.cutoutFile {
-                gone.insert(cutout)
-                (image.cutoutFile, image.cutoutChecked, image.showsOriginal) = (nil, false, false)
-            }
             let showsOriginal = fields.photos.first { $0.file == image.originalFile }?.showsOriginal ?? false
             // Looked at again, because the other picture has another shape.
             if image.showsOriginal != showsOriginal { (image.showsOriginal, image.shape, image.tileFit) = (showsOriginal, nil, nil) }
