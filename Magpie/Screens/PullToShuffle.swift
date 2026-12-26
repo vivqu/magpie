@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Pulling the wall down past the top. SwiftUI's scroll view on the Mac reports neither how far it's pulled nor when the
-/// fingers let go, so this follows the fingers itself.
+/// Pulling the wall down past the top. The Mac's own bounce is too stiff for this: 300 points of pulling move it about 16.
+/// So this follows the fingers itself.
 struct Pull: Equatable {
     /// One step of a two-finger scroll.
     enum Step: Equatable {
