@@ -58,17 +58,46 @@ import Testing
         #expect(edit.save() && item.orderedImages.count == 3 && item.imageChosen && files.exists(unused.originalFile))
     }
 
-    @Test func removingAShopPhotoKeepsItsAddress() async throws {
+    @Test func removingAPhotoDeletesItOnceSaved() async throws {
+        let draft = await newDraft { _, _ in .success(Maggie.PhotoChoice(keep: [0, 1])) }
+        #expect(draft.save())
+        let item = try #require(draft.item)
+        let (first, second, leftOut) = (item.orderedImages[0].originalFile, item.orderedImages[1].originalFile, item.unusedImages[0].originalFile)
+
+        // Cancel brings it back, with its file.
+        let cancelled = ItemDraft(item, files: files)
+        cancelled.remove(cancelled.fields.photos[0])
+        #expect(letters(cancelled.fields.photos) == "b" && letters(cancelled.fields.unused) == "c")
+        cancelled.discard()
+        #expect(item.orderedImages.map(\.originalFile) == [first, second] && files.exists(first))
+
+        // Save deletes a shop's photo and one Vivian added, and leaves the one Maggie left out.
+        let edit = ItemDraft(item, files: files)
+        let mine = try #require(await edit.add([samplePNG()]))
+        edit.remove(edit.fields.photos[2])
+        edit.remove(edit.fields.photos[0])
+        #expect(edit.save())
+        #expect(item.orderedImages.map(\.originalFile) == [second] && item.unusedImages.map(\.originalFile) == [leftOut])
+        for file in [first, mine] { #expect(!files.exists(file) && files.load(file, small: true) == nil) }
+        let addresses = try context.fetch(FetchDescriptor<ItemImage>()).map(\.sourceURL)
+        #expect(Set(addresses) == ["https://shop.example/b.png", "https://shop.example/c.png"])
+
+        // Download missing photos has nothing to bring back.
+        let missing = MissingPhotos()
+        missing.files = files
+        missing.image = { _ in Issue.record("Downloaded"); return nil }
+        missing.start(context)
+        await missing.finish()
+        #expect(missing.count == MissingPhotos.Count() && missing.total == 0 && item.images.count == 2)
+    }
+
+    @Test func removingEveryPhotoLeavesNone() async throws {
         let draft = await newDraft { photos, _ in .success(Maggie.PhotoChoice(keep: Array(photos.indices))) }
         #expect(draft.save())
         let item = try #require(draft.item)
         let edit = ItemDraft(item, files: files)
-        await edit.add([samplePNG()])
-        edit.remove(edit.fields.photos[3])
-        edit.remove(edit.fields.photos[0])
-        #expect(letters(edit.fields.photos) == "bc" && letters(edit.fields.unused) == "a")
-        // The photo Vivian added is simply gone.
-        #expect(edit.save() && item.images.count == 3 && item.unusedImages.map(\.sourceURL) == ["https://shop.example/a.png"])
+        while let photo = edit.fields.photos.first { edit.remove(photo) }
+        #expect(edit.save() && item.images.isEmpty && ItemDraft(item, files: files).fields.unused.isEmpty)
     }
 
     @Test func addedPhotosGoLastAndStayInOrder() async throws {

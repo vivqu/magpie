@@ -26,7 +26,8 @@ import Testing
         #expect(result.items.count { $0.url != nil } == 103)
         #expect(result.items.count { $0.price != nil } == 96)
         #expect(result.items.filter(\.isPriceEnteredByHand).map(\.id) == ["item-087", "item-089", "item-100"])
-        #expect(result.items.count { !$0.imageURLs.isEmpty } == 77 && result.items.reduce(0) { $0 + $1.imageURLs.count } == 174)
+        #expect(result.items.count { !$0.imageURLs.isEmpty } == 71 && result.items.reduce(0) { $0 + $1.imageURLs.count } == 85)
+        #expect(result.items.reduce(0) { $0 + $1.unusedImageURLs.count } == 75)
         #expect(result.items.count { $0.buyIn == .uk } == 8)
         #expect(result.items.count { $0.buyIn == .europe } == 5)
         #expect(Dictionary(grouping: result.items, by: \.category).mapValues(\.count) == [

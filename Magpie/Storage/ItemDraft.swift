@@ -28,7 +28,7 @@ final class ItemDraft {
         var notes: String
         /// The first one is the main photo everywhere.
         var photos: [Photo]
-        /// Photos from the shop that aren't needed. Any of them can be added back.
+        /// Photos from the shop that Maggie left out. Any of them can be added back.
         var unused: [Photo] = []
     }
 
@@ -173,13 +173,10 @@ final class ItemDraft {
         return saved.last
     }
 
-    /// A shop's photo joins the unused ones. The file itself stays until Save, so this can be undone.
+    /// Deletes a photo and its web address once the item is saved. Until then it can be undone.
     func remove(_ photo: Photo, undo: UndoManager? = nil) {
         hasOwnOrder = true
-        arrange("Remove Photo", undo: undo) {
-            $0.photos.removeAll { $0.id == photo.id }
-            if photo.source != nil, !photo.isUploaded { $0.unused.append(photo) }
-        }
+        arrange("Remove Photo", undo: undo) { $0.photos.removeAll { $0.id == photo.id } }
     }
 
     /// Puts an unused photo back at the end of the row, downloading it again if only its small copy is here.
