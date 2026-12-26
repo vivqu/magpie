@@ -66,6 +66,12 @@ enum Theme {
         static let waitingBar: CGFloat = 14
         static let addColumn: CGFloat = 640
         static let addDropArea: CGFloat = 200
+        /// Four columns at 1280.
+        static let minimumTile: CGFloat = 270
+        static let wallGap: CGFloat = 20
+        static let wallRow: CGFloat = 32
+        static let loadingTile: CGFloat = 156
+        static let loadingBird: CGFloat = 118
         static let settingsWidth: CGFloat = 660
         static let settingsLabel: CGFloat = 150
     }

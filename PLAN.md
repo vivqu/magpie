@@ -79,6 +79,23 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Try 10 real links in a separate collection
 - [ ] Work out UK, Europe and USA tags for the existing items, once the cost is approved
 
+## Milestone 4 tasks
+
+- [x] Build Explore, a wall of the collection's photos that keeps its layout between launches
+- [x] Build the loading screen, with two animations to choose between
+- [x] Measure opening and scrolling with 2,000 made-up items
+- [ ] Choose a loading animation, and remove the other
+- [ ] Remove photo backgrounds with Vision, and try it on 20 real photos
+- [ ] Pick the best photo for each item
+
+## Milestone 7 tasks
+
+- [x] Keep each photo's web address and order in `catalog.csv`, main photo first
+- [x] Add "Download missing photos" to Settings, for moving to a new Mac. It never replaces a photo, can be stopped and carried on, and lists the ones it couldn't get
+- [x] Include the photo files in the automatic backup made before a storage change
+- [ ] Carry the photo addresses in the CSV export
+- [ ] Include the photo files in the backup made from Settings. Photos added by hand have no web address, so only a backup can bring them back
+
 ## Settings
 
 | Row | Milestone |
@@ -86,11 +103,8 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 | Claude API key | Done |
 | Shop page switch | Done |
 | This month's estimated cost, from the token counts in Claude's replies | Done |
+| Download missing photos | Done |
 | CSV import, CSV export and backup | 7 |
-
-## Later tasks
-
-- [ ] Test loading and scrolling with thousands of items
 
 ## Risks
 

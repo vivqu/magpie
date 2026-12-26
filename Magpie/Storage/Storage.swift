@@ -38,6 +38,9 @@ enum Storage {
             .time(includingFractionalSeconds: false).timeSeparator(.omitted))
         let backup = folder.appending(path: "Backups/\(stamp) from version \(versions.first ?? "unknown")", directoryHint: .isDirectory)
         try files.createDirectory(at: backup, withIntermediateDirectories: true)
+        // On a Mac's own disk the copies share space with the originals, so this is quick and takes almost none.
+        let images = folder.appending(path: "Images")
+        if files.fileExists(atPath: images.path) { try files.copyItem(at: images, to: backup.appending(path: "Images")) }
         // Recent changes can still be in the files beside the store.
         for ending in ["", "-wal", "-shm"] {
             let file = URL(filePath: store.path + ending)

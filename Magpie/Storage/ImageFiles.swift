@@ -16,7 +16,17 @@ struct ImageFiles: Sendable {
     func small(_ name: String) -> URL { folder.appending(path: "Small/\(name)") }
 
     /// Checks that the data really is an image, then saves it. Returns the new file's name, or nil.
-    func save(_ data: Data, minimumSide: Int = 1) throws -> String? {
+    func save(_ data: Data, minimumSide: Int = 1) throws -> String? { try write(data, as: nil, minimumSide: minimumSide) }
+
+    func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: original(name).path) }
+
+    /// Puts back a file that's missing. One that's there is never replaced.
+    func restore(_ data: Data, as name: String) throws -> Bool {
+        guard !exists(name) else { return true }
+        return try write(data, as: name, minimumSide: 1) != nil
+    }
+
+    private func write(_ data: Data, as known: String?, minimumSide: Int) throws -> String? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let typeName = CGImageSourceGetType(source) as String?, let type = UTType(typeName), type.conforms(to: .image),
               let ending = type.preferredFilenameExtension,
@@ -25,7 +35,7 @@ struct ImageFiles: Sendable {
               min(width, height) >= minimumSide, width <= 20_000, height <= 20_000, width * height <= 100_000_000,
               let copy = Self.scaled(source, to: Self.smallSide) else { return nil }
 
-        let name = "\(UUID().uuidString).\(ending)"
+        let name = known ?? "\(UUID().uuidString).\(ending)"
         try FileManager.default.createDirectory(at: folder.appending(path: "Small"), withIntermediateDirectories: true)
         // The small copy keeps the same name whatever its format. Readers go by its contents.
         let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(copy.alphaInfo)
@@ -59,6 +69,15 @@ struct ImageFiles: Sendable {
     func delete(_ name: String) {
         try? FileManager.default.removeItem(at: original(name))
         try? FileManager.default.removeItem(at: small(name))
+    }
+
+    /// Width over height, read from the start of the small copy.
+    func shape(_ name: String) -> Double? {
+        guard let source = CGImageSourceCreateWithURL(small(name) as CFURL, nil),
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = info[kCGImagePropertyPixelWidth] as? Double, let height = info[kCGImagePropertyPixelHeight] as? Double,
+              width > 0, height > 0 else { return nil }
+        return width / height
     }
 
     /// Reads an image no larger than it needs to be on screen.

@@ -116,18 +116,23 @@ struct StoredImage: View {
 
     let file: String
     var size = Size.small
+    /// Covers its whole space, cutting off what doesn't fit.
+    var fills = false
     @State private var image: CGImage?
+    @State private var isMissing = false
 
     var body: some View {
         ZStack {
-            Color.clear
+            if isMissing { MissingImage() } else { Color.clear }
             if let image {
-                Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFit()
+                Image(decorative: image, scale: 1).resizable().interpolation(.high).aspectRatio(contentMode: fills ? .fill : .fit)
             }
         }
-        .task(id: file) {
+        // Tried again when a missing photo arrives.
+        .task(id: "\(file) \(ImageCache.arrivals.count)") {
             image = ImageCache.shared.cached(file, size)
             if image == nil { image = await ImageCache.shared.load(file, size) }
+            isMissing = image == nil && !Task.isCancelled
         }
     }
 }
@@ -138,6 +143,13 @@ final class ImageCache: @unchecked Sendable {
 
     // NSCache is safe to use from any thread.
     private let images = NSCache<NSString, CGImage>()
+
+    /// Counts photos put back while the app is open, so tiles waiting for one look again.
+    @MainActor static let arrivals = Arrivals()
+
+    @MainActor @Observable final class Arrivals { fileprivate(set) var count = 0 }
+
+    @MainActor static func photoArrived() { arrivals.count += 1 }
 
     private init() { images.totalCostLimit = 300_000_000 }
 

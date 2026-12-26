@@ -8,17 +8,18 @@ struct MagpieApp: App {
 
     var body: some Scene {
         Window("Magpie", id: "main") {
-            Group {
+            ZStack {
                 if let container = startup.container {
-                    MainWindow().modelContainer(container)
+                    MainWindow(progress: startup.opened)
+                        .modelContainer(container)
+                        .toolbarVisibility(startup.isReady ? .automatic : .hidden, for: .windowToolbar)
                         .task { await startup.fetchPhotos() }
                         .task { await startup.convertPrices() }
                         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                             Task { await startup.convertPrices() }
                         }
-                } else {
-                    Theme.Colors.paper
                 }
+                if !startup.isReady { LoadingScreen(progress: startup.progress) }
             }
             .frame(minWidth: Theme.Size.minimumWindow.width, minHeight: Theme.Size.minimumWindow.height)
             .alert("Something needs a look", isPresented: $startup.hasMessage) {
@@ -32,7 +33,7 @@ struct MagpieApp: App {
         .defaultLaunchBehavior(Startup.isTesting || Startup.isTrial ? .suppressed : .automatic)
         .windowToolbarStyle(.unified(showsTitle: false))
 
-        Settings { SettingsWindow() }
+        Settings { SettingsWindow(container: startup.container) }
     }
 }
 
@@ -46,41 +47,84 @@ final class Startup {
     // Tests run inside the app, and must never touch the real collection or contact a shop.
     nonisolated static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     #if DEBUG
-    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || SpeedTest.itemsToMake > 0 }
     #else
     static let isTrial = false
     #endif
     private var isFetchingPhotos = false
 
-    init() {
+    /// How much of the collection is ready to show, from 0 to 1.
+    private(set) var progress = 0.0
+    private(set) var isReady = false
+
+    @ObservationIgnored private(set) var opening: Task<Void, Never>?
+
+    init() { opening = Task { await open() } }
+
+    /// Storage opens away from the main thread, so the window can show something meanwhile.
+    private func open() async {
         do {
-            let container = try Storage.open(inMemory: Self.isTesting)
-            self.container = container
+            let container = try await Task.detached { try Storage.open(inMemory: Self.isTesting) }.value
             #if DEBUG
-            if let links = LinkTrial.links {
-                Task { await LinkTrial.run(links, in: container.mainContext) }
-                return
-            }
-            if let file = USACheck.results {
-                Task { await USACheck.run(file, in: container.mainContext) }
-                return
-            }
-            if let file = USACheck.chosen {
-                let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)
-                print("Tagged \(try USACheck.tag(Set(ids), in: container.mainContext))")
-                Task { NSApp.terminate(nil) }
-                return
-            }
+            if try startTrial(in: container) { return }
             #endif
-            guard Storage.otherFolder == nil else { return }
-            let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
-            try CatalogImporter.addMissingPrices(into: container.mainContext)
-            if let record, !record.failures.isEmpty {
-                show("\(record.failures.count) rows in the catalog couldn’t be imported:\n\n" + record.failures.joined(separator: "\n"))
+            if Storage.otherFolder == nil {
+                let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
+                try CatalogImporter.addMissingPrices(into: container.mainContext)
+                if let record, !record.failures.isEmpty {
+                    show("\(record.failures.count) rows in the catalog couldn’t be imported:\n\n" + record.failures.joined(separator: "\n"))
+                }
             }
+            progress = 0.2
+            self.container = container
         } catch {
+            isReady = true
             show("Magpie couldn’t open your collection. \(error.localizedDescription)")
         }
+    }
+
+    #if DEBUG
+    /// The jobs started from the command line, which show no window.
+    private func startTrial(in container: ModelContainer) throws -> Bool {
+        if let links = LinkTrial.links {
+            Task { await LinkTrial.run(links, in: container.mainContext) }
+        } else if let file = USACheck.results {
+            Task { await USACheck.run(file, in: container.mainContext) }
+        } else if let file = USACheck.chosen {
+            let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)
+            print("Tagged \(try USACheck.tag(Set(ids), in: container.mainContext))")
+            Task { NSApp.terminate(nil) }
+        } else if SpeedTest.itemsToMake > 0 {
+            Task {
+                do { try await SpeedTest.makeItems(SpeedTest.itemsToMake, in: container.mainContext) } catch { print(error) }
+                NSApp.terminate(nil)
+            }
+        } else {
+            return false
+        }
+        return true
+    }
+    #endif
+
+    /// Told by the first screen as it loads. The loading screen goes the moment it's done.
+    func opened(_ part: Double) {
+        guard !isReady else { return }
+        progress = 0.2 + part * 0.8
+        guard part >= 1 else { return }
+        #if DEBUG
+        // Keeps the loading screen up for a look at it, going round and round.
+        if UserDefaults.standard.bool(forKey: "HoldLoading") {
+            Task {
+                while true {
+                    progress = progress >= 1.4 ? 0 : progress + 0.1
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
+            return
+        }
+        SpeedTest.ready(at: SpeedTest.sinceLaunch)
+        #endif
+        isReady = true
     }
 
     func fetchPhotos() async {

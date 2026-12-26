@@ -17,7 +17,7 @@ import Testing
     ])
     func allScreenDrawsEveryMatch(filter: ItemFilter, expected: Int) async throws {
         let container = try Storage.open(inMemory: true)
-        _ = try CatalogImporter.importBundledCatalog(into: container.mainContext)
+        try importWithoutPhotos(into: container.mainContext)
         let view = NSHostingView(rootView: AllScreen(filter: filter).modelContainer(container).background(Theme.Colors.paper))
         view.frame = NSRect(x: 0, y: 0, width: Theme.Size.window.width, height: 6200)
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)

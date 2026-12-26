@@ -11,7 +11,8 @@ public struct CatalogItem: Equatable, Sendable {
     /// True when Vivian gave the price.
     public var isPriceEnteredByHand: Bool
     public var url: String?
-    public var imageURL: String?
+    /// The main photo's address first.
+    public var imageURLs: [String]
     public var buyIn: BuyIn
     public var recommendedBy: String
     public var recommendedByURL: String?
@@ -92,6 +93,14 @@ public enum Catalog {
             else { throw Problem(reason: "\(column) isn't a web link.") }
             return text(column)
         }
+        /// Addresses are separated by spaces, which they can't contain themselves.
+        func links(_ column: String) throws -> [String] {
+            try text(column).split(separator: " ").map { address in
+                guard let url = URL(string: String(address)), ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil
+                else { throw Problem(reason: "\(column) isn't a web link.") }
+                return String(address)
+            }
+        }
         func day(_ column: String) throws -> String? {
             guard !text(column).isEmpty else { return nil }
             guard text(column).wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil,
@@ -104,6 +113,7 @@ public enum Catalog {
         case "": .anywhere
         case "uk brand": .uk
         case "european brand": .europe
+        case "us only": .usa
         default: throw Problem(reason: "Unknown where_to_buy: \(text("where_to_buy")).")
         }
 
@@ -116,7 +126,7 @@ public enum Catalog {
             price: try price(from: row, rateDay: day("fx_date")),
             isPriceEnteredByHand: !text("price_entered_by").isEmpty,
             url: try link("url"),
-            imageURL: try link("image_url"),
+            imageURLs: try links("image_url") + links("more_image_urls"),
             buyIn: buyIn,
             recommendedBy: text("found_through"),
             recommendedByURL: try link("found_through_url"),

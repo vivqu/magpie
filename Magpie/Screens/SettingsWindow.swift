@@ -1,7 +1,10 @@
 import MagpieCore
+import SwiftData
 import SwiftUI
 
 struct SettingsWindow: View {
+    var container: ModelContainer?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Maggie")
@@ -15,6 +18,10 @@ struct SettingsWindow: View {
             RowLine()
             CostRow()
             RowLine()
+            if let container {
+                PhotosRow().modelContainer(container)
+                RowLine()
+            }
         }
         .foregroundStyle(Theme.Colors.ink)
         .padding(Theme.Space.xxl)
@@ -44,6 +51,55 @@ private struct ShopPagesRow: View {
             }
         }
         .padding(.vertical, Theme.Space.l)
+    }
+}
+
+private struct PhotosRow: View {
+    @Environment(\.modelContext) private var context
+    private let photos = MissingPhotos.shared
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text("Photos")
+                .font(Theme.Fonts.control)
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .frame(width: Theme.Size.settingsLabel, alignment: .leading)
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.l) {
+                    Text(status)
+                    Spacer()
+                    if photos.isRunning {
+                        Button("Stop") { photos.stop() }.buttonStyle(.plain)
+                    } else {
+                        Button("Download missing photos") { photos.start(context) }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(photos.count.missing == 0 ? Theme.Colors.edge : Theme.Colors.ink)
+                            .disabled(photos.count.missing == 0)
+                    }
+                }
+                .font(Theme.Fonts.body)
+                Group {
+                    if photos.count.backupOnly > 0 {
+                        Text("\(photos.count.backupOnly) more that you added yourself can only come back from a backup.")
+                    }
+                    if !photos.failed.isEmpty, !photos.isRunning {
+                        Text("Couldn’t download photos for: \(photos.failed.joined(separator: ", ")).")
+                    }
+                    Text("For a new Mac. Photos already here are never replaced.")
+                }
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, Theme.Space.l)
+        .onAppear { photos.check(context) }
+    }
+
+    private var status: String {
+        if photos.isRunning { return "\(photos.done) of \(photos.total) downloaded" }
+        if photos.count.missing > 0 { return "\(photos.count.missing) missing" }
+        return photos.count.backupOnly > 0 ? "None to download" : "All here"
     }
 }
 

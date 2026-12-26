@@ -4,7 +4,12 @@ import SwiftUI
 struct MainWindow: View {
     enum Screen: Hashable { case explore, all, add }
 
-    @State private var screen = Screen.all
+    /// Told how much of the first screen has loaded, from 0 to 1.
+    var progress: (Double) -> Void = { _ in }
+
+    @State private var screen = Screen.explore
+    /// All is built the first time it's opened.
+    @State private var hasOpenedAll = false
     @State private var openItem: Item?
     @State private var draft: ItemDraft?
     @Environment(\.modelContext) private var context
@@ -20,24 +25,24 @@ struct MainWindow: View {
             (isAllShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
             ZStack {
                 // Stays in place under an open item, so going back keeps the filters and the scroll position.
-                AllScreen { openItem = $0 }
-                    .opacity(isAllShowing ? 1 : 0)
-                    .allowsHitTesting(isAllShowing)
-                    .accessibilityHidden(!isAllShowing)
+                ExploreScreen(open: { openItem = $0 }, progress: progress).showing(screen == .explore && openItem == nil && draft == nil)
+                if hasOpenedAll { AllScreen { openItem = $0 }.showing(isAllShowing && draft == nil) }
                 if let draft {
                     EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                         .id(ObjectIdentifier(draft))
                 } else if let openItem {
                     ItemPage(item: openItem, goBack: { self.openItem = nil }, edit: { draft = ItemDraft(openItem) })
                         .id(openItem.persistentModelID)
-                } else if screen == .explore {
-                    PlaceholderScreen(text: "Explore comes in milestone 4.")
                 } else if screen == .add {
                     AddPage(addLink: { add(link: $0) }, addPhoto: { photo in Task { await add(photo: photo) } })
                 }
             }
         }
         .background(Theme.Colors.paper)
+        #if DEBUG
+        .onAppear { if SpeedTest.startsOnAll { screen = .all } }
+        #endif
+        .onChange(of: screen) { if screen == .all { hasOpenedAll = true } }
         .alert("Couldn’t delete the item", isPresented: Binding(get: { deleteProblem != nil }, set: { if !$0 { deleteProblem = nil } })) {
             Button("OK") {}
         } message: {
@@ -154,7 +159,14 @@ struct MainWindow: View {
     }
 }
 
-/// Stands in for a screen that hasn't been built yet.
+private extension View {
+    /// Hides a screen without losing its place.
+    func showing(_ isShowing: Bool) -> some View {
+        opacity(isShowing ? 1 : 0).allowsHitTesting(isShowing).accessibilityHidden(!isShowing)
+    }
+}
+
+/// Fills a screen that has nothing to show.
 struct PlaceholderScreen: View {
     let text: String
 

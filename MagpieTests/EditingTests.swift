@@ -13,6 +13,13 @@ final class TemporaryFolder {
     deinit { try? FileManager.default.removeItem(at: url) }
 }
 
+/// The catalog's items, with no trace of their photos.
+@MainActor func importWithoutPhotos(into context: ModelContext) throws {
+    guard try CatalogImporter.importBundledCatalog(into: context) != nil else { return }
+    try context.fetch(FetchDescriptor<ItemImage>()).forEach(context.delete)
+    try context.save()
+}
+
 func samplePNG(width: Int = 900, height: Int = 600) -> Data {
     let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -31,7 +38,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
 
     private func open() throws -> ModelContainer {
         let container = try Storage.open(in: folder.url)
-        try CatalogImporter.importBundledCatalog(into: container.mainContext)
+        try importWithoutPhotos(into: container.mainContext)
         folder.containers.append(container)
         return container
     }
@@ -278,9 +285,11 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
     }
 
     /// Test runs start the app itself, so make sure that never means the real collection.
-    @Test func testRunsNeverOpenTheRealCollection() {
+    @Test func testRunsNeverOpenTheRealCollection() async {
         #expect(Startup.isTesting)
-        #expect(Startup().container?.configurations.allSatisfy(\.isStoredInMemoryOnly) == true)
+        let startup = Startup()
+        await startup.opening?.value
+        #expect(startup.container?.configurations.allSatisfy(\.isStoredInMemoryOnly) == true)
     }
 
     @Test(arguments: [nil, 503, 429]) func triesAgainLaterWhenTheShopWasNotReached(status: Int?) async throws {

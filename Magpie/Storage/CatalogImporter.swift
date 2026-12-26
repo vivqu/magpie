@@ -18,6 +18,10 @@ enum CatalogImporter {
                 dateAdded: entry.dayAdded.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) })
             context.insert(item)
             item.price = entry.price.map { Price($0, isEnteredByHand: entry.isPriceEnteredByHand) }
+            // The files come later, from Download missing photos in Settings.
+            for (order, address) in entry.imageURLs.enumerated() {
+                item.images.append(ItemImage(originalFile: UUID().uuidString, sourceURL: address, order: order))
+            }
         }
         let record = CatalogImport(date: .now, itemCount: result.items.count, failures: result.failures.map(\.description))
         context.insert(record)
