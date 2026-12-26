@@ -17,6 +17,8 @@ struct SettingsWindow: View {
         .background(Theme.Colors.paper)
         .tint(Theme.Colors.ink)
         .navigationTitle("Settings")
+        .onAppear { OpenWork.settings.set(true) }
+        .onDisappear { OpenWork.settings.set(false) }
     }
 
     private func heading(_ text: String) -> some View {

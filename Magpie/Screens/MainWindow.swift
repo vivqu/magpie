@@ -52,6 +52,8 @@ struct MainWindow: View {
         .onAppear { if SpeedTest.startsOnAll { screen = .all } }
         #endif
         .onChange(of: screen) { if screen == .all { hasOpenedAll = true } }
+        .onChange(of: draft != nil, initial: true) { OpenWork.form.set(draft != nil) }
+        .onChange(of: find.isEmpty, initial: true) { OpenWork.addPage.set(!find.isEmpty) }
         .alert("Couldn’t delete the item", isPresented: Binding(get: { deleteProblem != nil }, set: { if !$0 { deleteProblem = nil } })) {
             Button("OK") {}
         } message: {
