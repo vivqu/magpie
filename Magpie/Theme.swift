@@ -75,7 +75,8 @@ enum Theme {
         /// Four columns at 1280.
         static let minimumTile: CGFloat = 270
         static let wallGap: CGFloat = 20
-        static let wallRow: CGFloat = 32
+        /// Room around a cutout on the wall, as a share of its tile.
+        static let tileInset: CGFloat = 0.12
         static let loadingTile: CGFloat = 156
         static let loadingBird: CGFloat = 118
         static let settingsWidth: CGFloat = 660

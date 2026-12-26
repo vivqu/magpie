@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import MagpieCore
 import SwiftData
@@ -79,16 +80,56 @@ import Testing
         return (0..<count).map { WallLayout.Photo(file: "photo-\($0).jpg", shape: shapes[$0 % shapes.count]) }
     }
 
-    @Test(arguments: [700.0, 900, 1280, 1900]) func theWallIsNeat(width: Double) {
+    @Test(arguments: [500.0, 700, 900, 1111, 1280, 1500, 1900, 2560, 3440]) func theWallIsNeat(width: Double) {
         let wall = WallLayout(photos: photos(120), width: width)
         #expect(wall == WallLayout(photos: photos(120), width: width))
         #expect(wall.frames.count == 120 && !wall.frames.contains(.zero))
+        // A few large squares, except where there are only two columns.
+        let large = wall.frames.count { $0.width > wall.frames.map(\.width).min()! * 1.5 }
+        #expect(width < 900 ? large == 0 : (5...10).contains(large))
         for (index, frame) in wall.frames.enumerated() {
+            // Never wider than it is tall, whatever the photo's shape.
+            #expect(frame.height >= frame.width - 0.01)
             #expect(frame.minX >= 19.9 && frame.maxX <= width - 19.9 && frame.maxY <= wall.height - 19.9)
             #expect(!wall.frames[..<index].contains { $0.insetBy(dx: -9, dy: -9).intersects(frame.insetBy(dx: -9, dy: -9)) })
-            // Little is ever cut off.
-            #expect((0.8...1.25).contains(frame.width / frame.height / photos(120)[index].shape))
+            // No holes: each tile is at the top, or exactly one gap below the tiles above it.
+            let columnsUsed = [frame.minX + 1, frame.maxX - 1]
+            #expect(frame.minY < 20.1 || columnsUsed.allSatisfy { x in
+                wall.frames.contains { $0.minX < x && $0.maxX > x && abs($0.maxY + 20 - frame.minY) < 0.01 }
+            })
         }
+    }
+
+    @Test func tallPhotosGetPortraitsAndTheRestSquares() {
+        let photos = photos(120)
+        for (photo, frame) in zip(photos, WallLayout(photos: photos, width: 1280).frames) {
+            let isPortrait = frame.height > frame.width * 1.4 && frame.height < frame.width * 1.6
+            #expect(isPortrait == (photo.shape < 0.85))
+            #expect(isPortrait || abs(frame.height - frame.width) < 0.01)
+        }
+    }
+
+    /// A plain studio photo with a dark product in part of it, measured in hundredths.
+    private func studio(_ width: Int, _ height: Int, product: CGRect, background: CGFloat? = 0.96) throws -> CGImage {
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        if let background {
+            context.setFillColor(gray: background, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        context.setFillColor(gray: 0.2, alpha: 1)
+        context.fill(product.applying(CGAffineTransform(scaleX: CGFloat(width) / 100, y: CGFloat(height) / 100)))
+        return try #require(context.makeImage())
+    }
+
+    @Test func productsAreNeverCutOff() throws {
+        // Plain background may go, but not a product that reaches the edge.
+        #expect(try PhotoFit.of(studio(600, 400, product: CGRect(x: 40, y: 30, width: 20, height: 40)), in: 1) == .fills)
+        #expect(try PhotoFit.of(studio(600, 400, product: CGRect(x: 5, y: 30, width: 90, height: 40)), in: 1) == .whole)
+        #expect(try PhotoFit.of(studio(400, 500, product: CGRect(x: 4, y: 20, width: 92, height: 60)), in: 0.65) == .whole)
+        #expect(try PhotoFit.of(studio(400, 400, product: CGRect(x: 0, y: 0, width: 100, height: 60)), in: 1) == .fills)
+        // A cutout has room around it.
+        #expect(try PhotoFit.of(studio(600, 300, product: CGRect(x: 10, y: 10, width: 80, height: 80), background: nil), in: 1) == .spaced)
     }
 
     @Test func fourColumnsAt1280() {

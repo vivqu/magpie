@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// Where each photo goes on the wall: columns of equal width, with a few tiles two columns wide.
-/// The same photos in the same order always give the same wall.
+/// Where each photo goes on the wall: squares and portraits one column wide, and a few squares two columns wide.
+/// Nothing is wider than it is tall. The same photos in the same order always give the same wall.
 struct WallLayout: Equatable, Sendable {
     struct Photo: Equatable, Sendable {
         let file: String
@@ -21,43 +21,65 @@ struct WallLayout: Equatable, Sendable {
         let column = (width - margin * 2 - gap * CGFloat(columns - 1)) / CGFloat(columns)
         guard column > 0, !photos.isEmpty else { return }
 
-        // Heights are counted in rows of one unit and one gap, so edges line up across the wall.
+        // Heights are counted in half squares, gaps included, so every mix of tiles lines up again.
+        let step = (column + gap) / 2
         var rows = Array(repeating: 0, count: columns)
         frames = Array(repeating: .zero, count: photos.count)
-        func place(_ index: Int, at start: Int, span: Int) {
-            let tileWidth = column * CGFloat(span) + gap * CGFloat(span - 1)
-            let step = Theme.Size.wallRow + gap
-            let count = max(2, Int(((tileWidth / photos[index].shape + gap) / step).rounded()))
-            let top = rows[start..<start + span].max() ?? 0
+        func place(_ index: Int, at start: Int, _ tile: Tile) {
+            let top = rows[start]
             frames[index] = CGRect(x: margin + CGFloat(start) * (column + gap), y: margin + CGFloat(top) * step,
-                                   width: tileWidth, height: CGFloat(count) * step - gap)
-            for i in start..<start + span { rows[i] = top + count }
+                                   width: column * CGFloat(tile.columns) + gap * CGFloat(tile.columns - 1), height: CGFloat(tile.rows) * step - gap)
+            for i in start..<start + tile.columns { rows[i] = top + tile.rows }
         }
-        func placeNarrow(_ index: Int) { place(index, at: rows.firstIndex(of: rows.min()!)!, span: 1) }
-
+        let large = columns > 2 ? Self.large(photos) : []
         var waiting: [Int] = []
+        func placeNarrow(_ index: Int) {
+            let tile = photos[index].shape < Self.tallest ? Tile.portrait : .square
+            let least = rows.min()!
+            // While a large square waits, a place that levels two columns for it comes first.
+            let leveling = waiting.isEmpty ? nil : rows.indices.first { column in
+                let bottom = rows[column] + tile.rows
+                return rows[column] <= least + 1 && ((column > 0 && rows[column - 1] == bottom) || (column + 1 < columns && rows[column + 1] == bottom))
+            }
+            place(index, at: leveling ?? rows.firstIndex(of: least)!, tile)
+        }
+
         for index in photos.indices {
-            if columns > 2, Self.isWide(photos[index]) { waiting.append(index) } else { placeNarrow(index) }
-            // A wide tile waits for two columns that end close together, so it leaves no hole above it.
-            if let next = waiting.first {
-                let spots = (0..<columns - 1).filter { abs(rows[$0] - rows[$0 + 1]) <= 1 }
-                if let spot = spots.min(by: { rows[$0] + rows[$0 + 1] < rows[$1] + rows[$1 + 1] }),
-                   max(rows[spot], rows[spot + 1]) <= rows.min()! + 3 {
-                    place(next, at: spot, span: 2)
-                    waiting.removeFirst()
-                }
+            if large.contains(index) { waiting.append(index) } else { placeNarrow(index) }
+            // A large square waits for two columns that end level, so it never leaves a hole.
+            if let next = waiting.first, let spot = (0..<columns - 1).filter({ rows[$0] == rows[$0 + 1] }).min(by: { rows[$0] < rows[$1] }),
+               rows[spot] <= rows.min()! + 3 {
+                place(next, at: spot, .large)
+                waiting.removeFirst()
             }
         }
         waiting.forEach(placeNarrow)
         height = (frames.map(\.maxY).max() ?? 0) + margin
     }
 
-    /// Picked by the photo's own file name, so it's the same every time. Tall photos would fill the whole window.
-    private static func isWide(_ photo: Photo) -> Bool {
-        guard photo.shape >= 0.95 else { return false }
-        // Swift's own hash changes at every launch.
-        let number = photo.file.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-        return photo.shape > 1.3 || number % 4 == 0
+    private enum Tile {
+        case square, portrait, large
+        var columns: Int { self == .large ? 2 : 1 }
+        var rows: Int {
+            switch self {
+            case .square: 2
+            case .portrait: 3
+            case .large: 4
+            }
+        }
+    }
+
+    /// Photos narrower than this get a portrait tile.
+    private static let tallest = 0.85
+
+    /// One of every six photos that suit a square. Which one comes from a file name, so it's the same every time.
+    private static func large(_ photos: [Photo]) -> Set<Int> {
+        let square = photos.indices.filter { photos[$0].shape >= tallest }
+        return Set(stride(from: 0, to: square.count - 5, by: 6).map { start in
+            // Swift's own hash changes at every launch.
+            let number = photos[square[start]].file.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
+            return square[start + Int(number % 6)]
+        })
     }
 }
 
@@ -125,10 +147,7 @@ struct ExploreScreen: View {
             if layout.frames.count == tiles.count {
                 ForEach(tiles.indices.filter { layout.frames[$0].maxY > shown.lowerBound && layout.frames[$0].minY < shown.upperBound }.map { (tiles[$0], layout.frames[$0]) }, id: \.0.id) { tile, frame in
                     Button { show(tile) } label: {
-                        StoredImage(file: tile.photo.file, fills: true)
-                            .frame(width: frame.width, height: frame.height)
-                            .background(Theme.Colors.tile)
-                            .clipped()
+                        TilePhoto(file: tile.photo.file, size: frame.size)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -148,9 +167,11 @@ struct ExploreScreen: View {
         if tiles == nil {
             progress(0.3)
             // The first view's photos are read before it shows, so it never appears half empty.
-            let first = zip(found, new.frames).filter { $1.minY < size.height }.map { $0.0.photo.file }
+            let first = zip(found, new.frames).filter { $1.minY < size.height }.map { ($0.photo.file, $1.width / $1.height) }
             await withTaskGroup { group in
-                for file in first { group.addTask { _ = await ImageCache.shared.load(file, .small) } }
+                for (file, shape) in first {
+                    group.addTask { if let image = await ImageCache.shared.load(file, .small) { _ = await PhotoFit.of(file, image, in: shape) } }
+                }
                 var done = 0.0
                 for await _ in group {
                     done += 1
