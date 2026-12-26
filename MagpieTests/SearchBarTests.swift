@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test(arguments: [900.0, 1280]) func openingAndClosingSearchMovesNothing(width: Double) async throws {
-        let container = try Storage.open(inMemory: true)
+        let container = try collectionForScreen()
         try importWithoutPhotos(into: container.mainContext)
         let search = Search()
         let view = NSHostingView(rootView: Page(search: search).modelContainer(container))
@@ -88,7 +88,7 @@ import Testing
     }
 
     @Test func findAlwaysPutsTheCursorInTheField() async throws {
-        let container = try Storage.open(inMemory: true)
+        let container = try collectionForScreen()
         try importWithoutPhotos(into: container.mainContext)
         let view = NSHostingView(rootView: MainWindow(startsOnAll: true).modelContainer(container))
         view.frame = NSRect(x: 0, y: 0, width: 1280, height: 700)

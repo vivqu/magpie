@@ -21,7 +21,7 @@ import Testing
         (ItemFilter(buyIn: .europe), 5),
     ])
     func allScreenDrawsEveryMatch(filter: ItemFilter, expected: Int) async throws {
-        let container = try Storage.open(inMemory: true)
+        let container = try collectionForScreen()
         try importWithoutPhotos(into: container.mainContext)
         let view = NSHostingView(rootView: AllScreen(filter: filter).modelContainer(container).background(Theme.Colors.paper))
         view.frame = NSRect(x: 0, y: 0, width: Theme.Size.window.width, height: 6200)

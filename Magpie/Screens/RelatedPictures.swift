@@ -176,7 +176,7 @@ struct RelatedField: View {
                 .scrollPosition($place)
                 // A list that fits leaves scrolling to the form.
                 .scrollBounceBehavior(.basedOnSize)
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { offset = $1 }
                 .overlay(alignment: .topTrailing) { bar(count: matches.count) }
             }

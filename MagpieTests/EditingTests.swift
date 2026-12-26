@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import MagpieCore
 import SwiftData
@@ -25,6 +26,16 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     return bitmap.representation(using: .png, properties: [:])!
 }
+
+/// An empty collection for a screen in a hidden window. A screen can hear about a save in another test after its own test
+/// is over, and it crashes if its collection is gone by then. So these last until the tests end.
+@MainActor func collectionForScreen() throws -> ModelContainer {
+    let container = try Storage.open(inMemory: true)
+    Kept.containers.append(container)
+    return container
+}
+
+@MainActor private enum Kept { static var containers: [ModelContainer] = [] }
 
 @MainActor @Suite struct EditingTests {
     let folder: TemporaryFolder
@@ -300,6 +311,23 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
         _ = try open()
         #expect(try FileManager.default.contentsOfDirectory(atPath: backups.path).count == 1)
+    }
+
+    /// It would cover the × that unlinks a related item. The form still scrolls.
+    @Test func theFormHasNoScrollBar() async throws {
+        let container = try collectionForScreen()
+        try importWithoutPhotos(into: container.mainContext)
+        let item = try #require(try container.mainContext.fetch(FetchDescriptor<Item>()).first)
+        let view = NSHostingView(rootView: EditPage(draft: ItemDraft(item), finish: {}, delete: {}, open: { _ in }).modelContainer(container))
+        view.frame = NSRect(x: 0, y: 0, width: 900, height: 548)
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        func scrolls(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }
+        for _ in 0..<100 where (scrolls(view).compactMap(\.documentView).map(\.frame.height).max() ?? 0) < 600 { try await Task.sleep(for: .milliseconds(50)) }
+        let form = try #require(scrolls(view).max { $0.frame.height < $1.frame.height })
+        #expect(try #require(form.documentView).frame.height > form.frame.height + 50)
+        #expect(!form.hasVerticalScroller)
     }
 }
 

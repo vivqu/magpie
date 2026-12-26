@@ -32,6 +32,8 @@ struct EditPage: View {
                                 .padding(.top, Theme.Space.xxl + Theme.Space.xs)
                         }
                         .scrollBounceBehavior(.basedOnSize)
+                        // It would cover the × that unlinks a related item. Hidden isn't enough with a mouse.
+                        .scrollIndicators(.never)
                     }
                     buttons
                 }
