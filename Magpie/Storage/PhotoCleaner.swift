@@ -32,7 +32,7 @@ struct PhotoCleaner: Sendable {
         let result = await ask(png, size)
         await Turns.shared.giveBack()
         guard case .success(let picture) = result else { return result }
-        return await finish(picture).map { .success($0) } ?? .failure(.unclean)
+        return await finish(picture, of: photo).map { .success($0) } ?? .failure(.unclean)
     }
 
     /// At most three are with OpenAI at once. The rest wait.
@@ -53,6 +53,13 @@ struct PhotoCleaner: Sendable {
 
     // MARK: Pictures
 
+    /// Where a photo sits in a canvas of another shape: whole, and in the middle.
+    private static func place(_ width: Int, _ height: Int, in size: CGSize) -> CGRect {
+        let scale = min(size.width / Double(width), size.height / Double(height))
+        let (width, height) = (Double(width) * scale, Double(height) * scale)
+        return CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+    }
+
     /// The photo drawn again at the size OpenAI takes. Only its pixels go along, so nothing about where or when it was taken.
     @concurrent static func prepare(_ photo: Data) async -> (Data, BackgroundRemover.Size)? {
         guard let image = read(photo, side: 3840) else { return nil }
@@ -60,18 +67,16 @@ struct PhotoCleaner: Sendable {
         guard let context = canvas(size.width, size.height) else { return nil }
         context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height))
-        let scale = min(Double(size.width) / Double(image.width), Double(size.height) / Double(image.height))
-        let (width, height) = (Double(image.width) * scale, Double(image.height) * scale)
-        context.draw(image, in: CGRect(x: (Double(size.width) - width) / 2, y: (Double(size.height) - height) / 2, width: width, height: height))
+        context.draw(image, in: place(image.width, image.height, in: CGSize(width: size.width, height: size.height)))
         guard let png = context.makeImage().flatMap(png) else { return nil }
         return (png, size)
     }
 
-    /// What came back, trimmed to a little around the item like the other cutouts. Nil when the background is still
-    /// there, or nothing else is.
-    @concurrent static func finish(_ picture: Data) async -> Data? {
+    /// What came back, in the photo's own frame, so the item keeps the margins it had. Only what `prepare` added to reach
+    /// a size OpenAI takes is cut off again. Nil when the background is still there, or nothing else is.
+    @concurrent static func finish(_ picture: Data, of photo: Data) async -> Data? {
         guard let image = read(picture, side: 3840), let share = shares(of: image), share.clear > 0.01, share.solid > 0.005,
-              let whole = canvas(image.width, image.height) else { return nil }
+              let whole = canvas(image.width, image.height), let before = read(photo, side: 3840) else { return nil }
         let (width, height) = (image.width, image.height)
         whole.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let data = whole.data else { return nil }
@@ -84,12 +89,12 @@ struct PhotoCleaner: Sendable {
         }
         guard right > left, bottom > top else { return nil }
         let item = CGRect(x: left, y: height - 1 - bottom, width: right - left + 1, height: bottom - top + 1)
-        let margin = (max(item.width, item.height) * 0.03).rounded(.up)
-        guard let trimmed = canvas(Int(item.width + 2 * margin), Int(item.height + 2 * margin)) else { return nil }
+        let frame = place(before.width, before.height, in: CGSize(width: width, height: height))
+        guard let result = canvas(Int(frame.width.rounded()), Int(frame.height.rounded())) else { return nil }
         // Nothing faint is kept outside the item.
-        trimmed.clip(to: CGRect(x: margin, y: margin, width: item.width, height: item.height))
-        trimmed.draw(image, in: CGRect(x: margin - item.minX, y: margin - item.minY, width: Double(width), height: Double(height)))
-        return trimmed.makeImage().flatMap(png)
+        result.clip(to: item.offsetBy(dx: -frame.minX, dy: -frame.minY))
+        result.draw(image, in: CGRect(x: -frame.minX, y: -frame.minY, width: Double(width), height: Double(height)))
+        return result.makeImage().flatMap(png)
     }
 
     /// True when a photo has no background already: a good part of its border is see-through. A close

@@ -30,6 +30,10 @@ import Testing
         #expect(Set(body.keys) == ["model", "prompt", "images", "background", "output_format", "quality", "size", "n", "store"])
         #expect(body["model"] as? String == "gpt-image-2.6-sunburst" && body["size"] as? String == "1536x1024" && body["quality"] as? String == "medium")
         #expect(body["background"] as? String == "transparent" && body["output_format"] as? String == "png" && body["store"] as? Bool == false)
+        let prompt = try #require(body["prompt"] as? String)
+        for words in ["Remove only the background", "same size, position, proportions, angle and crop", "same empty margin", "Don't zoom in, re-center, crop, rotate, redraw"] {
+            #expect(prompt.contains(words))
+        }
         #expect(body["images"] as? [[String: String]] == [["image_url": "data:image/png;base64,CQgH"]])
     }
 

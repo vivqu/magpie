@@ -146,15 +146,59 @@ import UniformTypeIdentifiers
     }
 
     @Test func onlyARealCutoutIsAccepted() async throws {
-        let cutout = try #require(await PhotoCleaner.finish(Self.picture(isClear: true)))
-        let source = try #require(CGImageSourceCreateWithData(cutout as CFData, nil))
+        let photo = Self.picture()
+        #expect(await PhotoCleaner.finish(Self.picture(isClear: true), of: photo) != nil)
+        #expect(await PhotoCleaner.finish(photo, of: photo) == nil)
+        #expect(await PhotoCleaner.finish(samplePNG(), of: photo) == nil)
+        #expect(await PhotoCleaner.finish(Data("no".utf8), of: photo) == nil)
+    }
+
+    /// The item stays where it was in the frame, whatever the photo's shape. The square is a quarter in from every side.
+    @Test(arguments: [(1000, 1000), (600, 400), (301, 777), (2000, 1333), (2000, 400)])
+    func aCutoutKeepsThePhotosFrame(width: Int, height: Int) async throws {
+        let sent = PhotoCleaner { photo in
+            await PhotoCleaner.clean(photo) { png, size in
+                // Sends back what it was given, with the plain background made see-through.
+                guard let source = CGImageSourceCreateWithData(png as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                      let clear = Self.withoutLight(image) else { return .failure(.failed) }
+                #expect(image.width == size.width && image.height == size.height)
+                return .success(clear)
+            }
+        }
+        let made = try await sent.clean(Self.picture(width, height)).get()
+        let source = try #require(CGImageSourceCreateWithData(made as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        // Trimmed to the item, with a little room around it.
-        #expect(image.width == 318 && image.height == 218)
+        #expect(abs(Double(image.width) / Double(image.height) / (Double(width) / Double(height)) - 1) < 0.01)
         #expect(PhotoCleaner.isClear(image))
-        #expect(await PhotoCleaner.finish(Self.picture()) == nil)
-        #expect(await PhotoCleaner.finish(samplePNG()) == nil)
-        #expect(await PhotoCleaner.finish(Data("no".utf8)) == nil)
+        let item = try #require(Self.solidPart(image))
+        for (found, expected) in [(item.minX, 0.25), (item.minY, 0.25), (item.width, 0.5), (item.height, 0.5)] { #expect(abs(found - expected) < 0.01) }
+    }
+
+    nonisolated private static func pixels(_ image: CGImage) -> CGContext? {
+        let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context
+    }
+
+    nonisolated private static func withoutLight(_ image: CGImage) -> Data? {
+        guard let context = pixels(image), let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        for i in stride(from: 0, to: image.width * image.height * 4, by: 4) where bytes[i + 1] > 128 { for c in 0..<4 { bytes[i + c] = 0 } }
+        let data = NSMutableData()
+        guard let cut = context.makeImage(), let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cut, nil)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// The part that isn't see-through, as shares of the picture.
+    nonisolated private static func solidPart(_ image: CGImage) -> CGRect? {
+        guard let bytes = pixels(image).flatMap({ context in context.data.map { Data(bytes: $0, count: image.width * image.height * 4) } }) else { return nil }
+        var (left, right, top, bottom) = (image.width, -1, image.height, -1)
+        for y in 0..<image.height { for x in 0..<image.width where bytes[(y * image.width + x) * 4 + 3] > 128 {
+            (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
+        } }
+        let (w, h) = (Double(image.width), Double(image.height))
+        return CGRect(x: Double(left) / w, y: Double(top) / h, width: Double(right - left + 1) / w, height: Double(bottom - top + 1) / h)
     }
 
     @Test func theSparkleIsOnlyForPhotosWithABackground() async throws {

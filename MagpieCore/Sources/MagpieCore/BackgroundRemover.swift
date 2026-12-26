@@ -30,13 +30,12 @@ public struct BackgroundRemover: Sendable {
     static let model = "gpt-image-2.6-sunburst"
 
     static let prompt = """
-        Extract the product from this photo onto a fully transparent background. Remove only the background, including \
-        any shadow, reflection, surface, backdrop and scenery. Leave a crisp, clean silhouette with no halo, fringe or \
-        outline, and make gaps inside the product transparent too. Don't draw a checkerboard.
-        Keep the product exactly as it is: the same shape, proportions, colors, materials, texture, stitching, labels \
-        and lettering, at the same size, angle and position in the frame. Don't restyle, retouch, relight, complete or \
-        add anything.
-        If a person is wearing or holding the product, keep the person exactly as they are and remove only what's behind them.
+        Remove only the background of this photo and make it fully transparent, including shadows, reflections, surfaces \
+        and any gaps inside the product. Leave clean edges with no halo or outline.
+        Keep the product exactly as it is, at the same size, position, proportions, angle and crop in the frame, with the \
+        same empty margin around it. Don't zoom in, re-center, crop, rotate, redraw or retouch it. Its colors, materials, \
+        stitching and lettering stay the same.
+        If a person is wearing or holding the product, keep them exactly as they are too.
         """
 
     private let session: URLSession
