@@ -131,20 +131,20 @@ import Testing
             #expect(wall == WallLayout(photos: photos, width: width))
             #expect(zip(photos, wall.colors).allSatisfy { $0.isCutout == ($1 != nil) })
             for (index, frame) in wall.frames.enumerated() {
-                for other in 0..<index where wall.colors[index] != nil && wall.colors[index] == wall.colors[other] {
+                for other in 0..<index where wall.colors[index].flatMap({ a in wall.colors[other].map(a.clashes) }) == true {
                     let next = wall.frames[other]
                     let isBeside = frame.insetBy(dx: -15, dy: 1).intersects(next.insetBy(dx: -15, dy: 1))
                     let isBelow = frame.insetBy(dx: 1, dy: -15).intersects(next.insetBy(dx: 1, dy: -15))
                     #expect(!isBeside && !isBelow)
                 }
             }
-            // About as many of each, and hardly ever the color of the product itself.
+            // About as many of each, as far as the two that can't touch allow, and seldom one that doesn't suit the product.
             let uses = TileColor.allCases.map { color in wall.colors.count { $0 == color } }
-            #expect(uses.max()! - uses.min()! <= max(4, uses.max()! / 4), "\(uses)")
+            #expect(uses.max()! - uses.min()! <= max(6, uses.max()! * 2 / 5), "\(uses)")
             let same = zip(photos, wall.colors).count { photo, color in
-                photo.isCutout && color != nil && photo.product.map { TileColor.closeness(to: $0)[color!]! > 0.99 } ?? false
+                photo.isCutout && color != nil && photo.product.map { TileColor.closeness(to: $0)[color!, default: 0] > 0.99 } ?? false
             }
-            #expect(same <= photos.count / 15, "\(same)")
+            #expect(same <= photos.count / 12, "\(same)")
         }
     }
 
@@ -160,12 +160,11 @@ import Testing
         #expect(gold == ProductColor(hex: 0xCC9933) && ProductColor(gold.text) == gold)
         #expect(ProductColor("none") == nil && ProductColor("yellow") == nil)
 
-        // White belongs on a deeper shade, and black can go on any.
+        // White goes on the third or fourth, then gray. Yellow keeps away from the third, and black can go on any.
         let white = TileColor.closeness(to: ProductColor(hex: 0xF7F7F5))
-        #expect(white[.one] == 1 && white[.three]! < 0.3 && white[.four]! < 0.3)
+        #expect(white[.three] == nil && white[.four] == nil && white[.five]! < white[.one]! && white[.one] == white[.two])
+        #expect(TileColor.closeness(to: gold) == [.three: 1])
         #expect(TileColor.closeness(to: ProductColor(hex: 0x1A1A1A)).values.allSatisfy { $0 == 0 })
-        let sand = TileColor.closeness(to: ProductColor(hex: 0xE8D9A8))
-        #expect(sand[.three] == 1 || sand[.four] == 1)
     }
 
     /// A plain studio photo with a dark product in part of it, measured in hundredths.

@@ -19,11 +19,11 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 | `ink-soft` | #5F5B55 | Labels, unselected tab, old prices | 6.5:1 |
 | `ink` | #1D1D1F | Text, Ledger lines, solid buttons | 16.3:1 |
 | `yellow` | #FEE079 | The accent. Behind a price that has dropped | |
-| `tile-1` | #F6F0E2 | Behind cutouts on Explore | |
-| `tile-2` | #F3E9CF | Behind cutouts on Explore | |
-| `tile-3` | #EFDFB5 | Behind cutouts on Explore | |
-| `tile-4` | #F6E5AE | Behind cutouts on Explore | |
-| `tile-5` | #E9DFCB | Behind cutouts on Explore | |
+| `tile-1` | #F7F2E6 | Behind cutouts on Explore | |
+| `tile-2` | #F6F0DF | Behind cutouts on Explore | |
+| `tile-3` | #F7EED6 | Behind cutouts on Explore. The warmest | |
+| `tile-4` | #EFEADF | Behind cutouts on Explore | |
+| `tile-5` | #F3F3F5 | Behind cutouts on Explore. A light gray | |
 | `green` | #03725A | Reserved | 5.7:1 |
 | `pink` | #ECB5BC | Reserved | |
 | `purple` | #9CACD7 | Reserved | |
@@ -31,7 +31,7 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 
 - Text uses `ink` or `ink-soft` only. Both pass 4.5:1 on `paper` and `tile`. On `yellow`, use `ink` only.
 - `yellow` is the only accent in use. Use `ink` for all other emphasis, buttons included.
-- `tile-1` to `tile-5` go behind cutouts on Explore and nowhere else. Tiles side by side, or one above the other, never share one. All five appear about equally, in no visible order. Where there's a choice, a product isn't on the shade closest to its own color: white and pale products sit on the deeper shades, and `tile-1` goes to dark or strongly colored ones.
+- `tile-1` to `tile-5` go behind cutouts on Explore and nowhere else. Tiles side by side, or one above the other, never share one, and `tile-1` never touches `tile-2`. All five appear about equally, in no visible order, with the gray spread out. Where there's a choice, a product isn't on the shade closest to its own color: white products go on `tile-3` or `tile-4` first, then `tile-5`, and yellow products avoid `tile-3`.
 - `green`, `pink`, `purple` and `blue` are reserved and have no use anywhere. Only Vivian decides where they go. Don't use one, or suggest it in a mock, until this file gives it a use.
 - Light appearance only.
 

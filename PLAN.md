@@ -87,7 +87,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Measure opening and scrolling with 2,000 made-up items
 - [ ] Choose a loading animation, and remove the other
 - [x] Remove photo backgrounds with Vision, and try it on 20 real photos
-- [x] Put cutouts on five warm shades on Explore
+- [x] Put cutouts on five light shades on Explore
 - [x] Keep one photo for each angle and one of a person, or a front and a back for clothes shown only on a person. The save screen offers the rest until the item is saved, and then they're deleted
 - [x] Use only square and portrait tiles on Explore
 

@@ -8,18 +8,25 @@ nonisolated enum TileColor: String, CaseIterable, Sendable {
 
     var hex: UInt32 {
         switch self {
-        case .one: 0xF6F0E2
-        case .two: 0xF3E9CF
-        case .three: 0xEFDFB5
-        case .four: 0xF6E5AE
-        case .five: 0xE9DFCB
+        case .one: 0xF7F2E6
+        case .two: 0xF6F0DF
+        case .three: 0xF7EED6
+        case .four: 0xEFEADF
+        case .five: 0xF3F3F5
         }
     }
 
-    /// How much each shade should be avoided behind a product, from 0 to 1. Only shades it could be lost against count,
-    /// so a pale product goes on a deeper shade, and a dark or strong one can go on any.
+    /// Shades that never touch: the same one twice, and the two that look nearly alike.
+    func clashes(with other: TileColor) -> Bool { self == other || Set([self, other]) == [.one, .two] }
+
+    /// How much each shade should be avoided behind a product, from 0 to 1. White goes on the warmest or the darkest shade first, then on gray.
+    /// Yellow keeps away from the warmest. For the rest, only shades a product could be lost against count.
     static func closeness(to product: ProductColor) -> [TileColor: Double] {
-        let apart = allCases.map { ($0, simd_distance(ProductColor(hex: $0.hex).lab, product.lab)) }
+        let lab = product.lab
+        let (strength, hue) = (simd_length(SIMD2(lab.y, lab.z)), atan2(lab.z, lab.y) * 180 / .pi)
+        if lab.x > 78, strength < 8 { return [.one: 1, .two: 1, .five: 0.4] }
+        if lab.x > 55, strength > 18, (70...115).contains(hue) { return [.three: 1] }
+        let apart = allCases.map { ($0, simd_distance(ProductColor(hex: $0.hex).lab, lab)) }
         let (least, most) = (apart.map(\.1).min()!, apart.map(\.1).max()!)
         let risk = min(max((50 - least) / 25, 0), 1)
         return Dictionary(uniqueKeysWithValues: apart.map { ($0, risk * (most - $1) / max(most - least, 0.001)) })
@@ -115,9 +122,9 @@ nonisolated enum TileColors {
             // Swift's own hash changes at every launch.
             let chance = "\(tiles[index].file) \(color.rawValue)".utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
             return Double(uses[color]! - least) + closeness[index][color, default: 0] * 5
-                + Double(corners[index].count { chosen[$0] == color }) * 1.5 + Double(chance >> 8 & 0xFFFF) / 0xFFFF * 1.5
+                + Double(corners[index].count { chosen[$0] == color }) * (color == .five ? 4 : 1.5) + Double(chance >> 8 & 0xFFFF) / 0xFFFF * 1.5
         }
-        func free(_ index: Int) -> [TileColor] { all.filter { color in !beside[index].contains { chosen[$0] == color } } }
+        func free(_ index: Int) -> [TileColor] { all.filter { color in !beside[index].contains { chosen[$0]?.clashes(with: color) ?? false } } }
         func set(_ index: Int, _ color: TileColor) {
             if let old = chosen[index] { uses[old]! -= 1 }
             chosen[index] = color
@@ -126,24 +133,75 @@ nonisolated enum TileColors {
         for index in order {
             if free(index).isEmpty { makeRoom(at: index) }
             let options = free(index)
-            set(index, (options.isEmpty ? all : options).min { cost($0, index) < cost($1, index) }!)
+            // If there's truly no room, two shades that look alike may touch, but never two the same.
+            let different = all.filter { color in !beside[index].contains { chosen[$0] == color } }
+            set(index, (options.isEmpty ? different.isEmpty ? all : different : options).min { cost($0, index) < cost($1, index) }!)
         }
 
-        /// Five different colors are around this tile already, so two of them are swapped along a chain of neighbors.
+        improve()
+
+        /// Every shade is around this tile already, so two of them are swapped along a chain of neighbors.
+        /// The two that look alike move as one.
         func makeRoom(at index: Int) {
-            for from in all {
-                for to in all where to != from {
-                    var chain = Set(beside[index].filter { chosen[$0] == from })
+            for from in all where from != .two {
+                for to in all where to != from && to != .two {
+                    func isLike(_ tile: Int, _ color: TileColor) -> Bool { chosen[tile]?.clashes(with: color) ?? false }
+                    var chain = Set(beside[index].filter { isLike($0, from) })
                     var next = Array(chain)
                     while let tile = next.popLast() {
-                        let wanted = chosen[tile] == from ? to : from
-                        for other in beside[tile] where chosen[other] == wanted && chain.insert(other).inserted { next.append(other) }
+                        let wanted = isLike(tile, from) ? to : from
+                        for other in beside[tile] where isLike(other, wanted) && chain.insert(other).inserted { next.append(other) }
                     }
                     // It frees a color only when the chain doesn't come back to this tile.
-                    guard !beside[index].contains(where: { chain.contains($0) && chosen[$0] == to }) else { continue }
-                    for tile in chain.sorted() { set(tile, chosen[tile] == from ? to : from) }
+                    guard !beside[index].contains(where: { chain.contains($0) && isLike($0, to) }) else { continue }
+                    for tile in chain.sorted() { 
+                        let new = isLike(tile, from) ? to : from
+                        set(tile, new == .one && uses[.two]! < uses[.one]! ? .two : new)
+                    }
                     return
                 }
+            }
+        }
+        /// Goes over the wall a few times. A tile changes shade, or trades along a chain of neighbors, when that suits the products better,
+        /// spreads the gray or evens out how often each shade is used.
+        func improve() {
+            /// How well a tile's shade suits it. Lower is better.
+            func cost(at tile: Int) -> Double {
+                let color = chosen[tile]!
+                return closeness[tile][color, default: 0] * 5 + Double(corners[tile].count { chosen[$0] == color }) * (color == .five ? 1 : 0.4)
+            }
+            func evenness() -> Double { uses.values.reduce(0) { $0 + Double($1 * $1) } * 0.3 }
+            /// Makes the changes, and takes them back unless they help.
+            func attempt(_ changes: [(tile: Int, color: TileColor)]) -> Bool {
+                let tiles = changes.map(\.tile)
+                let old = tiles.map { chosen[$0]! }
+                let before = tiles.reduce(evenness()) { $0 + cost(at: $1) }
+                for change in changes { set(change.tile, change.color) }
+                if tiles.reduce(evenness(), { $0 + cost(at: $1) }) < before - 0.01 { return true }
+                for (tile, color) in zip(tiles, old) { set(tile, color) }
+                return false
+            }
+            for _ in 0..<4 {
+                var isBetter = false
+                for index in order {
+                    for color in free(index) where color != chosen[index] && attempt([(index, color)]) { isBetter = true }
+                    for to in all where to != .two && !chosen[index]!.clashes(with: to) {
+                        let from = chosen[index]!
+                        var chain: Set = [index]
+                        var next = [index]
+                        while let tile = next.popLast() {
+                            let wanted = chosen[tile]!.clashes(with: from) ? to : from
+                            for other in beside[tile] where chosen[other]!.clashes(with: wanted) && chain.insert(other).inserted { next.append(other) }
+                        }
+                        let changes = chain.sorted().map { tile in
+                            let new = chosen[tile]!.clashes(with: from) ? to : from
+                            // Of the two that look alike, the one that's used less.
+                            return (tile, new == .one || new == .two ? (uses[.one]! <= uses[.two]! ? TileColor.one : .two) : new)
+                        }
+                        if attempt(changes) { isBetter = true }
+                    }
+                }
+                if !isBetter { break }
             }
         }
         return chosen.map { $0! }
