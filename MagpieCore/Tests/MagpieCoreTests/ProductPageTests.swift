@@ -43,6 +43,26 @@ import Testing
             imageURLs: [URL(string: "https://cdn.example/b.jpg")!]))
     }
 
+    /// Seen on real shops: JSON-LD in cents, and JSON-LD in dollars beside a price charged in euros.
+    @Test(arguments: ["5200", "52.00"])
+    func anotherSourceSettlesScaleAndCurrency(jsonLDPrice: String) {
+        let html = """
+        <script type="application/ld+json">{"@type":"Product","name":"A","offers":{"price":"\(jsonLDPrice)","priceCurrency":"USD"}}</script>
+        <meta property="og:price:amount" content="52,00"><meta property="og:price:currency" content="EUR">
+        """
+        let details = ProductPage.read(html: html, url: url)
+        #expect(details.price == 52 && details.currency == "EUR")
+    }
+
+    @Test func aDifferentAmountElsewhereChangesNothing() {
+        let html = """
+        <script type="application/ld+json">{"@type":"Product","name":"A","offers":{"price":"80","priceCurrency":"USD"}}</script>
+        <meta property="og:price:amount" content="52,00"><meta property="og:price:currency" content="EUR">
+        """
+        let details = ProductPage.read(html: html, url: url)
+        #expect(details.price == 80 && details.currency == "USD")
+    }
+
     @Test func shopifyProductEndpoint() {
         let data = Data(#"{"product":{"title":"Boots","vendor":"J","variants":[{"price":"245.00","price_currency":"GBP"}],"images":[{"src":"https://cdn.example/b.jpg"}]}}"#.utf8)
         let details = ProductPage.readShopifyJSON(data, url: url)

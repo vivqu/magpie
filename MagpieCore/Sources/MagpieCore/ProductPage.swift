@@ -43,7 +43,17 @@ public enum ProductPage {
 
     /// Everything found on the page. Earlier sources win.
     public static func read(html: String, url: URL) -> ProductDetails {
-        readBySource(html: html, url: url).reduce(ProductDetails()) { $0.filled(from: $1.details) }
+        let sources = readBySource(html: html, url: url)
+        var result = sources.reduce(ProductDetails()) { $0.filled(from: $1.details) }
+        // Some shops write JSON-LD prices in cents, or name the shop's home currency beside a converted price.
+        // When another source has the same amount, it settles the scale and the currency.
+        if sources.first?.source == .jsonLD, let price = result.price {
+            let match = sources.dropFirst().map(\.details).first {
+                $0.currency != nil && ($0.price == price || $0.price == price / 100)
+            }
+            if let match { (result.price, result.currency) = (match.price, match.currency) }
+        }
+        return result
     }
 
     /// What each source gives by itself, in order of trust. Sources with nothing are left out.
