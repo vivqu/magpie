@@ -9,7 +9,7 @@ import Testing
     var context: ModelContext { container.mainContext }
 
     static let bandCounts: [PriceBand: Int] = [
-        .under50: 17, .from50: 18, .from100: 25, .from250: 9, .from500: 9
+        .under50: 22, .from50: 20, .from100: 32, .from250: 9, .from500: 10
     ]
     static let clothes100To250UK = 2
 
@@ -31,7 +31,7 @@ import Testing
         #expect(record.failures.isEmpty)
         #expect(try items().count == 104)
         #expect(try items().first?.catalogID == "item-001")
-        #expect(try context.fetchCount(FetchDescriptor<Price>()) == 78)
+        #expect(try context.fetchCount(FetchDescriptor<Price>()) == 93)
 
         #expect(try importCatalog() == nil)
         #expect(try items().count == 104)
@@ -49,6 +49,23 @@ import Testing
         #expect(try items().count == 103)
         #expect(try items().first?.name == "Changed")
         #expect(try items().first?.buyIn == .europe)
+    }
+
+    @Test func missingPricesAreFilledOnceAndNothingElseChanges() throws {
+        _ = try importCatalog()
+        let all = try items()
+        let clock = try #require(all.first { $0.catalogID == "item-080" })
+        let towel = all[0]
+        clock.price = nil
+        towel.price = Price(PriceDetails(originalAmount: 1, originalCurrency: "USD", usd: 1))
+        #expect(try CatalogImporter.addMissingPrices(into: context) == 1)
+        #expect(clock.price?.usd == 750 && towel.price?.usd == 1)
+
+        // Vivian clears it later, and it stays cleared.
+        clock.price = nil
+        #expect(try CatalogImporter.addMissingPrices(into: context) == 0)
+        #expect(clock.price == nil)
+        #expect(try importCatalog() == nil)
     }
 
     /// The expected numbers were counted from catalog.csv with a separate Python script.
@@ -113,12 +130,12 @@ import Testing
         #expect(low.first?.price?.usd == 10 && high.first?.price?.usd == 2814)
         let prices = low.compactMap { $0.price?.usd }
         #expect(prices == prices.sorted())
-        // The 26 without a price are last both ways, in the collection's order.
+        // The 11 without a price are last both ways, in the collection's order.
         let unpriced = items.filter { $0.price == nil }.map(\.catalogID)
-        #expect(low.suffix(26).map(\.catalogID) == unpriced && high.suffix(26).map(\.catalogID) == unpriced)
+        #expect(low.suffix(11).map(\.catalogID) == unpriced && high.suffix(11).map(\.catalogID) == unpriced)
 
         let both = ItemFilter(price: .from500, priceOrder: .lowToHigh)
-        #expect(both.apply(to: items).count == 9)
+        #expect(both.apply(to: items).count == 10)
         #expect(both.priceLabel == "$500 and up, low to high")
         #expect(ItemFilter(priceOrder: .highToLow).priceLabel == "Any, high to low")
         #expect(ItemFilter().apply(to: items).map(\.catalogID) == items.map(\.catalogID))

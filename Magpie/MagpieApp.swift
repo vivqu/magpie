@@ -48,6 +48,7 @@ final class Startup {
             let container = try Storage.open(inMemory: Self.isTesting)
             self.container = container
             let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
+            try CatalogImporter.addMissingPrices(into: container.mainContext)
             if let record, !record.failures.isEmpty {
                 show("\(record.failures.count) rows in the catalog couldn’t be imported:\n\n" + record.failures.joined(separator: "\n"))
             }

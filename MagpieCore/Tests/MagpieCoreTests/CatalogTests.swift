@@ -24,7 +24,7 @@ import Testing
         #expect(result.failures.isEmpty)
         #expect(result.items.count == 104)
         #expect(result.items.count { $0.url != nil } == 103)
-        #expect(result.items.count { $0.price != nil } == 78)
+        #expect(result.items.count { $0.price != nil } == 93)
         #expect(result.items.count { $0.imageURL != nil } == 0)
         #expect(result.items.count { $0.buyIn == .uk } == 8)
         #expect(result.items.count { $0.buyIn == .europe } == 5)

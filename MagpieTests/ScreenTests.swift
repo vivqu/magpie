@@ -10,8 +10,8 @@ import Testing
     @Test(arguments: [
         (ItemFilter(), 104),
         (ItemFilter(category: "Clothes"), 39),
-        (ItemFilter(price: .under50), 17),
-        (ItemFilter(price: .from500, priceOrder: .highToLow), 9),
+        (ItemFilter(price: .under50), 22),
+        (ItemFilter(price: .from500, priceOrder: .highToLow), 10),
         (ItemFilter(buyIn: .uk), 8),
         (ItemFilter(buyIn: .europe), 5),
     ])

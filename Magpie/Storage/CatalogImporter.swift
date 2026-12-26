@@ -32,9 +32,31 @@ enum CatalogImporter {
     }
 
     static func importBundledCatalog(into context: ModelContext) throws -> CatalogImport? {
+        try importOnce(bundledCatalog(), into: context)
+    }
+
+    /// Fifteen prices were looked up after the first import. This adds them to a collection that was imported before
+    /// that, once, and only to items that still have no price. Returns how many were added.
+    @discardableResult
+    static func addMissingPrices(into context: ModelContext) throws -> Int {
+        // The import leaves one record, and this step leaves the second.
+        guard try context.fetchCount(FetchDescriptor<CatalogImport>()) == 1 else { return 0 }
+        let prices = Dictionary(Catalog.parse(try bundledCatalog()).items.map { ($0.id, $0.price) }, uniquingKeysWith: { $1 })
+        var added = 0
+        for item in try context.fetch(FetchDescriptor<Item>()) where item.price == nil {
+            guard let id = item.catalogID, let price = prices[id] ?? nil else { continue }
+            item.price = Price(price)
+            added += 1
+        }
+        context.insert(CatalogImport(date: .now, itemCount: added, failures: []))
+        try context.save()
+        return added
+    }
+
+    private static func bundledCatalog() throws -> String {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "csv") else {
             throw CocoaError(.fileNoSuchFile)
         }
-        return try importOnce(String(contentsOf: url, encoding: .utf8), into: context)
+        return try String(contentsOf: url, encoding: .utf8)
     }
 }
