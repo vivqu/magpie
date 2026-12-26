@@ -54,7 +54,9 @@ final class Startup {
     #if DEBUG
     /// `-DontCut <catalog ids>` keeps the background of main photos whose cutouts came out badly.
     static var uncut: String? { UserDefaults.standard.string(forKey: "DontCut") }
-    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || uncut != nil || SpeedTest.itemsToMake > 0 }
+    /// `-FixPrices <id:wrong:right,…>` corrects US dollar prices read wrongly, where the wrong one is still there.
+    static var priceFixes: String? { UserDefaults.standard.string(forKey: "FixPrices") }
+    static var isTrial: Bool { LinkTrial.links != nil || USACheck.results != nil || USACheck.chosen != nil || uncut != nil || priceFixes != nil || SpeedTest.itemsToMake > 0 }
     #else
     static let isTrial = false
     #endif
@@ -100,6 +102,9 @@ final class Startup {
         } else if let ids = Startup.uncut {
             print("Left alone \(try PhotoWorker.leaveAlone(Set(ids.split(separator: ",").map(String.init)), in: container.mainContext))")
             Task { NSApp.terminate(nil) }
+        } else if let fixes = Startup.priceFixes {
+            print("Corrected \(try fixPrices(fixes, in: container.mainContext))")
+            Task { NSApp.terminate(nil) }
         } else if let file = USACheck.chosen {
             let ids = try String(contentsOfFile: file, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)
             print("Tagged \(try USACheck.tag(Set(ids), in: container.mainContext))")
@@ -113,6 +118,22 @@ final class Startup {
             return false
         }
         return true
+    }
+
+    private func fixPrices(_ fixes: String, in context: ModelContext) throws -> [String] {
+        let items = try context.fetch(FetchDescriptor<Item>())
+        var fixed: [String] = []
+        for fix in fixes.split(separator: ",") {
+            let parts = fix.split(separator: ":").map(String.init)
+            guard parts.count == 3, let wrong = Decimal(string: parts[1]), let right = Decimal(string: parts[2]),
+                  let item = items.first(where: { $0.catalogID == parts[0] }), let price = item.price,
+                  price.originalCurrency == "USD", price.originalAmount == wrong, !price.isEnteredByHand else { continue }
+            price.originalAmount = right
+            price.usd = right
+            fixed.append(item.name)
+        }
+        try context.save()
+        return fixed
     }
     #endif
 

@@ -69,6 +69,31 @@ import Testing
         #expect(details.price == 245 && details.currency == "GBP" && details.imageURLs.count == 1)
     }
 
+    /// The lowest price of a range can be for a part, such as a $10 adapter for a $120 set.
+    @Test func aStartingPriceIsNotThePrice() {
+        func page(high: String, options: String = "") -> ProductDetails {
+            ProductPage.read(html: """
+            <meta property="og:type" content="product"><meta property="og:title" content="Brewing set">
+            <meta property="product:price:amount" content="10.00"><meta property="product:price:currency" content="USD">
+            <script type="application/ld+json">{"@type": "Product", "name": "Brewing set", "offers":
+            {"@type": "AggregateOffer", "lowPrice": 10.00, "highPrice": \(high), "priceCurrency": "USD"}}</script>\(options)
+            """, url: URL(string: "https://shop.example/set")!)
+        }
+        func options(onSale: Bool) -> String {
+            let list = """
+            [{"onSale": \(onSale), "priceMoney": {"currency": "USD", "value": "120.00"}, "salePriceMoney": {"currency": "USD", "value": "105.00"}},
+            {"onSale": false, "priceMoney": {"currency": "USD", "value": "10.00"}}]
+            """
+            return "<div class=\"product-variants\" data-variants=\"\(list.replacingOccurrences(of: "\"", with: "&quot;"))\"></div>"
+        }
+        #expect(page(high: "120.00").price == nil && page(high: "120.00").name == "Brewing set")
+        #expect(page(high: "120.00", options: options(onSale: false)).price == 120)
+        #expect(page(high: "120.00", options: options(onSale: false)).currency == "USD")
+        #expect(page(high: "120.00", options: options(onSale: true)).price == 105)
+        // One price for every option isn't a range.
+        #expect(page(high: "10.00").price == 10)
+    }
+
     @Test func metaTagsOnlyCountOnProductPages() {
         let product = """
         <meta property="og:type" content="product"><meta property="og:title" content="Boots">

@@ -9,7 +9,7 @@ import Testing
     var context: ModelContext { container.mainContext }
 
     static let bandCounts: [PriceBand: Int] = [
-        .under50: 24, .from50: 21, .from100: 32, .from250: 9, .from500: 10
+        .under50: 22, .from50: 22, .from100: 33, .from250: 9, .from500: 10
     ]
     static let clothes100To250UK = 2
 
@@ -129,7 +129,7 @@ import Testing
         let low = ItemFilter(priceOrder: .lowToHigh).apply(to: items)
         let high = ItemFilter(priceOrder: .highToLow).apply(to: items)
         #expect(low.count == 104 && high.count == 104)
-        #expect(low.first?.price?.usd == 10 && high.first?.price?.usd == 2814)
+        #expect(low.first?.price?.usd == 15 && high.first?.price?.usd == 2814)
         let prices = low.compactMap { $0.price?.usd }
         #expect(prices == prices.sorted())
         // The 8 without a price are last both ways, in the collection's order.

@@ -38,6 +38,7 @@ public enum ProductPage {
     public enum Source: String, CaseIterable, Sendable {
         case jsonLD = "JSON-LD"
         case shopify = "Shopify product JSON"
+        case squarespace = "Squarespace options"
         case metaTags = "Meta tags"
     }
 
@@ -70,10 +71,14 @@ public enum ProductPage {
     /// What each source gives by itself, in order of trust. Sources with nothing are left out.
     public static func readBySource(html: String, url: URL) -> [(source: Source, details: ProductDetails)] {
         let scripts = Self.scripts(in: html)
+        var meta = metaTags(html, base: url)
+        // A "from" price is often for a part or an accessory, so it's never taken as the item's price.
+        if let price = meta.price, startingPrices(scripts).contains(price) { (meta.price, meta.currency) = (nil, nil) }
         return [
             (Source.jsonLD, jsonLD(scripts, base: url)),
             (Source.shopify, shopify(scripts, base: url)),
-            (Source.metaTags, metaTags(html, base: url)),
+            (Source.squarespace, squarespace(html)),
+            (Source.metaTags, meta),
         ].filter { !$0.1.isEmpty }.map { (source: $0.0, details: $0.1) }
     }
 
@@ -170,7 +175,7 @@ public enum ProductPage {
     private static func price(of offer: [String: Any]) -> (Decimal?, String?) {
         let currency = self.currency(offer["priceCurrency"])
         for key in ["price", "lowPrice"] {
-            if let price = amount(offer[key]) { return (price, currency) }
+            if let price = amount(offer[key]), key == "price" || !isRange(offer) { return (price, currency) }
         }
         for key in ["priceSpecification", "offers"] {
             for nested in objects(offer[key]) {
@@ -179,6 +184,34 @@ public enum ProductPage {
             }
         }
         return (nil, nil)
+    }
+
+    /// True for an offer that covers options at different prices.
+    private static func isRange(_ offer: [String: Any]) -> Bool {
+        guard let low = amount(offer["lowPrice"]), let high = amount(offer["highPrice"]) else { return false }
+        return high > low
+    }
+
+    /// The lowest price of each product whose options cost different amounts.
+    private static func startingPrices(_ scripts: [Script]) -> [Decimal] {
+        var products: [[String: Any]] = []
+        for script in scripts where script.type.contains("ld+json") {
+            if let root = json(script.body) { collectProducts(root, into: &products, depth: 0) }
+        }
+        return products.flatMap { objects($0["offers"]) }.filter(isRange).compactMap { amount($0["lowPrice"]) }
+    }
+
+    // MARK: Squarespace
+
+    /// The options are in an attribute. The first is the one the page opens on.
+    private static func squarespace(_ html: String) -> ProductDetails {
+        var details = ProductDetails()
+        guard let match = html.firstMatch(of: /\sdata-variants="([^"]*)"/),
+              let option = objects(json(decodeEntities(String(match.1)))).first,
+              let money = first(option[option["onSale"] as? Bool == true ? "salePriceMoney" : "priceMoney"]) else { return details }
+        details.price = amount(money["value"])
+        if details.price != nil { details.currency = currency(money["currency"]) }
+        return details
     }
 
     // MARK: Shopify
