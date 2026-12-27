@@ -115,6 +115,7 @@ public struct Maggie: Sendable {
 
     /// The words Maggie sorts items into. They're fixed, so what's in the collection is never sent.
     static let types: [(category: String, types: [String])] = [
+        ("Athletics", ["Trousers"]),
         ("Bags", ["Bags"]),
         ("Beauty", ["Hair", "Makeup", "Nails", "Perfume", "Skincare"]),
         ("Clothes", ["Dresses", "Jackets", "Knitwear", "Shirts", "Shorts", "Skirts", "Socks", "T-shirts", "Tights", "Trousers", "Underwear"]),
@@ -138,7 +139,7 @@ public struct Maggie: Sendable {
 
         category and type: pick from this list. If the category fits but no type does, give a short plural noun of \
         your own as the type. Misc is only for a product that fits no other category, also with a short plural noun as the type. Go by what the thing itself is, not by one of \
-        its features. Footwear described anywhere as a boot is Boots, whatever its heel. A book of recipes or about cooking is Cookbooks. Any other book is Books, \
+        its features. Sweatpants and other clothing made for sport or training are Athletics, not Clothes. Footwear described anywhere as a boot is Boots, whatever its heel. A book of recipes or about cooking is Cookbooks. Any other book is Books, \
         and something to cook with is never Cookbooks.
         \(types.map { "- \($0.category): \($0.types.joined(separator: ", "))" }.joined(separator: "\n"))
 
