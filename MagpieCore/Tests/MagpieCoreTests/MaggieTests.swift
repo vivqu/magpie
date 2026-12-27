@@ -23,7 +23,7 @@ import Testing
         let html = #"<title>Mix &amp; Match</title><main><img alt="Ziggy and Etta mixed cat boots"><img alt="Logo"><p>8cm heel</p></main>"#
         #expect(PageText.product(html).contains("Photos: Ziggy and Etta mixed cat boots\n"))
         #expect(Maggie.instructions.contains("a boot is Boots, whatever its heel"))
-        #expect(Maggie.instructions.contains("- Athletics: Trousers") && Maggie.instructions.contains("are Athletics, not Clothes"))
+        #expect(Maggie.instructions.contains("- Clothes: Athletics, Dresses") && Maggie.instructions.contains("are Athletics, whatever the garment"))
         #expect(Maggie.instructions.contains("- Misc: Umbrellas") && Maggie.instructions.contains("fits no other category"))
         #expect(Maggie.instructions.contains("- Hobbies: Books, Cookbooks, Stationery") && Maggie.instructions.contains("about cooking is Cookbooks"))
     }
