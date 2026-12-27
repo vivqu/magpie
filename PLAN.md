@@ -127,6 +127,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 | This month's estimated cost, from the token counts in Claude's replies | Done |
 | Download missing photos | Done |
 | CSV import, CSV export, backup and restore | Done |
+| Number of items collected | Done |
 
 ## Risks
 

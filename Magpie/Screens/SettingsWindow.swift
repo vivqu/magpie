@@ -54,6 +54,8 @@ struct SettingsWindow: View {
                 RowLine()
                 BackupRow().modelContainer(container)
                 RowLine()
+                CollectedRow().modelContainer(container)
+                RowLine()
             }
         }
         .foregroundStyle(Theme.Colors.ink)
@@ -164,6 +166,24 @@ private struct CostRow: View {
     }
 
     private func refresh() { (usage, images) = (UsageLog.shared.usage(), UsageLog.images.usage()) }
+}
+
+/// How many items are in the collection. It follows along when one is added or deleted.
+struct CollectedRow: View {
+    @Query private var items: [Item]
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text("Items collected")
+                .font(Theme.Fonts.control)
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .frame(width: Theme.Size.settingsLabel, alignment: .leading)
+            Text(items.count, format: .number)
+                .font(Theme.Fonts.body)
+        }
+        .padding(.vertical, Theme.Space.l)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// What Settings should go to when it opens.
