@@ -154,6 +154,8 @@ public struct Maggie: Sendable {
         delivered only within Europe.
         - "china": the text says the product's maker is a Chinese brand or is based in China, or that it's sold or \
         delivered only or mainly within China.
+        - "korea": the text says the product's maker is a South Korean brand or is based in South Korea, or that it's \
+        sold or delivered only or mainly within South Korea.
         - null: anything else. The country a thing is manufactured in, a currency, a domain, a free delivery offer, a \
         delivery time for one country or a note about customs doesn't settle it. Neither does where a shop is based, \
         if it sells other makers' products.

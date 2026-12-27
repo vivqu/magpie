@@ -121,7 +121,7 @@ public enum PriceBand: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum BuyIn: String, CaseIterable, Identifiable, Sendable {
-    case anywhere, uk, europe, usa, china
+    case anywhere, uk, europe, usa, china, korea
 
     public var id: Self { self }
 
@@ -132,6 +132,7 @@ public enum BuyIn: String, CaseIterable, Identifiable, Sendable {
         case .europe: "Europe"
         case .usa: "USA"
         case .china: "China"
+        case .korea: "Korea"
         }
     }
 
@@ -143,6 +144,7 @@ public enum BuyIn: String, CaseIterable, Identifiable, Sendable {
         case .europe: "EU"
         case .usa: "US"
         case .china: "CN"
+        case .korea: "KR"
         }
     }
 

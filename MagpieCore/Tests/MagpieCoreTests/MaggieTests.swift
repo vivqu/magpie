@@ -159,6 +159,8 @@ import Testing
         page.text = "Our studio is based in Shanghai, China."
         #expect(Maggie.checked(["buy_in": "china", "buy_in_quote": "Our studio is based in Shanghai, China."], page: page).buyIn == .china)
         #expect(Maggie.checked(["buy_in": "china", "buy_in_quote": "Made in China with care."], page: page).buyIn == nil)
+        page.text = "Our studio is based in Seoul, South Korea."
+        #expect(Maggie.checked(["buy_in": "korea", "buy_in_quote": "Our studio is based in Seoul, South Korea."], page: page).buyIn == .korea)
         page.text = "Devon & Co is a British brand."
         #expect(Maggie.checked(["buy_in": "anywhere", "buy_in_quote": "Devon & Co is a British brand."], page: page).buyIn == nil)
     }

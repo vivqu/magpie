@@ -14,7 +14,7 @@ Each one leaves a working app.
 |---|---|---|
 | 1. The list in a window | Xcode project, storage, CSV import, All grid with Category, Price and Buy in filters | All 104 items show up and filter correctly |
 | 2. Item page and Edit | Item layout, photo row, editing every field, uploading an image, app icon, photos and missing prices for the existing items, sorting by price, the USA tag | Any item can be fixed without touching the CSV |
-| 3. Add from a link | Page reading, price conversion, UK, Europe, USA and China tags, duplicate check, every state of the save form, Settings rows for the shop page switch and the month's estimated cost | A new link becomes a saved item, and a page that can't be read can still be saved by hand |
+| 3. Add from a link | Page reading, price conversion, UK, Europe, USA, China and Korea tags, duplicate check, every state of the save form, Settings rows for the shop page switch and the month's estimated cost | A new link becomes a saved item, and a page that can't be read can still be saved by hand |
 | 4. Cutouts and Explore | Background removal, picking the best photo, the image wall, the loading screen | Tiles on Explore are confirmed with real product images, or changed |
 | 5. Related items | Linking by hand, the eye icon and its animation, then links suggested by Maggie | Images show and hide smoothly, and any link Maggie made can be removed |
 | 6. Design pass | DESIGN.md applied to every screen | Each screen is approved against the mocks |
@@ -42,7 +42,7 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 
 ## What the app stores
 
-- **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe, USA, China or anywhere), date added.
+- **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe, USA, China, Korea or anywhere), date added.
 - **Price:** original amount and currency, exchange rate, rate date, US dollars once converted, and whether I entered it.
 - **Image:** the original file, the cutout, its order, and whether it was generated or uploaded.
 - **Link between two items:** who made it, me or Maggie.
@@ -70,6 +70,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Sort by price from the Price menu
 - [x] Add USA to Buy in, for items sold only in the US
 - [x] Add China to Buy in, for brands based in China and items sold mainly there
+- [x] Add Korea to Buy in, for brands based in Korea and items sold mainly there
 
 ## Milestone 3 tasks
 
