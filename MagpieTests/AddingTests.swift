@@ -69,13 +69,47 @@ import Testing
             $0.fields.name = "My boots"
             $0.fields.details = "Mine"
             $0.fields.category = "Clothes"
-            $0.fields.buyIn = .europe
+            $0.pickPlace(.europe)
             $0.fields.price = PriceDetails(originalAmount: 10, originalCurrency: "USD", usd: 10)
         })
         #expect(draft.fields.name == "My boots" && draft.fields.details == "Mine" && draft.fields.buyIn == .europe)
         #expect(draft.fields.category == "Clothes" && draft.fields.type.isEmpty)
         #expect(draft.save())
         #expect(draft.item?.price?.usd == 10 && draft.item?.price?.isEnteredByHand == true)
+    }
+
+    @Test func buyInComesFromTheBrandsNewestItem() async throws {
+        context.insert(Item(position: -1, name: "Old", brand: "Jo", category: "Shoes", buyIn: .usa))
+        context.insert(Item(position: -2, name: "New", brand: " JO ", category: "Shoes", buyIn: .europe))
+        try context.save()
+        // It wins over what Maggie found, and is there when Maggie found nothing or couldn't be asked.
+        #expect(await draft(reader()).fields.buyIn == .europe)
+        #expect(await draft(reader(ask: { _ in .success(Maggie.Answer()) })).fields.buyIn == .europe)
+        #expect(await draft(reader(ask: { _ in nil })).fields.buyIn == .europe)
+        // An item that can be bought anywhere leaves it to Maggie.
+        context.insert(Item(position: -3, name: "Newest", brand: "Jo", category: "Shoes"))
+        try context.save()
+        #expect(await draft(reader()).fields.buyIn == .uk)
+    }
+
+    @Test func buyInFollowsATypedBrandUntilVivianPicks() async throws {
+        context.insert(Item(position: -1, name: "Coat", brand: "Jo", category: "Clothes", buyIn: .china))
+        try context.save()
+        let draft = ItemDraft(newIn: context, files: files)
+        func type(_ brand: String) { draft.fields.brand = brand; draft.fillPlace() }
+        type("Jo")
+        #expect(draft.fields.buyIn == .china)
+        type("Jo Malone")
+        #expect(draft.fields.buyIn == .anywhere)
+        draft.pickPlace(.anywhere)
+        type("Jo")
+        #expect(draft.fields.buyIn == .anywhere)
+        // Editing a saved item never changes it by itself.
+        let mug = try #require(try context.fetch(FetchDescriptor<Item>()).first { $0.name == "Saved mug" })
+        let edit = ItemDraft(mug, files: files)
+        edit.fields.brand = "Jo"
+        edit.fillPlace()
+        #expect(edit.fields.buyIn == .anywhere)
     }
 
     @Test func aNewItemIsSavedExactlyAsTheFormSays() async throws {

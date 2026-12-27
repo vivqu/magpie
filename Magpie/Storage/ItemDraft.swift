@@ -68,6 +68,10 @@ final class ItemDraft {
     private var newFiles: Set<String> = []
     /// The price as it was filled in, and whether Vivian gave it.
     private var filledPrice: (price: PriceDetails?, isByHand: Bool) = (nil, true)
+    /// Where Maggie found that the shop sells, for a brand that isn't in the collection yet.
+    private var foundPlace: BuyIn?
+    /// True once Vivian has chosen where to buy it, so nothing else changes it.
+    private var hasPickedPlace = false
     private var reading: Task<Void, Never>?
     private var isClosed = false
     /// True once Vivian has added, moved or removed a photo.
@@ -131,6 +135,32 @@ final class ItemDraft {
     var canSave: Bool { !isNew || (!isReading && !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var hasChanges: Bool { fields != original || !cleaning.isEmpty || creatingCover != nil || (isEditingPrice && typedPrice != .some(fields.price)) }
+
+    // MARK: Buy in
+
+    func pickPlace(_ place: BuyIn) {
+        hasPickedPlace = true
+        fields.buyIn = place
+    }
+
+    /// Fills in where to buy a new item, from the newest saved item of the same brand. When that has no place, or there is
+    /// none, it's what Maggie found. A place Vivian picked stays.
+    func fillPlace() {
+        guard isNew, !isClosed, duplicate == nil, !hasPickedPlace else { return }
+        let saved = savedPlace(of: fields.brand)
+        fields.buyIn = saved == .anywhere ? foundPlace ?? .anywhere : saved
+    }
+
+    private func savedPlace(of brand: String) -> BuyIn {
+        func key(_ brand: String) -> String {
+            brand.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        }
+        let brand = key(brand)
+        guard !brand.isEmpty else { return .anywhere }
+        // New items go first, so the first match is the newest.
+        let items = (try? context?.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))) ?? []
+        return items.first { key($0.brand) == brand }?.buyIn ?? .anywhere
+    }
 
     // MARK: Related items
 
@@ -446,8 +476,9 @@ final class ItemDraft {
                 fields.category = found.category ?? ""
                 fields.type = found.type ?? ""
             }
-            if fields.buyIn == .anywhere { fields.buyIn = found.buyIn ?? .anywhere }
+            foundPlace = found.buyIn
         }
+        fillPlace()
         // The shop's own name is better than none, if Maggie couldn't translate it.
         fill(.name, \.name, product.details.name)
         waiting = []

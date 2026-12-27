@@ -146,7 +146,7 @@ struct EditPage: View {
     }
 
     private var buyInPicker: some View {
-        Picker("Buy in", selection: $draft.fields.buyIn) {
+        Picker("Buy in", selection: Binding(get: { draft.fields.buyIn }, set: { draft.pickPlace($0) })) {
             ForEach(BuyIn.allCases) { Text($0.label).tag($0) }
         }
         .pickerStyle(.inline).labelsHidden()
@@ -155,6 +155,7 @@ struct EditPage: View {
     @ViewBuilder private var rows: some View {
         row("Name") { waiting(.name, width: 200) { field("Name", $draft.fields.name) } }
         row("Brand") { waiting(.brand, width: 120) { field("Brand", $draft.fields.brand) } }
+            .onChange(of: draft.fields.brand) { draft.fillPlace() }
         row("Buy in") {
             waiting(.buyIn, width: 80) { choice(draft.fields.buyIn.label, name: "Buy in") { buyInPicker } }
         }
