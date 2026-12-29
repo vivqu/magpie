@@ -64,6 +64,7 @@ final class ItemDraft {
     private var original: Fields
     private let context: ModelContext?
     private let files: ImageFiles
+    var categoryFile = CategoryFile()
     /// Files made for this form, uploaded or from the page. They go again unless they're saved.
     private var newFiles: Set<String> = []
     /// The price as it was filled in, and whether Vivian gave it.
@@ -449,7 +450,11 @@ final class ItemDraft {
         }
         waiting.remove(.price)
 
-        async let answer = reader.fillIn(product)
+        let list = categoryFile.read()
+        let saved = (try? context?.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))) ?? []
+        // From the items, only the names of their categories.
+        let categories = list.categories.adding(saved.map { Categories.Group(category: $0.category) })
+        async let answer = reader.fillIn(product, categories: categories)
         for url in product.details.imageURLs.prefix(PhotoFetcher.maximumPhotos) {
             guard let data = await reader.image(url), !isClosed else { continue }
             let files = files
@@ -487,6 +492,8 @@ final class ItemDraft {
             message = "This shop’s page couldn’t be read. The link is kept, so just add a name."
         } else if case .failure(let problem) = result {
             message = problem.message
+        } else if list.isBroken, result != nil {
+            message = CategoryFile.problem
         }
     }
 

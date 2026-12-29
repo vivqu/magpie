@@ -30,8 +30,10 @@ enum Storage {
         let store = folder.appending(path: "Magpie.store")
         try backUpBeforeMigration(store, in: folder)
         let schema = Schema(versionedSchema: SchemaV6.self)
-        return try ModelContainer(
+        let container = try ModelContainer(
             for: schema, migrationPlan: MigrationPlan.self, configurations: ModelConfiguration(schema: schema, url: store))
+        CategoryFile(folder: folder).addIfMissing()
+        return container
     }
 
     /// Copies the collection to Backups when this version of the app is about to change its shape.
@@ -50,6 +52,8 @@ enum Storage {
         // On a Mac's own disk the copies share space with the originals, so this is quick and takes almost none.
         let images = folder.appending(path: "Images")
         if files.fileExists(atPath: images.path) { try files.copyItem(at: images, to: backup.appending(path: "Images")) }
+        let categories = folder.appending(path: CategoryFile.name)
+        if files.fileExists(atPath: categories.path) { try files.copyItem(at: categories, to: backup.appending(path: CategoryFile.name)) }
         // Recent changes can still be in the files beside the store.
         for ending in ["", "-wal", "-shm"] {
             let file = URL(filePath: store.path + ending)

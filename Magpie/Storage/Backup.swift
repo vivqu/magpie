@@ -3,7 +3,7 @@ import Foundation
 import SQLite3
 import SwiftData
 
-/// A copy of the whole collection in one folder: the database, every photo, and a CSV file that opens without Magpie.
+/// A copy of the whole collection in one folder: the database, every photo, the list of categories, and a CSV file that opens without Magpie.
 enum Backup {
     enum Problem: LocalizedError {
         case notABackup, noPhotos, tooNew, incomplete, badCopy(String)
@@ -39,6 +39,7 @@ enum Backup {
                 try files.createDirectory(at: partial.appending(path: images), withIntermediateDirectories: false)
             }
             try Data(csv.utf8).write(to: partial.appending(path: "Magpie.csv"))
+            try copyCategories(from: folder, to: partial)
             guard try missing(from: partial).isSubset(of: missing(from: partial, photosIn: folder)) else { throw Problem.incomplete }
             try files.moveItem(at: partial, to: destination)
         } catch {
@@ -118,6 +119,13 @@ enum Backup {
         }
     }
 
+    /// Backups made before there was such a file don't have one.
+    private static func copyCategories(from source: URL, to destination: URL) throws {
+        let (file, copy) = (source.appending(path: CategoryFile.name), destination.appending(path: CategoryFile.name))
+        guard FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: copy.path) else { return }
+        try FileManager.default.copyItem(at: file, to: copy)
+    }
+
     private static let storeFiles = [store, "\(store)-wal", "\(store)-shm"]
 
     // MARK: Restoring
@@ -136,6 +144,7 @@ enum Backup {
         do {
             try copyStoreFiles(from: backup, to: partial)
             try files.copyItem(at: backup.appending(path: images), to: partial.appending(path: images))
+            try copyCategories(from: backup, to: partial)
             let stamp = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false).timeSeparator(.omitted))
             try Data("\(stamp) before restoring".utf8).write(to: partial.appending(path: "Name"))
             try files.moveItem(at: partial, to: ready(folder))
@@ -156,10 +165,16 @@ enum Backup {
             for entry in entries where files.fileExists(atPath: folder.appending(path: entry).path) {
                 try files.moveItem(at: folder.appending(path: entry), to: old.appending(path: entry))
             }
+            // The list of categories only makes way for another. Without one in the backup, it stays, and Backups gets a copy.
+            try copyCategories(from: folder, to: old)
+            let categories = folder.appending(path: CategoryFile.name)
+            if files.fileExists(atPath: ready(folder).appending(path: CategoryFile.name).path), files.fileExists(atPath: categories.path) {
+                try files.removeItem(at: categories)
+            }
             try files.moveItem(at: ready(folder), to: moving(folder))
         }
         guard files.fileExists(atPath: moving(folder).path) else { return }
-        for entry in entries where files.fileExists(atPath: moving(folder).appending(path: entry).path) {
+        for entry in entries + [CategoryFile.name] where files.fileExists(atPath: moving(folder).appending(path: entry).path) {
             try files.moveItem(at: moving(folder).appending(path: entry), to: folder.appending(path: entry))
         }
         try files.removeItem(at: moving(folder))

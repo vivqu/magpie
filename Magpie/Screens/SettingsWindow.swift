@@ -77,7 +77,7 @@ private struct ShopPagesRow: View {
                 Toggle("Send shop pages to Claude", isOn: $isOn)
                     .toggleStyle(.checkbox)
                     .font(Theme.Fonts.body)
-                Text("When you add a link, Maggie sends the page’s text, link and photos to Claude to fill in what’s missing and choose which photos to keep. \(RelatedFinder.isOn ? "After you save an item from a link, Maggie also sends the names, brands, types and descriptions of your saved items, to find related ones. Your own photos and your notes are never sent to Claude." : "Your own photos, collection and notes are never sent to Claude.")")
+                Text("When you add a link, Maggie sends the page’s text, link and photos, and the names of your categories, to Claude to fill in what’s missing and choose which photos to keep. \(RelatedFinder.isOn ? "After you save an item from a link, Maggie also sends the names, brands, types and descriptions of your saved items, to find related ones. Your own photos and your notes are never sent to Claude." : "Your own photos, the items in your collection and your notes are never sent to Claude.")")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)

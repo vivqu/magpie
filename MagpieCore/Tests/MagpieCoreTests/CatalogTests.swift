@@ -44,10 +44,12 @@ import Testing
         #expect(result.items[1].price?.originalCurrency == "GBP" && result.items[1].price?.usd == nil && result.items[1].buyIn == .uk)
     }
 
-    /// GETTING_STARTED.md has a prompt that asks Claude for a file with exactly these columns.
-    @Test func aFileMadeWithThePromptCanBeImported() throws {
-        let guide = try String(contentsOf: URL(filePath: #filePath).appending(path: "../../../../GETTING_STARTED.md").standardized, encoding: .utf8)
-        let columns = String(try #require(guide.firstMatch(of: /in this order: ([a-z_, ]+)\./)).1).replacing(", ", with: ",")
+    /// GETTING_STARTED.md gives Claude the first row to use, which is the example's.
+    @Test func aFileMadeFromTheGuideCanBeImported() throws {
+        let repo = URL(filePath: #filePath).appending(path: "../../../../").standardized
+        let guide = try String(contentsOf: repo.appending(path: "GETTING_STARTED.md"), encoding: .utf8)
+        let columns = String(try #require(guide.firstMatch(of: /`(id,brand,[a-z_,]+)`/)).1)
+        #expect(try String(contentsOf: repo.appending(path: "example.csv"), encoding: .utf8).hasPrefix(columns + "\n"))
         #expect(columns.split(separator: ",").count == 19)
         let rows = [
             "my-001,Example Studio,Wool scarf,Clothes,Scarves,45.00,45.00,USD,,,,https://example.com/scarf,,US only,A friend,,Dark green.,,2027-01-15",

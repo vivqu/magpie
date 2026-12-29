@@ -43,15 +43,18 @@ Keep the first row as it is. Only `id` and `name` have to be filled in. Leave an
 
 Leave the other columns blank. Magpie fills them in when it exports a collection.
 
-**If your list is long, or in a notes app or a document,** let Claude fill in the file. Give it your list with this prompt, then import the CSV file it makes:
+**If your list is long, or in a notes app or a document,** let Claude make the file. Give it your list with this prompt:
 
 ```
-Turn the list I'm giving you into a CSV file I can import into Magpie, one row for each item. Use exactly these columns, in this order: id, brand, name, category, type, price_usd, original_price, original_currency, fx_rate_to_usd, fx_date, price_entered_by, url, image_url, where_to_buy, found_through, found_through_url, description, notes, date_added.
-
-Every row needs a name and its own id, such as my-001. Write prices as plain numbers, such as 1299.00, with a three-letter code in original_currency. Fill in price_usd only for prices in dollars, with the same number. Write dates like 2027-01-15. where_to_buy is blank or one of: UK brand, European brand, US only, Chinese brand, Korean brand.
-
-Leave blank anything my list doesn't say. Don't guess, and don't leave out any items.
+Read GETTING_STARTED.md in my magpie folder. Then turn the list I'm giving you into a CSV file I can import into Magpie.
 ```
+
+If Claude can't open the folder, attach this document too. These are the rules for it to follow:
+
+- Copy the first row of `example.csv` exactly: `id,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,where_to_buy,found_through,found_through_url,description,notes,date_added`
+- Fill in the columns as the table says, and give every row its own `id`.
+- Leave blank anything the list doesn't say. Don't guess.
+- Include every item on the list.
 
 ### 2. Import it
 
@@ -69,6 +72,14 @@ To fix rows that couldn't be read, correct them in the file and import it again.
 Some shops block this. For those, open the item, click **Edit** and add a photo yourself.
 
 An import doesn't look up missing names, prices or descriptions. Only adding a link with **+** does that.
+
+## Change the categories
+
+Magpie comes with a standard set of categories, such as Clothes, Home and Jewelry. Maggie sorts what you add into them.
+
+To change them, open `~/Library/Application Support/Magpie/categories.json` in a text editor. Add, rename or remove categories and the types inside them, then save. Maggie uses the new list for the next link you add. Things you already saved keep their category.
+
+Maggie also uses any category that's already in your collection, including ones you import.
 
 ## Move a collection to another Mac
 

@@ -117,6 +117,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Import a CSV file from Settings. It only adds items that aren't in the collection, and never changes one that is
 - [x] Back up to a folder from Settings, photo files included. Photos added by hand have no web address, so only a backup can bring them back
 - [x] Restore a backup from Settings. The collection it replaces is kept in Backups
+- [x] Keep the categories and types in `categories.json`, next to the collection, so each person can change them. A new collection starts with the standard set
 - [x] Create a flat cover photo from an item's photos with OpenAI, when adding or editing it. Only on a click, and offered until the first photo is one without a background
 
 ## Settings

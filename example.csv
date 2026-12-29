@@ -1,4 +1,4 @@
-id,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,more_image_urls,where_to_buy,found_through,found_through_url,description,notes,date_added,related_items,related_items_by_maggie,removed_related_items
-my-001,Example Studio,Wool scarf,Clothes,Scarves,45.00,45.00,USD,,,,https://example.com/wool-scarf,,,,A friend,,Ribbed wool scarf in dark green.,Wait for a sale,2027-01-15,,,
-my-002,Example Pottery,Blue mug,Home,Kitchen,,18.50,GBP,,,,https://example.com/blue-mug,,,UK brand,,,,,,,,
-my-003,,Reading lamp,Home,Lamps,,,,,,,,,,,,,,No link or price yet,,,,
+id,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,where_to_buy,found_through,found_through_url,description,notes,date_added
+my-001,Example Studio,Wool scarf,Clothes,Scarves,45.00,45.00,USD,,,,https://example.com/wool-scarf,,,A friend,,Ribbed wool scarf in dark green.,Wait for a sale,2027-01-15
+my-002,Example Pottery,Blue mug,Home,Kitchen,,18.50,GBP,,,,https://example.com/blue-mug,,UK brand,,,,,
+my-003,,Reading lamp,Home,Lamps,,,,,,,,,,,,,No link or price yet,

@@ -17,6 +17,7 @@ struct EditPage: View {
     @State private var previewed: String?
     @Environment(\.undoManager) private var undo
     @State private var isNamingType = false
+    @State private var categories = Categories.standard
     @State private var isChoosingFile = false
     @State private var isDropTarget = false
     @FocusState private var isPriceFocused: Bool
@@ -45,6 +46,7 @@ struct EditPage: View {
             }
         }
         .foregroundStyle(Theme.Colors.ink)
+        .onAppear { categories = draft.categoryFile.read().categories }
         .photoKeys { isRight in
             guard let next = PhotoKeys.next(after: shown, in: draft.fields.photos.map(\.file), forward: isRight) else { return false }
             previewed = next
@@ -268,12 +270,11 @@ struct EditPage: View {
 
     // MARK: Type
 
-    /// The types in the collection, and two that Vivian asked for, which are there even when nothing has them.
-    static func types(of items: [Item]) -> [String: [String]] {
-        var types = Dictionary(grouping: items, by: \.category).mapValues { Set($0.map(\.type)).subtracting([""]) }
-        types["Hobbies", default: []].insert("Cookbooks")
-        types["Misc", default: []].insert("Umbrellas")
-        return types.mapValues { $0.sorted() }
+    /// The categories and types in the person's own list, and any others in the collection.
+    static func types(of items: [Item], and list: Categories) -> [Categories.Group] {
+        list.adding(items.map { Categories.Group(category: $0.category, types: [$0.type]) }).groups
+            .map { Categories.Group(category: $0.category, types: $0.types.sorted()) }
+            .sorted { $0.category < $1.category }
     }
 
     @ViewBuilder private var typeRow: some View {
@@ -286,11 +287,14 @@ struct EditPage: View {
         } else {
             let value = [draft.fields.category, draft.fields.type].filter { !$0.isEmpty }.joined(separator: " › ")
             choice(value.isEmpty ? "Choose" : value, name: "Type") {
-                let types = Self.types(of: items)
-                ForEach(types.keys.filter { !$0.isEmpty }.sorted(), id: \.self) { category in
-                    Menu(category) {
-                        ForEach(types[category] ?? [], id: \.self) { type in
-                            Button(type) { (draft.fields.category, draft.fields.type) = (category, type) }
+                ForEach(Self.types(of: items, and: categories), id: \.category) { group in
+                    if group.types.isEmpty {
+                        Button(group.category) { (draft.fields.category, draft.fields.type) = (group.category, "") }
+                    } else {
+                        Menu(group.category) {
+                            ForEach(group.types, id: \.self) { type in
+                                Button(type) { (draft.fields.category, draft.fields.type) = (group.category, type) }
+                            }
                         }
                     }
                 }

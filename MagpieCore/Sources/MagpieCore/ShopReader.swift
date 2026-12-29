@@ -62,10 +62,11 @@ public struct ShopReader: Sendable {
     }
 
     /// Then Maggie, for what the page's data leaves out. Nil when there's nothing to read, or Maggie is switched off.
-    @concurrent public func fillIn(_ product: Product) async -> Result<Maggie.Answer, Maggie.Problem>? {
+    @concurrent public func fillIn(_ product: Product, categories: Categories = .standard) async -> Result<Maggie.Answer, Maggie.Problem>? {
         // A shop's front page isn't about one product.
         if product.details.name == nil, product.link.path().count <= 1 { return nil }
-        guard let page = await words(of: product) else { return nil }
+        guard var page = await words(of: product) else { return nil }
+        page.categories = categories
         return await ask(page)
     }
 

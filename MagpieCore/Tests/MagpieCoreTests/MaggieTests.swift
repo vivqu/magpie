@@ -22,10 +22,10 @@ import Testing
     @Test func photoDescriptionsSayWhatItIs() {
         let html = #"<title>Black &amp; Tan</title><main><img alt="Pip and Dot mixed cat boots"><img alt="Logo"><p>8cm heel</p></main>"#
         #expect(PageText.product(html).contains("Photos: Pip and Dot mixed cat boots\n"))
-        #expect(Maggie.instructions.contains("a boot is Boots, whatever its heel"))
-        #expect(Maggie.instructions.contains("- Clothes: Athletics, Dresses") && Maggie.instructions.contains("are Athletics, whatever the garment"))
-        #expect(Maggie.instructions.contains("- Misc: Umbrellas") && Maggie.instructions.contains("fits no other category"))
-        #expect(Maggie.instructions.contains("- Hobbies: Books, Cookbooks, Stationery") && Maggie.instructions.contains("about cooking is Cookbooks"))
+        #expect(Maggie.instructions(for: .standard).contains("a boot is Boots, whatever its heel"))
+        #expect(Maggie.instructions(for: .standard).contains("- Clothes: Athletics, Dresses") && Maggie.instructions(for: .standard).contains("are Athletics, whatever the garment"))
+        #expect(Maggie.instructions(for: .standard).contains("- Misc: Umbrellas") && Maggie.instructions(for: .standard).contains("fits no other category"))
+        #expect(Maggie.instructions(for: .standard).contains("- Hobbies: Books, Cookbooks, Stationery") && Maggie.instructions(for: .standard).contains("about cooking is Cookbooks"))
     }
 
     @Test func robotChecksAreNotProducts() {
