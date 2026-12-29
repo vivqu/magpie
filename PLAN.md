@@ -120,7 +120,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Keep the categories and types in `categories.json`, next to the collection, so each person can change them. A new collection starts with the standard set
 - [x] Show how to start on the empty Explore, All and Search screens, with a way to import a list and words to give Claude
 - [x] Explain what's wrong with a file that can't be imported, the same on Explore and in Settings. From 40% unreadable rows, nothing is added
-- [x] Save new photos that have a background as JPEG when that's smaller. Photos that are see-through anywhere stay as they are
+- [x] Save new photos that have a background as JPEG when that's smaller, once they're kept with an item. Photos that are see-through anywhere stay as they are
 - [x] Create a flat cover photo from an item's photos with OpenAI, when adding or editing it. Only on a click, and offered until the first photo is one without a background
 
 ## Settings

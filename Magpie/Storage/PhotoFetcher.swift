@@ -49,18 +49,22 @@ struct PhotoFetcher {
             let product = Maggie.Product(name: item.name, brand: item.brand, link: url)
             let choice = await PhotoChooser(files: files, choose: choose).pick(from: saved.map(\.name), of: product).choice
 
+            // Only the photos that are kept.
+            let kept = choice.keep.map { saved[$0].name }
+            let converted = await Task.detached { files.convert(kept) }.value
+
             // The user may have added an image or deleted the item in the meantime.
             guard needsPhotos(item) else {
-                saved.forEach { files.delete($0.name) }
+                (saved.map(\.name) + converted.values).forEach(files.delete)
                 continue
             }
             for (place, order) in choice.keep.enumerated() {
-                item.images.append(ItemImage(originalFile: saved[order].name, sourceURL: saved[order].source.absoluteString, order: place,
+                item.images.append(ItemImage(originalFile: converted[saved[order].name] ?? saved[order].name, sourceURL: saved[order].source.absoluteString, order: place,
                                              hasBadge: choice.badges.contains(order)))
             }
             item.photosTried = .now
             try context.save()
-            for (order, photo) in saved.enumerated() where !choice.keep.contains(order) { files.delete(photo.name) }
+            for (order, photo) in saved.enumerated() where !choice.keep.contains(order) || converted[photo.name] != nil { files.delete(photo.name) }
         }
     }
 

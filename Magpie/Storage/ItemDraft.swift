@@ -6,7 +6,7 @@ import SwiftData
 @MainActor @Observable
 final class ItemDraft {
     struct Photo: Equatable, Identifiable {
-        let file: String
+        var file: String
         /// Where it came from, for a photo from the shop's page.
         var source: String?
         var isUploaded = false
@@ -587,6 +587,17 @@ final class ItemDraft {
                 fields.photos = fields.photos.map { $0 == photo ? copy : $0 }
                 return copy
             }
+            // Only the photos that are kept. What they were before goes with the ones left out.
+            let converted = files.convert(newPhotos.map(\.file))
+            newFiles.formUnion(converted.values)
+            func smaller(_ photo: Photo) -> Photo {
+                guard let file = converted[photo.file] else { return photo }
+                var photo = photo
+                photo.file = file
+                return photo
+            }
+            newPhotos = newPhotos.map(smaller)
+            fields.photos = fields.photos.map(smaller)
             for photo in newPhotos {
                 guard let earlier = photo.earlier.first else { continue }
                 let name = try files.copy(earlier.file, toOriginals: true)

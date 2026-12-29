@@ -1,10 +1,11 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 import UniformTypeIdentifiers
 
-/// The image files, each with a small copy beside it for grids and photo rows. A photo is kept as it came, except that
-/// one with a background becomes a JPEG when that's smaller.
+/// The image files, each with a small copy beside it for grids and photo rows. A photo arrives as it came. Once it's kept
+/// with an item, one with a background becomes a JPEG when that's smaller.
 /// The ones a sparkle has replaced are in a folder of their own, with "Originals/" in their names.
 struct ImageFiles: Sendable {
     static let shared = ImageFiles(folder: Storage.folder.appending(path: "Images", directoryHint: .isDirectory))
@@ -22,10 +23,30 @@ struct ImageFiles: Sendable {
 
     func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: original(name).path) }
 
-    /// Puts back a file that's missing. One that's there is never replaced.
+    /// Makes the JPEG of a photo that's being kept, when it has a background and that's smaller. Returns the new file's name,
+    /// or nil when the photo stays as it is. The first file is still there, for the caller to delete once the change is saved.
+    func convert(_ name: String) throws -> String? {
+        guard let data = try? Data(contentsOf: original(name)), let jpeg = Self.smallerJPEG(of: data) else { return nil }
+        return try write(jpeg, as: "\(UUID().uuidString).jpeg", minimumSide: 1)
+    }
+
+    /// The new names of the photos that became JPEG files, by their old ones. Several are done at a time.
+    func convert(_ names: [String]) -> [String: String] {
+        let found = Mutex<[String: String]>([:])
+        DispatchQueue.concurrentPerform(iterations: names.count) { index in
+            // One that can't be converted stays as it came.
+            guard let new = try? convert(names[index]) else { return }
+            found.withLock { $0[names[index]] = new }
+        }
+        return found.withLock { $0 }
+    }
+
+    /// Puts back a file that's missing. One that's there is never replaced. It becomes a JPEG as a kept photo does,
+    /// unless its name says it's another kind.
     func restore(_ data: Data, as name: String) throws -> Bool {
         guard !exists(name) else { return true }
-        return try write(data, as: name, minimumSide: 1) != nil
+        let isJPEG = ["", "jpeg", "jpg"].contains((name as NSString).pathExtension.lowercased())
+        return try write(isJPEG ? Self.smallerJPEG(of: data) ?? data : data, as: name, minimumSide: 1) != nil
     }
 
     private func write(_ data: Data, as known: String?, minimumSide: Int) throws -> String? {
@@ -34,14 +55,10 @@ struct ImageFiles: Sendable {
               let ending = type.preferredFilenameExtension,
               let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = info[kCGImagePropertyPixelWidth] as? Int, let height = info[kCGImagePropertyPixelHeight] as? Int,
-              min(width, height) >= minimumSide, width <= 20_000, height <= 20_000, width * height <= 100_000_000 else { return nil }
-        // A photo that's put back keeps its name, and so its kind.
-        let jpeg = known == nil && type != .jpeg ? Self.jpeg(of: source, width: width, height: height) : nil
-        let isSmaller = jpeg.map { $0.count < data.count } ?? false
-        let saved = isSmaller ? jpeg! : data
-        guard let copy = Self.scaled(isSmaller ? CGImageSourceCreateWithData(saved as CFData, nil) ?? source : source, to: Self.smallSide) else { return nil }
+              min(width, height) >= minimumSide, width <= 20_000, height <= 20_000, width * height <= 100_000_000,
+              let copy = Self.scaled(source, to: Self.smallSide) else { return nil }
 
-        let name = known ?? "\(UUID().uuidString).\(isSmaller ? "jpeg" : ending)"
+        let name = known ?? "\(UUID().uuidString).\(ending)"
         try FileManager.default.createDirectory(at: folder.appending(path: "Small"), withIntermediateDirectories: true)
         // The small copy keeps the same name whatever its format. Readers go by its contents.
         let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(copy.alphaInfo)
@@ -51,7 +68,7 @@ struct ImageFiles: Sendable {
         CGImageDestinationAddImage(destination, copy, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
         do {
-            try saved.write(to: original(name), options: .atomic)
+            try data.write(to: original(name), options: .atomic)
         } catch {
             delete(name)
             throw error
@@ -59,18 +76,21 @@ struct ImageFiles: Sendable {
         return name
     }
 
-    /// The same picture as a JPEG, with its size, colors and orientation. Nil for one that's see-through anywhere, or that moves.
-    static func jpeg(of source: CGImageSource, width: Int, height: Int) -> Data? {
-        guard CGImageSourceGetCount(source) == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              isOpaque(image, width: width, height: height) else { return nil }
+    /// The same picture as a JPEG, with its size, colors and orientation. Nil for one that's a JPEG already, that's see-through
+    /// anywhere, that moves, or that wouldn't be smaller.
+    private static func smallerJPEG(of original: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(original as CFData, nil), CGImageSourceGetType(source) as String? != UTType.jpeg.identifier,
+              CGImageSourceGetCount(source) == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              image.width * image.height <= 100_000_000, isOpaque(image) else { return nil }
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImageFromSource(destination, source, 0, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
-        return CGImageDestinationFinalize(destination) ? data as Data : nil
+        return CGImageDestinationFinalize(destination) && data.length < original.count ? data as Data : nil
     }
 
     /// Many photos could be see-through and aren't, so every pixel is looked at.
-    private static func isOpaque(_ image: CGImage, width: Int, height: Int) -> Bool {
+    private static func isOpaque(_ image: CGImage) -> Bool {
+        let (width, height) = (image.width, image.height)
         if [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) { return true }
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
                                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
