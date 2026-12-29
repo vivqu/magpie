@@ -3,7 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// The image files. Each original is kept as it came, with a small copy beside it for grids and photo rows.
+/// The image files, each with a small copy beside it for grids and photo rows. A photo is kept as it came, except that
+/// one with a background becomes a JPEG when that's smaller.
 /// The ones a sparkle has replaced are in a folder of their own, with "Originals/" in their names.
 struct ImageFiles: Sendable {
     static let shared = ImageFiles(folder: Storage.folder.appending(path: "Images", directoryHint: .isDirectory))
@@ -33,10 +34,14 @@ struct ImageFiles: Sendable {
               let ending = type.preferredFilenameExtension,
               let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = info[kCGImagePropertyPixelWidth] as? Int, let height = info[kCGImagePropertyPixelHeight] as? Int,
-              min(width, height) >= minimumSide, width <= 20_000, height <= 20_000, width * height <= 100_000_000,
-              let copy = Self.scaled(source, to: Self.smallSide) else { return nil }
+              min(width, height) >= minimumSide, width <= 20_000, height <= 20_000, width * height <= 100_000_000 else { return nil }
+        // A photo that's put back keeps its name, and so its kind.
+        let jpeg = known == nil && type != .jpeg ? Self.jpeg(of: source, width: width, height: height) : nil
+        let isSmaller = jpeg.map { $0.count < data.count } ?? false
+        let saved = isSmaller ? jpeg! : data
+        guard let copy = Self.scaled(isSmaller ? CGImageSourceCreateWithData(saved as CFData, nil) ?? source : source, to: Self.smallSide) else { return nil }
 
-        let name = known ?? "\(UUID().uuidString).\(ending)"
+        let name = known ?? "\(UUID().uuidString).\(isSmaller ? "jpeg" : ending)"
         try FileManager.default.createDirectory(at: folder.appending(path: "Small"), withIntermediateDirectories: true)
         // The small copy keeps the same name whatever its format. Readers go by its contents.
         let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(copy.alphaInfo)
@@ -46,12 +51,33 @@ struct ImageFiles: Sendable {
         CGImageDestinationAddImage(destination, copy, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
         do {
-            try data.write(to: original(name), options: .atomic)
+            try saved.write(to: original(name), options: .atomic)
         } catch {
             delete(name)
             throw error
         }
         return name
+    }
+
+    /// The same picture as a JPEG, with its size, colors and orientation. Nil for one that's see-through anywhere, or that moves.
+    static func jpeg(of source: CGImageSource, width: Int, height: Int) -> Data? {
+        guard CGImageSourceGetCount(source) == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              isOpaque(image, width: width, height: height) else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImageFromSource(destination, source, 0, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// Many photos could be see-through and aren't, so every pixel is looked at.
+    private static func isOpaque(_ image: CGImage, width: Int, height: Int) -> Bool {
+        if [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) { return true }
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+        context.setBlendMode(.copy)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let pixels = context.data else { return false }
+        return UnsafeRawBufferPointer(start: pixels, count: context.bytesPerRow * height).allSatisfy { $0 == 255 }
     }
 
     /// Where a photo goes when its background is removed, beside the photos and apart from them.
