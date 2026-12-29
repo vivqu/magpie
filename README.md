@@ -1,45 +1,86 @@
 # Magpie
 
-A personal Mac app for collecting things I might want to buy: clothes, jewelry and things for the home. It's a place to browse my own collection, and it doesn't recommend anything.
+Magpie is a Mac app for collecting things that catch your eye: clothes, jewelry, things for the home. Paste a link from a shop, and it saves the item with its photos, price and your notes. Then you can browse everything you've gathered in one place, instead of across tabs, bookmarks and lists.
 
-Maggie is the agent inside the app. Maggie reads shop pages, fills in and tags new items, and suggests which ones are related.
+It's named after the bird known in folklore for collecting shiny things. Maggie, the AI agent inside it, reads the shop pages and fills in the details.
 
-## Status
+Everything is stored on your Mac. There's no server and no account.
 
-The first version is built, apart from generating images. All seven milestones are in [PLAN.md](PLAN.md), with what's left.
+## Design philosophy
 
-## Opening it
+- **Collecting comes before buying.** Magpie is a collection of things you like, and buying them is optional. There are no reminders, expiry dates or prompts to purchase.
+- **Let the objects shine.** The objects supply the color and character. The interface is paper, thin ink lines and type, and stays quiet so they are what you notice.
+- **Let AI organize, keep the taste.** AI keeps the collection in order, and you can correct anything it gets wrong. What goes in is always your decision, so the app doesn't rank, score or recommend.
 
-Open `Magpie.xcodeproj` in Xcode and press Cmd+R. Items and photos are stored in `~/Library/Application Support/Magpie`. The catalog is imported the first time only.
+The full version is in [DESIGN.md](DESIGN.md).
 
-To try things without touching the real collection, start the app with `-CollectionFolder <an empty folder>`.
+## Build and run it
 
-`-HoldLoading YES` keeps the loading screen up.
+You need:
 
-Photos aren't in this repo. To move to a new Mac, make a backup in Settings and restore it there. Without one, Download missing photos gets back the photos that came from shops.
+- A Mac with macOS 26 or later
+- [Xcode](https://developer.apple.com/xcode/) 26.3 or later, which is free. Open it once after installing, so it can finish setting up
+
+You don't need a paid Apple developer account.
+
+### Get the code
+
+```
+git clone https://github.com/vivqu/magpie.git
+cd magpie
+```
+
+While the repo is private, you need an invitation first.
+
+### With Xcode
+
+1. Open `Magpie.xcodeproj`.
+2. Click the blue Magpie project at the top of the sidebar, then the **Magpie** target, then **Signing & Capabilities**.
+3. Set **Team** to **None** and **Signing Certificate** to **Sign to Run Locally**. The project is set to its owner's Apple team, which only works on their Mac.
+4. Press Cmd+R.
+
+### With Terminal
+
+This does the same without changing the project:
+
+```
+xcodebuild -project Magpie.xcodeproj -scheme Magpie -derivedDataPath build CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+open build/Build/Products/Debug/Magpie.app
+```
+
+### Keep it
+
+The built app is in the project's `build` folder if you used Terminal. Copy `Magpie.app` to Applications to open it like any other app.
+
+To update, run `git pull`, build again and replace the copy. Your collection is stored separately, so it stays.
+
+## Next
+
+Magpie starts empty. [GETTING_STARTED.md](GETTING_STARTED.md) explains how to add a Claude key, import a list you already have and move a collection to another Mac.
+
+## What it does
+
+- **Explore:** a wall of images from the collection.
+- **All:** every item in a grid, filtered by category, price and where to buy it.
+- **Item page:** photos, price, notes, who recommended it, and related items.
+- **Add:** paste a link, check the details, save.
+- **Prices in dollars:** other currencies are converted at that day's rate, and the original price is kept.
+- **CSV file:** export the whole collection as one table, or import one. An import only adds items, and never changes one that's there.
+- **Backup:** a folder with the collection and every photo, made and restored from Settings.
+
+## Working on the code
+
+Cmd+U runs the app's tests. The page reading, price and CSV tests run without the app: `cd MagpieCore && swift test`.
+
+To try things without touching your real collection, start the app with `-CollectionFolder <an empty folder>`. `-HoldLoading YES` keeps the loading screen up.
 
 Two things are built and switched off. They come on with these commands, and go off with `NO`:
 
 - Maggie checking each new item for related ones: `defaults write com.vivqu.Magpie LinksNewItems -bool YES`
 - Removing the background from new photos: `defaults write com.vivqu.Magpie CutsOutNewPhotos -bool YES`
 
-Cmd+U runs the app's tests. The page reading, price and CSV tests run without the app: `cd MagpieCore && swift test`.
+More to read:
 
-## What the first version does
-
-- **Explore:** a wall of images from the collection.
-- **All:** every item in a grid, filtered by category, price and where to buy it.
-- **Item page:** photos, price, notes, who recommended it, and related items.
-- **Add:** paste a link, check the details, save.
-- **Prices in dollars:** pounds and euros are converted at that day's rate, and the original price is kept.
-- **CSV file:** export the whole collection as one table, or import one. An import only adds items, and never changes one that's there.
-- **Backup:** a folder with the collection and every photo, made and restored from Settings.
-
-Everything is stored on this Mac. There's no server and no account.
-
-## Documents
-
-- [PLAN.md](PLAN.md): how it gets built, in seven milestones.
-- [LINK-TEST.md](LINK-TEST.md): what the 103 shop links gave when read automatically.
+- [PLAN.md](PLAN.md): how it was built, in seven milestones, and what's left.
 - [DESIGN.md](DESIGN.md): colors, type, components and UX principles. Follow it for anything on screen.
-- [Mocks](https://claude.ai/artifact/UcN3q9wGMeXjW8d6E1YzDv#page-page-kffqic): every screen in the first version (private link).
+- `mocks/`: pictures of the screens.
