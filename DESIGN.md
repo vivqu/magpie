@@ -2,7 +2,7 @@
 
 ## Name
 
-The app is **Magpie**, after the bird known in folklore for collecting shiny things. The app does the same: it's a place to gather things that catch your eye. The name is short, plain and a little playful.
+The app is **Magpie**, named after the magpie, a bird that collects shiny things. The app does the same: it's a place to gather things that catch your eye. The name is short, plain and a little playful.
 
 The agent that powers it is **Maggie**, a nickname for Magpie. Use Maggie for the work AI does in the app, and Magpie for the app itself.
 
