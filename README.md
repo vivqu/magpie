@@ -1,5 +1,7 @@
 # Magpie
 
+![Magpie's Explore screen, a wall of saved things: a toy lamb, orange tape, gold hairpins, a scarf and clothes](images/magpie.jpg)
+
 Magpie is a Mac app for collecting things that catch your eye: clothes, jewelry, things for the home. Paste a link from a shop, and it saves the item with its photos, price and your notes. Then you can browse everything you've gathered in one place, instead of across tabs, bookmarks and lists.
 
 It's named after the magpie, the bird that collects shiny things. Maggie is both the magpie you see in the app and the AI agent that reads shop pages and fills in the details.

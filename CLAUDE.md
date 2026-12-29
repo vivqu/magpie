@@ -18,6 +18,6 @@ A native Mac app for one person, Vivian. Read PLAN.md before starting work, and 
 - DESIGN.md states current principles only. Don't add history, drafts or open questions to it.
 
 ## Data
-- Vivian's own list is in `local/`, which git ignores. Never commit it, bundle it with the app or copy items from it into code, tests or docs.
+- Vivian's own list is in `local/`, which git ignores. Never commit it, bundle it with the app or copy items from it into code, tests or docs. The one exception is `images/magpie.jpg`, the picture Vivian chose for the top of the README.
 - The app starts empty. People add links or import a CSV, see GETTING_STARTED.md. An import never changes an item that's already there.
 - Tests use the made-up items in `MagpieTests/sample-collection.csv`. `example.csv` is the file people copy for their own list.
