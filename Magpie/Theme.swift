@@ -33,6 +33,8 @@ enum Theme {
         static let control = Font.system(size: 14)
         static let controlSelected = Font.system(size: 14, weight: .semibold)
         static let caption = Font.system(size: 13)
+        /// Words to copy for Claude.
+        static let prompt = Font.system(size: 12, design: .monospaced)
         static let tag = Font.system(size: 11, weight: .semibold)
         static let plusIcon = Font.system(size: 18)
         static let backIcon = Font.system(size: 16, weight: .medium)
@@ -111,6 +113,16 @@ enum Theme {
         static let loadingBird: CGFloat = 118
         /// The magpie over an empty spot, when a search finds nothing.
         static let searchBird: CGFloat = 61
+        /// The magpie on the screens of an empty collection.
+        static let emptyBird: CGFloat = 72
+        /// The part about bringing in a list, and what an import found.
+        static let importColumn: CGFloat = 560
+        static let smallButton: CGFloat = 36
+        static let copyButton: CGFloat = 32
+        static let promptLeading: CGFloat = 2
+        /// The rows of a file that can't be read: about four and a half, and the column with their numbers.
+        static let badRows: CGFloat = 178
+        static let rowNumber: CGFloat = 72
         /// Room for the Settings window's title bar and a little space around it.
         static let settingsTitleBar: CGFloat = 60
         static let settingsWidth: CGFloat = 660

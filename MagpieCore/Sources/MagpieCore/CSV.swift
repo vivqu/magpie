@@ -3,9 +3,11 @@ import Foundation
 /// Reads comma-separated text: quoted fields, doubled quotes, and line breaks inside quotes.
 public enum CSV {
     public struct Record: Equatable, Sendable {
-        /// The line in the file where this record starts, counting from 1.
-        public let line: Int
+        /// The row a spreadsheet shows it on, counting from 1. Blank lines count, and line breaks inside quotes don't.
+        public let row: Int
         public let fields: [String]
+        /// True when a quotation mark is never closed, so everything after it ended up in this record.
+        public var isUnclosed = false
     }
 
     /// One line for each row. A field is quoted when it has to be.
@@ -23,17 +25,17 @@ public enum CSV {
         var fields: [String] = []
         var field = ""
         var inQuotes = false
-        var line = 1
-        var startLine = 1
+        var row = 1
 
         func endRecord() {
             fields.append(field)
             field = ""
             // A blank line isn't a record.
             if fields != [""] {
-                records.append(Record(line: startLine, fields: fields))
+                records.append(Record(row: row, fields: fields, isUnclosed: inQuotes))
             }
             fields = []
+            row += 1
         }
 
         // Swift treats "\r\n" as one character, so normalize line endings first.
@@ -45,8 +47,6 @@ public enum CSV {
         var index = 0
         while index < characters.count {
             let character = characters[index]
-            if character == "\n" { line += 1 }
-
             if inQuotes {
                 if character == "\"" {
                     if index + 1 < characters.count, characters[index + 1] == "\"" {
@@ -64,15 +64,13 @@ public enum CSV {
                 case ",":
                     fields.append(field)
                     field = ""
-                case "\n":
-                    endRecord()
-                    startLine = line
+                case "\n": endRecord()
                 default: field.append(character)
                 }
             }
             index += 1
         }
-        if !field.isEmpty || !fields.isEmpty { endRecord() }
+        if !field.isEmpty || !fields.isEmpty || inQuotes { endRecord() }
         return records
     }
 }

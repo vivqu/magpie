@@ -41,15 +41,18 @@ struct AllScreen: View {
     private let search: Binding<String>?
     private let searchFocus: Int
     private let closeSearch: () -> Void
+    /// Opens the add page.
+    private let add: () -> Void
     private let open: (Item) -> Void
 
     init(filter: ItemFilter = ItemFilter(), isShowing: Bool = true, clears: Int = 0, search: Binding<String>? = nil,
-         searchFocus: Int = 0, closeSearch: @escaping () -> Void = {}, open: @escaping (Item) -> Void = { _ in }) {
+         searchFocus: Int = 0, closeSearch: @escaping () -> Void = {}, add: @escaping () -> Void = {}, open: @escaping (Item) -> Void = { _ in }) {
         self.isShowing = isShowing
         self.clears = clears
         self.search = search
         self.searchFocus = searchFocus
         self.closeSearch = closeSearch
+        self.add = add
         self.open = open
         _filter = State(initialValue: filter)
     }
@@ -65,33 +68,44 @@ struct AllScreen: View {
                 SearchBar(text: search, count: results?.count ?? shown.count, isShowing: isShowing, focus: searchFocus, close: closeSearch)
             } else if isShowing {
                 FilterBar(filter: $filter, categories: Set(items.map(\.category)).subtracting([""]).sorted())
+                    .disabled(items.isEmpty)
             } else {
                 Color.clear.frame(height: Theme.Size.filterBar)
             }
-            ZStack {
-                Group {
-                    if shown.isEmpty {
-                        PlaceholderScreen(text: items.isEmpty ? "Nothing here yet" : "Nothing matches these filters")
-                    } else {
-                        ItemGrid(items: shown, isShowing: isShowing && results == nil, open: open)
-                            // A new set of results starts from the top.
-                            .id(filter)
-                            .id(clears)
-                    }
-                }
-                .opacity(results == nil ? 1 : 0)
-                .allowsHitTesting(results == nil)
-                .accessibilityHidden(results != nil)
-                if let results {
-                    if results.isEmpty {
-                        NothingFound(isShowing: isShowing)
-                    } else {
-                        ItemGrid(items: results.map(\.item), notes: notes(results), isShowing: isShowing, top: text, open: open)
-                    }
-                }
+            if items.isEmpty {
+                NothingCollected(text: search == nil ? "Everything you save shows up here, with filters for category, price and where to buy it."
+                    : "There is nothing to search until you save something.", isShowing: isShowing, add: search == nil ? add : nil)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                list(shown: shown, results: results, text: text)
             }
         }
         .onChange(of: clears) { filter = filter.cleared }
+    }
+
+    private func list(shown: [Item], results: [CollectionSearch.Result]?, text: String) -> some View {
+        ZStack {
+            Group {
+                if shown.isEmpty {
+                    PlaceholderScreen(text: "Nothing matches these filters")
+                } else {
+                    ItemGrid(items: shown, isShowing: isShowing && results == nil, open: open)
+                        // A new set of results starts from the top.
+                        .id(filter)
+                        .id(clears)
+                }
+            }
+            .opacity(results == nil ? 1 : 0)
+            .allowsHitTesting(results == nil)
+            .accessibilityHidden(results != nil)
+            if let results {
+                if results.isEmpty {
+                    NothingFound(isShowing: isShowing)
+                } else {
+                    ItemGrid(items: results.map(\.item), notes: notes(results), isShowing: isShowing, top: text, open: open)
+                }
+            }
+        }
     }
 
     private func notes(_ results: [CollectionSearch.Result]) -> [PersistentIdentifier: AttributedString] {
@@ -152,6 +166,7 @@ private struct FilterMenu<Selection: Hashable, Options: View, More: View>: View 
     @Binding var selection: Selection
     @ViewBuilder let options: Options
     @ViewBuilder var more: More
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Menu {
@@ -163,7 +178,7 @@ private struct FilterMenu<Selection: Hashable, Options: View, More: View>: View 
             HStack(spacing: Theme.Space.s) {
                 Text(label).foregroundStyle(Theme.Colors.inkSoft)
                 Spacer(minLength: 0)
-                Text(value).foregroundStyle(Theme.Colors.ink)
+                Text(value).foregroundStyle(isEnabled ? Theme.Colors.ink : Theme.Colors.edge)
                 Image(systemName: "chevron.down").font(Theme.Fonts.filterChevron).foregroundStyle(Theme.Colors.inkSoft)
             }
             .font(Theme.Fonts.filter)

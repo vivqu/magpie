@@ -27,6 +27,9 @@ struct MagpiePose: Equatable {
         let over = leaning(0.5, 2.7) + leaning(3.4, 5.2)
         return MagpiePose(lean: 24 * over, head: 15 * over, gaze: 0.7 * over, shut: [1.7, 3, 4.3].map { blink(time, at: $0) }.max() ?? 0)
     }
+    /// While there's nothing in the collection: it stands still and looks down.
+    static let lookingDown = MagpiePose(lean: 10, head: 26, gaze: 1)
+
     /// How it stands over the empty spot with Reduce Motion on.
     static let leaningOver = searching(at: 1.5)
 
@@ -44,6 +47,8 @@ struct PosedMagpie: View {
     let height: CGFloat
     /// Draws the dashed spot in front of it.
     var hasSpot = false
+    /// Leaning forward, its beak goes past the edge of the drawing.
+    private var width: CGFloat { hasSpot ? Self.spot.maxX + 3 : Self.picture.width + (pose.lean > 0 ? 16 : 0) }
 
     private static let picture = CGSize(width: 276, height: 244)
     private static func part(_ name: String) -> NSImage? {
@@ -88,7 +93,7 @@ struct PosedMagpie: View {
             context.fill(Path(ellipseIn: circle(8.6)), with: .color(Theme.Colors.paper))
             context.fill(Path(ellipseIn: circle(4.5).offsetBy(dx: 2.4, dy: 2.4 * pose.gaze)), with: .color(Theme.Colors.ink))
         }
-        .frame(width: (hasSpot ? Self.spot.maxX + 3 : Self.picture.width) * scale, height: height)
+        .frame(width: width * scale, height: height)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -113,6 +118,35 @@ struct LoadingMagpie: View {
         .task {
             try? await Task.sleep(for: .seconds(MagpiePose.lookedUp))
             isDone = true
+        }
+    }
+}
+
+/// On the screens of an empty collection. It only blinks, now and then.
+struct WaitingMagpie: View {
+    /// It doesn't blink while its screen is hidden.
+    var isShowing = true
+    @State private var shut = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Drawing(shut: shut).task(id: isShowing && !reduceMotion) {
+            shut = 0
+            if isShowing, !reduceMotion { await Blink.keepOn($shut) }
+        }
+    }
+
+    private struct Drawing: View, Animatable {
+        nonisolated var shut: Double
+        nonisolated var animatableData: Double {
+            get { shut }
+            set { shut = newValue }
+        }
+
+        var body: some View {
+            var pose = MagpiePose.lookingDown
+            pose.shut = shut
+            return PosedMagpie(pose: pose, height: Theme.Size.emptyBird)
         }
     }
 }

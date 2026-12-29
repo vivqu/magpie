@@ -33,20 +33,24 @@ enum CollectionFile {
         return ["http", "https"].contains(url.scheme?.lowercased()) && url.host() != nil
     }
 
-    struct Import {
+    struct Import: Equatable {
         /// Items that aren't in the collection.
         var new: [CatalogItem]
         /// How many are, and so are left alone.
         var here: Int
         /// Rows that can't be read.
-        var failures: [String]
+        var failures: [CatalogFailure]
+        var count: Int { new.count + here + failures.count }
     }
 
     static func check(_ text: String, in context: ModelContext) throws -> Import {
-        let result = Catalog.parse(text)
+        try check(Catalog.parse(text), in: context)
+    }
+
+    static func check(_ result: CatalogResult, in context: ModelContext) throws -> Import {
         let ids = Set(try context.fetch(FetchDescriptor<Item>()).compactMap(\.catalogID))
         let new = result.items.filter { !ids.contains($0.id) }
-        return Import(new: new, here: result.items.count - new.count, failures: result.failures.map(\.description))
+        return Import(new: new, here: result.items.count - new.count, failures: result.failures)
     }
 
     /// Adds the new items after the others. Items that are here already never change.

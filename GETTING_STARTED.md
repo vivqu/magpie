@@ -59,8 +59,10 @@ If Claude can't open the folder, attach this document too. These are the rules f
 ### 2. Import it
 
 1. Save or export the file as CSV. In Excel, choose **CSV UTF-8**.
-2. In Magpie, open **Settings**, find **CSV file** and click **Import…**
-3. Magpie says how many items it will add, and how many rows it can't read, with the reason for the first five. Click **Add**.
+2. In Magpie, click **Import CSV…** on the Explore screen. Once you have items, it's in **Settings** instead: find **CSV file** and click **Import…**
+3. Magpie says how many items it will add. If it can't read some rows, it lists each one with its row number and the reason. Click **Add**.
+
+If 40% or more of the rows can't be read, or the file is missing columns, nothing is added. Magpie then gives you a prompt to copy, so Claude can fix the file.
 
 To fix rows that couldn't be read, correct them in the file and import it again. Items you already have are skipped, so nothing is added twice. Magpie knows them by their `id`, so don't change those. For the same reason, a later import never changes an item. Edit it in Magpie instead.
 

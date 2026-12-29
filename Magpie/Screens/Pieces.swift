@@ -77,12 +77,16 @@ struct SolidButtonStyle: ButtonStyle {
 }
 
 struct OutlineButtonStyle: ButtonStyle {
+    /// Less than the usual height is for a button beside small text.
+    var height = Theme.Size.button
+    private var isSmall: Bool { height < Theme.Size.button }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.Fonts.body)
+            .font(isSmall ? Theme.Fonts.caption : Theme.Fonts.body)
             .foregroundStyle(Theme.Colors.ink)
-            .padding(.horizontal, Theme.Space.xl)
-            .frame(height: Theme.Size.button)
+            .padding(.horizontal, isSmall ? Theme.Space.m : Theme.Space.xl)
+            .frame(height: height)
             .border(Theme.Colors.ink, width: Theme.Size.line)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.rect)

@@ -6,7 +6,7 @@ import Testing
     @Test func quotesCommasAndLineBreaks() {
         let records = CSV.parse("a,b\r\n\"x, y\",\"say \"\"hi\"\"\"\r\n\r\n\"two\nlines\",\n\"\",z")
         #expect(records.map(\.fields) == [["a", "b"], ["x, y", "say \"hi\""], ["two\nlines", ""], ["", "z"]])
-        #expect(records.map(\.line) == [1, 2, 4, 6])
+        #expect(records.map(\.row) == [1, 2, 4, 5])
     }
 }
 
@@ -76,7 +76,7 @@ import Testing
         let result = Catalog.parse(([Self.header] + rows).joined(separator: "\n"))
         #expect(result.items.map(\.id) == ["a"])
         #expect(result.failures.map(\.id) == ["b", "c", "d", "e", "f", "a", "g"])
-        #expect(result.failures.map(\.line) == [3, 4, 5, 6, 7, 8, 9])
+        #expect(result.failures.map(\.row) == [3, 4, 5, 6, 7, 8, 9])
     }
 
     @Test func anExportReadsBackTheSame() throws {
@@ -97,9 +97,87 @@ import Testing
         #expect(CSV.parse(text).dropFirst().allSatisfy { row in row.fields.allSatisfy { !"=+-@".contains($0.first ?? " ") } })
     }
 
+    static let columns = Catalog.requiredColumns.joined(separator: ",")
+
+    /// One row of the 19 columns, with only what's given filled in.
+    static func row(_ values: [String: String]) -> String {
+        CSV.write([Catalog.requiredColumns.map { values[$0] ?? "" }]).trimmingCharacters(in: .newlines)
+    }
+
+    static func file(_ rows: [String]) -> String { ([columns] + rows).joined(separator: "\n") }
+
+    private func missing(_ text: String) -> [String]? {
+        if case .missingColumns(let names) = Catalog.read(text) { names } else { nil }
+    }
+
+    private func isNotCSV(_ file: CatalogFile) -> Bool { if case .notCSV = file { true } else { false } }
+
     @Test func missingColumnsStopTheImport() {
-        #expect(Catalog.parse("id,name\n1,x").failures.count == 1)
-        #expect(Catalog.parse("").failures.count == 1)
+        #expect(missing("id,name\n1,x")?.count == 17)
+        #expect(missing("Title,Price,Link\nMug,5,x") == Catalog.requiredColumns)
+        #expect(missing("name\nMug")?.count == 18)
+        let without = { (names: [String]) in Catalog.requiredColumns.filter { !names.contains($0) }.joined(separator: ",") + "\n" }
+        #expect(missing(without(["url"])) == ["url"])
+        #expect(missing(without(["date_added", "url", "original_currency"])) == ["original_currency", "url", "date_added"])
+        #expect(Catalog.parse("id,name\n1,x").items.isEmpty)
+    }
+
+    @Test func otherFilesArentCSV() {
+        for text in ["", "  \n", "Just a note", "<!doctype html><p>a, b", "{\"a\": 1, \"b\": 2}", "{\\rtf1\\ansi, b}", "\"never closed, a, b"] {
+            #expect(isNotCSV(Catalog.read(text)), "\(text)")
+        }
+        #expect(isNotCSV(Catalog.read(Data([0x50, 0x4B, 3, 4, 0, 0, 44, 10]))))
+        #expect(isNotCSV(Catalog.read(Data([0xFF, 0xFE, 0x69, 0x00]))))
+        // A byte order mark, which Excel writes, is fine.
+        if case .rows(let result) = Catalog.read(Data([0xEF, 0xBB, 0xBF]) + Data(Self.file([Self.row(["id": "a", "name": "Mug"])]).utf8)) {
+            #expect(result.items.map(\.name) == ["Mug"])
+        } else { Issue.record("not read") }
+    }
+
+    @Test func fortyPercentIsTooMany() {
+        func result(good: Int, bad: Int) -> CatalogResult {
+            Catalog.parse(Self.file((0..<good).map { Self.row(["id": "g\($0)", "name": "Mug"]) } + (0..<bad).map { Self.row(["id": "b\($0)"]) }))
+        }
+        #expect(result(good: 3, bad: 2).hasManyFailures)
+        #expect(result(good: 60, bad: 40).hasManyFailures)
+        #expect(!result(good: 61, bad: 39).hasManyFailures)
+        #expect(!result(good: 36, bad: 8).hasManyFailures)
+        #expect(result(good: 17, bad: 27).hasManyFailures && result(good: 0, bad: 1).hasManyFailures)
+        #expect(!result(good: 1, bad: 0).hasManyFailures && !result(good: 0, bad: 0).hasManyFailures)
+    }
+
+    /// As a spreadsheet counts them: the column names are row 1, blank rows count, and a note with line breaks is one row.
+    @Test func rowNumbersMatchASpreadsheet() {
+        let empty = String(repeating: ",", count: 18)
+        let result = Catalog.parse(Self.file([Self.row(["id": "a", "name": "Mug", "notes": "Two\nor three\nlines"]), Self.row(["id": "b"]), "", empty, Self.row(["id": "c"])]))
+        #expect(result.items.count == 1)
+        #expect(result.failures.map(\.row) == [3, 6])
+    }
+
+    @Test func reasonsArePlain() {
+        func reason(_ values: [String: String]) -> String? {
+            Catalog.parse(Self.file([Self.row(["id": "a", "name": "Mug"].merging(values) { $1 })])).failures.first?.reason
+        }
+        #expect(reason([:]) == nil)
+        #expect(reason(["name": ""]) == "It has no name.")
+        #expect(reason(["id": ""]) == "It has no id.")
+        for column in ["price_usd", "original_price"] {
+            #expect(reason([column: "$1,299"]) == "The price “$1,299” has to be a plain number, such as 1299.00.")
+        }
+        #expect(reason(["original_price": "about 80"]) == "The price “about 80” has to be a plain number, such as 80.00.")
+        #expect(reason(["original_price": "80-100"]) == "The price “80-100” has to be a plain number, such as 80.00.")
+        #expect(reason(["original_price": "ten"]) == "The price “ten” has to be a plain number, such as 1299.00.")
+        #expect(reason(["original_price": "12"]) == "The price has no currency, such as USD.")
+        #expect(reason(["price_usd": "12", "original_price": "12"]) == "The price has no currency, such as USD.")
+        #expect(reason(["original_price": "12", "original_currency": "euros"]) == "The currency “euros” has to be a three-letter code, such as USD.")
+        #expect(reason(["original_price": "12", "original_currency": "USD"]) == "A price in dollars has to be in price_usd too.")
+        #expect(reason(["original_price": "12", "original_currency": "GBP"]) == nil)
+        #expect(reason(["url": "example"]) == "The link in url has to be a web address, such as https://example.com.")
+        #expect(reason(["date_added": "15/1/2027"]) == "The date “15/1/2027” has to look like 2027-01-15.")
+        #expect(reason(["where_to_buy": "Mars"]) == "“Mars” isn’t one of the choices for where_to_buy.")
+        #expect(reason(["original_price": String(repeating: "x", count: 500)])!.count < 120)
+        #expect(Catalog.parse(Self.file(["a,,Mug"])).failures.map(\.reason) == ["It has 3 columns instead of 19."])
+        #expect(Catalog.parse(Self.file([Self.row(["id": "a", "name": "Mug"]) + ",\"x"])).failures.first?.reason.contains("never closed") == true)
     }
 }
 

@@ -128,6 +128,8 @@ struct ExploreScreen: View {
     /// False while another screen is in front. The wall keeps its place, and VoiceOver skips it.
     var isShowing = true
     let open: (Item) -> Void
+    /// Opens the add page.
+    var add: () -> Void = {}
     /// Told how much of the first view has loaded, from 0 to 1.
     var progress: (Double) -> Void = { _ in }
 
@@ -135,6 +137,8 @@ struct ExploreScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// In the wall's order.
     @State private var tiles: [WallTile]?
+    /// True when there are no items at all, with or without photos.
+    @State private var isCollectionEmpty = false
     @State private var seed = ExploreOrder.seed()
     @State private var pulling = PullState()
     @State private var isShuffling = false
@@ -148,7 +152,9 @@ struct ExploreScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if tiles?.isEmpty == true {
+            if isCollectionEmpty {
+                EmptyExplore(isShowing: isShowing, add: add)
+            } else if tiles?.isEmpty == true {
                 PlaceholderScreen(text: "Nothing here yet")
             } else {
                 ScrollView {
@@ -200,6 +206,7 @@ struct ExploreScreen: View {
     private func load(size: CGSize) async {
         let found = await WallTile.all(in: context.container)
         guard !Task.isCancelled else { return }
+        isCollectionEmpty = (try? context.fetchCount(FetchDescriptor<Item>())) == 0
         let sorted = ExploreOrder.sorted(found, seed: seed, position: \.position)
         guard sorted != tiles else { return progress(1) }
         let new = WallLayout(photos: sorted.map(\.photo), width: size.width)

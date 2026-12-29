@@ -36,29 +36,20 @@ private struct FileRow<Buttons: View>: View {
 
 struct CSVRow: View {
     @Environment(\.modelContext) private var context
-    @State private var status = ""
-    @State private var found: CollectionFile.Import?
+    @State private var list = ListImport()
+    /// The question waits until the sheet is gone.
+    @State private var isSheetUp = false
 
     var body: some View {
-        FileRow(label: "CSV file", status: status,
+        FileRow(label: "CSV file", status: list.status,
                 note: "One table with every item, its price, notes, photo links and related items. Importing only adds items you don’t have, and never changes one you do.") {
             Button("Export…", action: export).quiet()
-            Button("Import…", action: choose).quiet()
+            Button("Import…") { list.choose(context) }.quiet()
         }
-        .confirmationDialog(question, isPresented: Binding { found != nil } set: { if !$0 { found = nil } }, presenting: found) { found in
-            Button("Add") { add(found) }
-        } message: { found in
-            Text(details(found))
+        .sheet(isPresented: Binding { list.issue != nil } set: { if !$0 { list.issue = nil } }, onDismiss: { isSheetUp = false }) {
+            if let issue = list.issue { IssueSheet(issue: issue, list: list).onAppear { isSheetUp = true } }
         }
-    }
-
-    private var question: String { "Add \(count(found?.new.count ?? 0, "item")) to your collection?" }
-
-    private func details(_ found: CollectionFile.Import) -> String {
-        var lines: [String] = []
-        if found.here > 0 { lines.append("\(count(found.here, "item")) you already have won’t change.") }
-        if !found.failures.isEmpty { lines.append("\(count(found.failures.count, "row")) can’t be read:\n" + found.failures.prefix(5).joined(separator: "\n")) }
-        return lines.joined(separator: "\n\n")
+        .asksBeforeAdding(list, waits: isSheetUp)
     }
 
     private func export() {
@@ -68,36 +59,9 @@ struct CSVRow: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try Data(CollectionFile.text(in: context).utf8).write(to: url, options: .atomic)
-            status = "Saved \(url.lastPathComponent)."
+            list.status = "Saved \(url.lastPathComponent)."
         } catch {
-            status = "Couldn’t save the file. \(error.localizedDescription)"
-        }
-    }
-
-    private func choose() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.commaSeparatedText]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let result = try CollectionFile.check(String(contentsOf: url, encoding: .utf8), in: context)
-            if result.new.isEmpty {
-                status = result.failures.first.map { "Nothing to add. \($0)" } ?? "You already have every item in that file."
-            } else {
-                status = ""
-                found = result
-            }
-        } catch {
-            status = "Couldn’t read the file. \(error.localizedDescription)"
-        }
-    }
-
-    private func add(_ found: CollectionFile.Import) {
-        do {
-            try CollectionFile.add(found.new, to: context)
-            status = "Added \(count(found.new.count, "item")). To get their photos, use Download missing photos."
-            MissingPhotos.shared.check(context)
-        } catch {
-            status = "Nothing was added. \(error.localizedDescription)"
+            list.status = "Couldn’t save the file. \(error.localizedDescription)"
         }
     }
 }
@@ -184,7 +148,7 @@ struct BackupRow: View {
     }
 }
 
-private func count(_ number: Int, _ thing: String) -> String { "\(number) \(thing)\(number == 1 ? "" : "s")" }
+func count(_ number: Int, _ thing: String) -> String { "\(number) \(thing)\(number == 1 ? "" : "s")" }
 
 enum Relaunch {
     /// Opens Magpie again once this one has closed, so two never have the same collection open.

@@ -270,7 +270,10 @@ enum MatchList {
 
     /// Where the scroll bar sits, or nil when everything fits.
     static func bar(count: Int, offset: CGFloat) -> (start: CGFloat, length: CGFloat)? {
-        let content = CGFloat(count) * row
+        bar(content: CGFloat(count) * row, height: height, offset: offset)
+    }
+
+    static func bar(content: CGFloat, height: CGFloat, offset: CGFloat) -> (start: CGFloat, length: CGFloat)? {
         guard content > height else { return nil }
         let edge = Theme.Size.outline, track = height - 2 * edge
         let length = max(track * height / content, row / 2)

@@ -11,6 +11,21 @@ enum Blink {
     static func next(using random: inout some RandomNumberGenerator) -> (wait: Double, times: Int) {
         (.random(in: 3...7, using: &random), Int.random(in: 0..<4, using: &random) == 0 ? 2 : 1)
     }
+
+    /// Blinks until the task is cancelled. `shut` goes from 0 to 1 and back.
+    @MainActor static func keepOn(_ shut: Binding<Double>) async {
+        var random = SystemRandomNumberGenerator()
+        while !Task.isCancelled {
+            let next = next(using: &random)
+            guard (try? await Task.sleep(for: .seconds(next.wait))) != nil else { return }
+            for _ in 0..<next.times {
+                withAnimation(.easeOut(duration: time / 3)) { shut.wrappedValue = 1 }
+                try? await Task.sleep(for: .seconds(time * 2 / 3))
+                withAnimation(.easeIn(duration: time / 3)) { shut.wrappedValue = 0 }
+                try? await Task.sleep(for: .seconds(time / 3 + gap))
+            }
+        }
+    }
 }
 
 /// Blinks over an eye in a drawing, which is left as it is. Nothing is drawn in between.
@@ -28,17 +43,7 @@ struct BlinkingEye: View {
             .task(id: isOn && !reduceMotion) {
                 shut = 0
                 guard isOn, !reduceMotion else { return }
-                var random = SystemRandomNumberGenerator()
-                while !Task.isCancelled {
-                    let next = Blink.next(using: &random)
-                    guard (try? await Task.sleep(for: .seconds(next.wait))) != nil else { return }
-                    for _ in 0..<next.times {
-                        withAnimation(.easeOut(duration: Blink.time / 3)) { shut = 1 }
-                        try? await Task.sleep(for: .seconds(Blink.time * 2 / 3))
-                        withAnimation(.easeIn(duration: Blink.time / 3)) { shut = 0 }
-                        try? await Task.sleep(for: .seconds(Blink.time / 3 + Blink.gap))
-                    }
-                }
+                await Blink.keepOn($shut)
             }
     }
 

@@ -86,9 +86,9 @@ struct MainWindow: View {
     private var screens: some View {
         ZStack {
             // Stays in place under an open item, so going back keeps the filters and the scroll position.
-            ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, progress: progress).showing(isExploreShowing)
+            ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, add: { go(to: .add) }, progress: progress).showing(isExploreShowing)
             if hasOpenedAll {
-                AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears, search: isSearching ? $searchText : nil, searchFocus: searchFocus, closeSearch: closeSearch) {
+                AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears, search: isSearching ? $searchText : nil, searchFocus: searchFocus, closeSearch: closeSearch, add: { go(to: .add) }) {
                     openItem = $0
                 }
                 .showing(isAllShowing && draft == nil)

@@ -69,6 +69,8 @@ struct LoadingScreen: View {
     /// When a tile may start to fade in. The last one is in with more than half a second to spare.
     static func start(of tile: Int) -> Duration { time * (0.05 + 0.12 * Double(tile)) }
     @State private var photos = LoadingTiles()
+    /// Nil until the list has been read, a moment after the screen appears.
+    @State private var entries: [LoadingPhotos.Entry]?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let heights: [[CGFloat]] = [[160, 112, 146], [118, 172, 128]]
@@ -76,18 +78,27 @@ struct LoadingScreen: View {
     var body: some View {
         ZStack {
             Theme.Colors.paper
-            ZStack(alignment: .topLeading) {
-                HStack(alignment: .top, spacing: Theme.Space.m) {
-                    column(0)
-                    column(1)
+            if entries?.isEmpty == true {
+                // Nothing to look at yet, so only the magpie, in the middle.
+                LoadingMagpie()
+            } else if entries != nil {
+                ZStack(alignment: .topLeading) {
+                    HStack(alignment: .top, spacing: Theme.Space.m) {
+                        column(0)
+                        column(1)
+                    }
+                    LoadingMagpie().offset(x: 96, y: 347)
                 }
-                LoadingMagpie().offset(x: 96, y: 347)
+                .frame(width: Theme.Size.loadingTile * 2 + Theme.Space.m, height: 442, alignment: .topLeading)
             }
-            .frame(width: Theme.Size.loadingTile * 2 + Theme.Space.m, height: 442, alignment: .topLeading)
         }
         .ignoresSafeArea()
         .onAppear(perform: appeared)
-        .task { await photos.read(await Task.detached { [list] in LoadingPhotos.saved(in: list) }.value) }
+        .task {
+            let saved = await Task.detached { [list] in LoadingPhotos.saved(in: list) }.value
+            entries = saved
+            await photos.read(saved)
+        }
         .task {
             let begin = ContinuousClock.now
             for tile in 0..<6 {
