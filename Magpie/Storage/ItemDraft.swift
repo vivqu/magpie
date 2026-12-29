@@ -67,19 +67,19 @@ final class ItemDraft {
     var categoryFile = CategoryFile()
     /// Files made for this form, uploaded or from the page. They go again unless they're saved.
     private var newFiles: Set<String> = []
-    /// The price as it was filled in, and whether Vivian gave it.
+    /// The price as it was filled in, and whether the user gave it.
     private var filledPrice: (price: PriceDetails?, isByHand: Bool) = (nil, true)
     /// Where Maggie found that the shop sells, for a brand that isn't in the collection yet.
     private var foundPlace: BuyIn?
-    /// True once Vivian has chosen where to buy it, so nothing else changes it.
+    /// True once the user has chosen where to buy it, so nothing else changes it.
     private var hasPickedPlace = false
     private var reading: Task<Void, Never>?
     private var isClosed = false
-    /// True once Vivian has added, moved or removed a photo.
+    /// True once the user has added, moved or removed a photo.
     private var hasArrangedPhotos = false
-    /// True once Vivian has moved or removed one, so the order is theirs.
+    /// True once the user has moved or removed one, so the order is theirs.
     private var hasOwnOrder = false
-    /// True when Vivian's photos came along with the link. They go after the shop's.
+    /// True when the user's photos came along with the link. They go after the shop's.
     private var ownPhotosGoLast = false
     private var undoManagers: [UndoManager] = []
     /// Photos whose background is being removed.
@@ -145,7 +145,7 @@ final class ItemDraft {
     }
 
     /// Fills in where to buy a new item, from the newest saved item of the same brand. When that has no place, or there is
-    /// none, it's what Maggie found. A place Vivian picked stays.
+    /// none, it's what Maggie found. A place the user picked stays.
     func fillPlace() {
         guard isNew, !isClosed, duplicate == nil, !hasPickedPlace else { return }
         let saved = savedPlace(of: fields.brand)
@@ -418,7 +418,7 @@ final class ItemDraft {
     // MARK: Reading a link
 
     /// Fills in the form from the shop's page, then from Maggie. Only blanks are filled, so nothing typed is lost.
-    /// `photos` are Vivian's own, added along with the link. They're always kept, after the shop's.
+    /// `photos` are the user's own, added along with the link. They're always kept, after the shop's.
     func startReading(with reader: ShopReader = .live, adding photos: [NewPhoto] = []) {
         guard isNew, reading == nil, let link = URL(string: fields.url).flatMap(WebFetcher.publicLink) else { return }
         if photos.isEmpty, let saved = savedItem(with: fields.url) { return show(saved) }
@@ -497,7 +497,7 @@ final class ItemDraft {
         }
     }
 
-    /// Keeps the photos the item needs, see PhotoChooser. An order Vivian has made in the meantime stays as it is.
+    /// Keeps the photos the item needs, see PhotoChooser. An order the user has made in the meantime stays as it is.
     private func sortPhotos(of product: ShopReader.Product, with reader: ShopReader) async {
         let shop = fields.photos.filter { !$0.isUploaded }
         let own = fields.photos.filter(\.isUploaded)
@@ -530,7 +530,7 @@ final class ItemDraft {
         return items.first { $0.url.flatMap(WebLink.sameProductKey) == key }
     }
 
-    /// Shows what's already saved, under anything Vivian has filled in here. The shop's page and Claude aren't needed for it.
+    /// Shows what's already saved, under anything the user has filled in here. The shop's page and Claude aren't needed for it.
     private func show(_ saved: Item) {
         let (notes, recommendedBy, recommendedByURL) = (fields.notes, fields.recommendedBy, fields.recommendedByURL)
         let own = fields.photos.filter(\.isUploaded)

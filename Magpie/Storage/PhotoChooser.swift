@@ -22,7 +22,7 @@ struct PhotoChooser: Sendable {
         var isMaggies = false
     }
 
-    /// `own` are photos Vivian added. They're compared here and never sent, and a shop's photo that looks the same is left out.
+    /// `own` are photos the user added. They're compared here and never sent, and a shop's photo that looks the same is left out.
     @concurrent func pick(from names: [String], own: [String] = [], of product: Maggie.Product) async -> Result {
         let images = names.map { files.load($0, small: true) }
         var result = Result(choice: Maggie.PhotoChoice(keep: Array(names.indices)))

@@ -64,7 +64,7 @@ import Testing
         #expect(try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)])).first === item)
     }
 
-    @Test func whatVivianTypesIsKept() async throws {
+    @Test func whatTheUserTypesIsKept() async throws {
         let draft = await draft(reader(), typing: {
             $0.fields.name = "My boots"
             $0.fields.details = "Mine"
@@ -92,7 +92,7 @@ import Testing
         #expect(await draft(reader()).fields.buyIn == .uk)
     }
 
-    @Test func buyInFollowsATypedBrandUntilVivianPicks() async throws {
+    @Test func buyInFollowsATypedBrandUntilTheUserPicks() async throws {
         context.insert(Item(position: -1, name: "Coat", brand: "Jo", category: "Clothes", buyIn: .china))
         try context.save()
         let draft = ItemDraft(newIn: context, files: files)
@@ -148,7 +148,7 @@ import Testing
         #expect(draft.item?.url == "https://shop.example/lamp" && draft.item?.buyIn == .china && draft.item?.orderedImages.count == 1)
     }
 
-    @Test func whatArrivesLateNeverReplacesWhatVivianDid() async throws {
+    @Test func whatArrivesLateNeverReplacesWhatTheUserDid() async throws {
         let mug = try #require(try context.fetch(FetchDescriptor<Item>()).first)
         let gate = AsyncStream<Void>.makeStream()
         let draft = ItemDraft(newIn: context, link: "https://shop.example/products/boots", files: files)

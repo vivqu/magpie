@@ -112,7 +112,7 @@ import Testing
         cancelled.discard()
         #expect(item.orderedImages.map(\.originalFile) == [first, second] && files.exists(first))
 
-        // Save deletes a shop's photo and one Vivian added.
+        // Save deletes a shop's photo and one the user added.
         let edit = ItemDraft(item, files: files)
         let mine = try #require(await edit.add([samplePNG()]))
         edit.remove(edit.fields.photos[2])

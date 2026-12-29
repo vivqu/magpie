@@ -1,6 +1,6 @@
 import Foundation
 
-/// Asks OpenAI for a photo without its background, or for a cover photo made from several. Only when Vivian clicks.
+/// Asks OpenAI for a photo without its background, or for a cover photo made from several. Only when the user clicks.
 public struct BackgroundRemover: Sendable {
     public enum Problem: Error, Equatable, Sendable {
         case noKey, keyNotAccepted, noCredit, spendingLimit, notVerified, refused, offline, noAnswer, busy, unclean, failed

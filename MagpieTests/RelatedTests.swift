@@ -42,13 +42,13 @@ import Testing
         try context.save()
         #expect(items[0].related.isEmpty && items[1].related.isEmpty)
         #expect(!items[0].suggest(items[1]) && !items[1].suggest(items[0]) && items[0].related.isEmpty)
-        // Vivian can, and then it's Vivian's link.
+        // The user can, and then it's the user's link.
         items[1].relate(to: items[0])
         #expect(items[0].related.map(\.name) == ["Silk wrap dress"])
         #expect(try links().map(\.madeByMaggie) == [false])
     }
 
-    @Test func aLinkMadeByHandStaysVivians() throws {
+    @Test func aLinkMadeByHandStaysTheUsers() throws {
         items[0].relate(to: items[1])
         #expect(!items[0].suggest(items[1]))
         #expect(try links().map(\.madeByMaggie) == [false])
@@ -81,7 +81,7 @@ import Testing
         items[3].unrelate(from: item)
         #expect(item.suggest(items[1]))
         item.unrelate(from: items[1])
-        // The new one comes first, so the others are asked about in their own order. One was removed by Vivian.
+        // The new one comes first, so the others are asked about in their own order. One was removed by the user.
         await RelatedFinder.run(for: item, in: context) { asked, others in
             #expect(asked.name == "Tights" && others.map(\.name) == ["Boots", "Silk wrap dress", "Plain dress", "Plain hoops"])
             return [1, 0, 7]

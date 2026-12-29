@@ -16,7 +16,7 @@ extension UsageLog where Usage == ImageUsage {
 
 enum MaggieSettings {
     static let sendsPagesKey = "SendShopPagesToClaude"
-    /// On until Vivian switches it off.
+    /// On until the user switches it off.
     static var sendsPages: Bool { UserDefaults.standard.object(forKey: sendsPagesKey) as? Bool ?? true }
 }
 

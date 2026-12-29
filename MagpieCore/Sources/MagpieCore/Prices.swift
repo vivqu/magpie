@@ -42,7 +42,7 @@ public enum Prices {
         return amount.formatted(isWhole ? style.precision(.fractionLength(0)) : style)
     }
 
-    /// What Vivian typed into the price field, such as "1,299" or "£33.50". Nil when it isn't an amount.
+    /// What the user typed into the price field, such as "1,299" or "£33.50". Nil when it isn't an amount.
     public static func typed(_ text: String) -> Decimal? {
         guard text.contains(where: \.isNumber), !text.contains(where: \.isLetter), !text.contains("-") else { return nil }
         return ProductPage.amount(text)

@@ -89,7 +89,7 @@ import MagpieCore
     }
 }
 
-/// The words Vivian typed. Singulars and plurals count as the same, and so do small slips, but only in a word that's nowhere as typed.
+/// The words the user typed. Singulars and plurals count as the same, and so do small slips, but only in a word that's nowhere as typed.
 @MainActor struct TypedSearch {
     let words: [SearchWord]
     /// For a word that's nowhere as typed, the words it could be.

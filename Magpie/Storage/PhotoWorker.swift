@@ -3,7 +3,7 @@ import Foundation
 import SwiftData
 
 /// Looks at each new photo once, after it's saved, and keeps what Explore needs to know.
-/// It can also remove a plain background from an item's main photo. That's off, because Vivian cleans up the photos.
+/// It can also remove a plain background from an item's main photo. That's off, because photos are cleaned up by hand.
 /// It works out what's left each time it runs, so it can be stopped at any time.
 @MainActor
 final class PhotoWorker {
@@ -51,7 +51,7 @@ final class PhotoWorker {
             let (file, showsOriginal) = (photo.originalFile, photo.showsOriginal)
             guard let result = await Self.look(at: file, cutout: isLost ? nil : photo.cutoutFile, showsOriginal: showsOriginal, cut: cuts ? cut : nil, in: files)
             else { continue }
-            // Vivian may have changed the item in the meantime.
+            // The user may have changed the item in the meantime.
             let isMissing = photo.isDeleted || photo.modelContext == nil || photo.originalFile != file
             if isMissing || cuts && !canCut(photo) {
                 if result.cutout != nil, isMissing || result.cutout != photo.cutoutFile { result.cutout.map(files.delete) }

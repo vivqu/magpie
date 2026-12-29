@@ -17,7 +17,7 @@ public struct ShopReader: Sendable {
     public var page: @Sendable (URL) async -> WebFetcher.Page
     public var image: @Sendable (URL) async -> Data?
     public var rate: @Sendable (String) async -> ExchangeRate?
-    /// Nil when Vivian has switched off sending pages to Claude.
+    /// Nil when the user has switched off sending pages to Claude.
     public var ask: @Sendable (Maggie.Page) async -> Result<Maggie.Answer, Maggie.Problem>?
     /// Picks which photos to keep. Nil when sending things to Claude is switched off.
     public var choose: Choose
@@ -53,7 +53,7 @@ public struct ShopReader: Sendable {
         product.html = page.html
         product.isForeign = PageText.isForeign(page.html)
         product.details = ProductPage.read(html: page.html, url: product.link)
-        // A price in an unnamed currency can't be trusted, so it's left for Vivian.
+        // A price in an unnamed currency can't be trusted, so it's left for the user.
         if let amount = product.details.price, let currency = product.details.currency {
             product.price = PriceDetails(originalAmount: amount, originalCurrency: currency, usd: currency == "USD" ? amount : nil)
             if currency != "USD" { product.price = product.price?.converted(at: await rate(currency)) }

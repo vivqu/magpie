@@ -13,7 +13,7 @@ enum USACheck {
         var dollars: Decimal
     }
 
-    /// Vivian wants a warning before building and testing passes $10 in all.
+    /// Set to warn before building and testing passes $10 in all.
     static let budget: Decimal = 9
     private static let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
     static var results: String? { arguments["CheckUSA"] as? String }

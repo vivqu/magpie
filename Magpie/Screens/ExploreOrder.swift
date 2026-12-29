@@ -1,6 +1,6 @@
 import Foundation
 
-/// The order of the wall. It's shuffled only when Vivian pulls Explore down, and stays the same in between, also after
+/// The order of the wall. It's shuffled only when the user pulls Explore down, and stays the same in between, also after
 /// quitting. An item that's added or deleted leaves the others in their order.
 nonisolated enum ExploreOrder {
     private static let key = "ExploreSeed"

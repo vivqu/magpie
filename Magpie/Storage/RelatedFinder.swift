@@ -5,7 +5,7 @@ import SwiftData
 /// Has Maggie check a newly saved item against the collection. It runs after the save, and a failure is silent.
 @MainActor
 enum RelatedFinder {
-    /// Off until Vivian has looked over the links Maggie made. `defaults write com.vivqu.Magpie LinksNewItems -bool YES` switches it on.
+    /// Off until the links Maggie made have been looked over. `defaults write com.vivqu.Magpie LinksNewItems -bool YES` switches it on.
     static let isOnKey = "LinksNewItems"
     static var isOn: Bool { UserDefaults.standard.bool(forKey: isOnKey) }
 
@@ -25,7 +25,7 @@ enum RelatedFinder {
     }
 
     static func run(for item: Item, in context: ModelContext, ask: Ask = live) async {
-        // A fetch hides links that haven't been saved yet, and one Vivian removed must always be seen.
+        // A fetch hides links that haven't been saved yet, and one the user removed must always be seen.
         if context.hasChanges { try? context.save() }
         guard item.url != nil, let all = try? context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)])) else { return }
         let others = all.filter { !$0.isSame(as: item) }

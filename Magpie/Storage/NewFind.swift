@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// What Vivian has put on the first add page: a link, photos, or both. It stays while they look at other screens, and until
+/// What the user has put on the first add page: a link, photos, or both. It stays while they look at other screens, and until
 /// the item is saved. The photos are copies in memory, so the files they came from are never touched.
 @MainActor @Observable
 final class NewFind {

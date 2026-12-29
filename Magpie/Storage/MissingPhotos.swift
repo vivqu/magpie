@@ -12,7 +12,7 @@ final class MissingPhotos {
     struct Count: Equatable {
         /// Can be downloaded again.
         var missing = 0
-        /// Vivian added these, so only a backup has them.
+        /// The user added these, so only a backup has them.
         var backupOnly = 0
     }
 

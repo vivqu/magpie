@@ -24,7 +24,7 @@ struct MainWindow: View {
     @State private var trailBeforeSearch: [Item] = []
     @State private var find = NewFind()
     @Environment(\.modelContext) private var context
-    /// Where to go once Vivian has decided about unsaved changes.
+    /// Where to go once the user has decided about unsaved changes.
     @State private var nextScreen: Screen?
 
     @State private var deleteProblem: String?

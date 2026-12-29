@@ -91,7 +91,7 @@ import Testing
         #expect(again.issue?.text == "These 7 rows in “my-list.csv” can’t be read. 36 items you already have won’t change.")
     }
 
-    /// Vivian's rule: from 40%, nothing is added.
+    /// From 40% unreadable rows, nothing is added.
     @Test func manyRowsCantBeRead() throws {
         let context = try collectionForScreen().mainContext
         let issue = try #require(try read(Self.file(good: 17, bad: 27), in: context).issue)

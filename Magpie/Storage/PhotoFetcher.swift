@@ -49,7 +49,7 @@ struct PhotoFetcher {
             let product = Maggie.Product(name: item.name, brand: item.brand, link: url)
             let choice = await PhotoChooser(files: files, choose: choose).pick(from: saved.map(\.name), of: product).choice
 
-            // Vivian may have added an image or deleted the item in the meantime.
+            // The user may have added an image or deleted the item in the meantime.
             guard needsPhotos(item) else {
                 saved.forEach { files.delete($0.name) }
                 continue

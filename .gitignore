@@ -27,9 +27,9 @@ Loading photos.json
 !MagpieCore/Tests/**
 !mocks/*.png
 !Magpie/AppIcon.icon/Assets/*.png
-# The one exception: the picture at the top of the README, which Vivian chose.
+# The one exception: the picture at the top of the README.
 !/images/
 /images/*
 !/images/magpie.jpg
-# Vivian's own list and notes about it. They stay on this Mac.
+# Your own list and notes about it. They stay on this Mac.
 local/

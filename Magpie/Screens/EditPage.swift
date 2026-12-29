@@ -329,7 +329,7 @@ struct EditPage: View {
             }
         }
         .padding(.top, Theme.Space.l)
-        // The saved name, since that's the one Vivian knows it by.
+        // The saved name, since that's the one the user knows it by.
         .confirmationDialog("Delete “\(draft.item?.name ?? "")”?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}

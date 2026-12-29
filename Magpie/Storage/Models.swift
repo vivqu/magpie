@@ -35,7 +35,7 @@ enum SchemaV6: VersionedSchema {
         var dateAdded: Date?
         /// When the item's page was last asked for photos. Nil means never, so it's only done once.
         var photosTried: Date?
-        /// True once Vivian has uploaded an image or picked which one goes first.
+        /// True once the user has uploaded an image or picked which one goes first.
         var imageChosen: Bool = false
 
         @Relationship(deleteRule: .cascade, inverse: \Price.item) var price: Price?
@@ -82,7 +82,7 @@ enum SchemaV6: VersionedSchema {
         var rateDay: String?
         /// Nil until the price has been converted.
         var usd: Decimal?
-        /// True for a price Vivian gave. Nothing but Vivian may replace it.
+        /// True for a price the user gave. Nothing but the user may replace it.
         var isEnteredByHand: Bool = false
         var item: Item?
 
@@ -109,7 +109,7 @@ enum SchemaV6: VersionedSchema {
         var sourceURL: String?
         var order: Int
         var isGenerated: Bool
-        /// True for an image Vivian uploaded, false for one from the shop's page.
+        /// True for an image the user uploaded, false for one from the shop's page.
         var isUploaded: Bool = false
         /// True for a photo Maggie left out, from when Magpie still kept those. An old backup can have some.
         var isUnused: Bool = false
@@ -122,7 +122,7 @@ enum SchemaV6: VersionedSchema {
         var nearColor: String?
         /// True once removing the background has been tried.
         var cutoutChecked: Bool = false
-        /// True when Vivian prefers the photo as it came.
+        /// True when the user prefers the photo as it came.
         var showsOriginal: Bool = false
         /// The photo as it was before the sparkle removed its background, in Images/Originals. It's never shown as a
         /// photo of the item, only put back in Edit.
@@ -134,7 +134,7 @@ enum SchemaV6: VersionedSchema {
         /// Every file that belongs to this photo.
         var allFiles: [String] { [originalFile, cutoutFile, keptFile].compactMap { $0 } }
 
-        /// The file to show: the cutout, unless there isn't one or Vivian prefers the original.
+        /// The file to show: the cutout, unless there isn't one or the user prefers the original.
         var shownFile: String { showsOriginal ? originalFile : cutoutFile ?? originalFile }
 
         init(originalFile: String, cutoutFile: String? = nil, sourceURL: String? = nil, order: Int, isGenerated: Bool = false,
@@ -153,7 +153,7 @@ enum SchemaV6: VersionedSchema {
     @Model
     final class ItemLink {
         var madeByMaggie: Bool
-        /// True once Vivian has removed it. It's kept so Maggie never suggests it again.
+        /// True once the user has removed it. It's kept so Maggie never suggests it again.
         var isRemoved: Bool = false
         var from: Item?
         var to: Item?

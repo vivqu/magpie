@@ -29,7 +29,7 @@ enum SchemaV3: VersionedSchema {
         var dateAdded: Date?
         /// When the item's page was last asked for photos. Nil means never, so it's only done once.
         var photosTried: Date?
-        /// True once Vivian has uploaded an image or picked which one goes first.
+        /// True once the user has uploaded an image or picked which one goes first.
         var imageChosen: Bool = false
 
         @Relationship(deleteRule: .cascade, inverse: \Price.item) var price: Price?
@@ -75,7 +75,7 @@ enum SchemaV3: VersionedSchema {
         var rateDay: String?
         /// Nil until the price has been converted.
         var usd: Decimal?
-        /// True for a price Vivian gave. Nothing but Vivian may replace it.
+        /// True for a price the user gave. Nothing but the user may replace it.
         var isEnteredByHand: Bool = false
         var item: Item?
 
@@ -102,7 +102,7 @@ enum SchemaV3: VersionedSchema {
         var sourceURL: String?
         var order: Int
         var isGenerated: Bool
-        /// True for an image Vivian uploaded, false for one from the shop's page.
+        /// True for an image the user uploaded, false for one from the shop's page.
         var isUploaded: Bool = false
         var item: Item?
 

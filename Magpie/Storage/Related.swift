@@ -19,7 +19,7 @@ extension Item {
 
     private func links(with other: Item) -> [ItemLink] { links.filter { $0.from?.isSame(as: other) == true || $0.to?.isSame(as: other) == true } }
 
-    /// Links two items for Vivian, also when they were linked and removed before.
+    /// Links two items for the user, also when they were linked and removed before.
     func relate(to other: Item) {
         guard !other.isSame(as: self) else { return }
         guard let link = links(with: other).first else {

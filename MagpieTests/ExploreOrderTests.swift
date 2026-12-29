@@ -12,7 +12,7 @@ import Testing
         #expect(order(items, 7) != items && order(items, 7).sorted() == items)
         #expect(order(items, 7) == order(items.reversed(), 7))
         #expect(order(items, 7) != order(items, 8))
-        // Written down, so a change to the hash that would move Vivian's wall is noticed.
+        // Written down, so a change to the hash that would move the user's wall is noticed.
         #expect(order(Array(0..<8), 42) == [5, 2, 7, 3, 4, 0, 1, 6])
     }
 

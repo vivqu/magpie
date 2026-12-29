@@ -8,7 +8,7 @@ public struct CatalogItem: Equatable, Sendable {
     public var category: String
     public var type: String
     public var price: PriceDetails?
-    /// True when Vivian gave the price.
+    /// True when the user gave the price.
     public var isPriceEnteredByHand: Bool
     public var url: String?
     /// The main photo's address first.
@@ -20,7 +20,7 @@ public struct CatalogItem: Equatable, Sendable {
     public var notes: String
     /// yyyy-MM-dd, when the file has it.
     public var dayAdded: String?
-    /// The ids of related items: the links Vivian made, the ones Maggie made, and the ones Vivian removed.
+    /// The ids of related items: the links the user made, the ones Maggie made, and the ones the user removed.
     public var related: [String] = []
     public var relatedByMaggie: [String] = []
     public var relatedRemoved: [String] = []

@@ -9,7 +9,7 @@ enum PriceConverter {
         let waiting = try context.fetch(FetchDescriptor<Price>(predicate: #Predicate { $0.usd == nil }))
         for currency in Set(waiting.map(\.originalCurrency)).sorted() where currency != "USD" {
             guard let found = await rate(currency) else { continue }
-            // Vivian may have changed or deleted some in the meantime.
+            // The user may have changed or deleted some in the meantime.
             for price in try context.fetch(FetchDescriptor<Price>(predicate: #Predicate { $0.usd == nil && $0.originalCurrency == currency })) {
                 let converted = price.details.converted(at: found)
                 price.exchangeRate = converted.exchangeRate
