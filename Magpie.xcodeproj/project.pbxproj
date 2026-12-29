@@ -4,16 +4,14 @@
 	classes = {};
 	objectVersion = 77;
 	objects = {
-		A1000000000000000000000B /* catalog.csv in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
 		A1000000000000000000000E /* MagpieCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000000D; };
 		A10000000000000000000010 = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000005; proxyType = 1; remoteGlobalIDString = A10000000000000000000001; remoteInfo = Magpie; };
 		A10000000000000000000003 /* Magpie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Magpie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000004 /* MagpieTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MagpieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1000000000000000000000A /* catalog.csv */ = {isa = PBXFileReference; lastKnownFileType = text; path = catalog.csv; sourceTree = "<group>"; };
 		A10000000000000000000013 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, ); target = A10000000000000000000001; };
 		A10000000000000000000008 /* Magpie */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A10000000000000000000013, ); path = Magpie; sourceTree = "<group>"; };
 		A10000000000000000000009 /* MagpieTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MagpieTests; sourceTree = "<group>"; };
-		A10000000000000000000006 = {isa = PBXGroup; children = (A10000000000000000000008, A10000000000000000000009, A1000000000000000000000A, A10000000000000000000007, ); sourceTree = "<group>"; };
+		A10000000000000000000006 = {isa = PBXGroup; children = (A10000000000000000000008, A10000000000000000000009, A10000000000000000000007, ); sourceTree = "<group>"; };
 		A10000000000000000000007 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000004, ); name = Products; sourceTree = "<group>"; };
 		A10000000000000000000001 /* Magpie */ = {isa = PBXNativeTarget; buildConfigurationList = A10000000000000000000029; buildPhases = (A1000000000000000000001E, A1000000000000000000001F, A10000000000000000000020, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A10000000000000000000008, ); name = Magpie; packageProductDependencies = (A1000000000000000000000D, ); productName = Magpie; productReference = A10000000000000000000003; productType = "com.apple.product-type.application"; };
 		A10000000000000000000002 /* MagpieTests */ = {isa = PBXNativeTarget; buildConfigurationList = A1000000000000000000002A; buildPhases = (A10000000000000000000021, A10000000000000000000022, A10000000000000000000023, ); buildRules = (); dependencies = (A1000000000000000000000F, ); fileSystemSynchronizedGroups = (A10000000000000000000009, ); name = MagpieTests; productName = MagpieTests; productReference = A10000000000000000000004; productType = "com.apple.product-type.bundle.unit-test"; };
@@ -23,7 +21,7 @@
 		A1000000000000000000000D /* MagpieCore */ = {isa = XCSwiftPackageProductDependency; productName = MagpieCore; };
 		A1000000000000000000001E = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A1000000000000000000001F = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000E, ); runOnlyForDeploymentPostprocessing = 0; };
-		A10000000000000000000020 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000B, ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000020 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000021 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000022 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000023 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };

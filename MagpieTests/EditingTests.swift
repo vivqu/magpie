@@ -14,9 +14,23 @@ final class TemporaryFolder {
     deinit { try? FileManager.default.removeItem(at: url) }
 }
 
-/// The catalog's items, with no trace of their photos.
+/// 104 made-up items, for tests that need a collection of a real size. Does nothing when there's one already.
+@MainActor func importSample(into context: ModelContext) throws {
+    guard try context.fetchCount(FetchDescriptor<Item>()) == 0 else { return }
+    let result = try sampleCollection()
+    #expect(result.failures.isEmpty)
+    try CollectionFile.add(result.items, to: context)
+}
+
+func sampleCollection() throws -> CatalogResult {
+    let file = try #require(Bundle(for: TemporaryFolder.self).url(forResource: "sample-collection", withExtension: "csv"))
+    return Catalog.parse(try String(contentsOf: file, encoding: .utf8))
+}
+
+/// The sample's items, with no trace of their photos.
 @MainActor func importWithoutPhotos(into context: ModelContext) throws {
-    guard try CatalogImporter.importBundledCatalog(into: context) != nil else { return }
+    guard try context.fetchCount(FetchDescriptor<Item>()) == 0 else { return }
+    try importSample(into: context)
     try context.fetch(FetchDescriptor<ItemImage>()).forEach(context.delete)
     try context.save()
 }
@@ -103,7 +117,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         draft.startEditingPrice()
         draft.priceText = "lots"
         #expect(!draft.save())
-        #expect(item.name == "The Towel" && item.url != nil)
+        #expect(item.name == "Sample hair 1" && item.url != nil)
         draft.priceText = ""
         #expect(draft.save())
         #expect(item.price == nil && item.url == nil)
@@ -254,7 +268,6 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         }
         folder.containers = []
         let context = try open().mainContext
-        try CatalogImporter.addMissingPrices(into: context)
         let left = try context.fetch(FetchDescriptor<Item>())
         #expect(left.count == 103 && !left.contains { $0.catalogID == "item-001" })
     }

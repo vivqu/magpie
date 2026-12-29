@@ -13,20 +13,19 @@ import Testing
 @Suite struct CatalogTests {
     static let header = "id,status,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,where_to_buy,saving_for,boards,found_through,found_through_url,description,notes,size,secondhand_ok,target_price_usd,date_added"
 
-    static func realCatalog() throws -> CatalogResult {
+    static func sample(_ file: String = "MagpieTests/sample-collection.csv") throws -> CatalogResult {
         let repo = URL(filePath: #filePath).appending(path: "../../../../").standardized
-        return Catalog.parse(try String(contentsOf: repo.appending(path: "catalog.csv"), encoding: .utf8))
+        return Catalog.parse(try String(contentsOf: repo.appending(path: file), encoding: .utf8))
     }
 
     /// The expected numbers were counted from the file with a separate Python script.
-    @Test func realCatalogImportsWhole() throws {
-        let result = try Self.realCatalog()
+    @Test func theSampleImportsWhole() throws {
+        let result = try Self.sample()
         #expect(result.failures.isEmpty)
         #expect(result.items.count == 104)
         #expect(result.items.count { $0.url != nil } == 103)
         #expect(result.items.count { $0.price != nil } == 96)
         #expect(result.items.filter(\.isPriceEnteredByHand).map(\.id) == ["item-087", "item-089", "item-100"])
-        // Vivian changes the photos often, so they aren't counted.
         #expect(result.items.contains { $0.imageURLs.count > 1 })
         #expect(result.items.count { $0.buyIn == .uk } == 8)
         #expect(result.items.count { $0.buyIn == .europe } == 5)
@@ -34,6 +33,31 @@ import Testing
             "Clothes": 39, "Home": 26, "Jewelry": 16, "Beauty": 11, "Shoes": 4,
             "Bags": 2, "Tech": 2, "Hobbies": 2, "Pets": 1, "Exercise": 1,
         ])
+    }
+
+    /// The file people copy to bring in their own list, see GETTING_STARTED.md.
+    @Test func theExampleFileCanBeImported() throws {
+        let result = try Self.sample("example.csv")
+        #expect(result.failures.isEmpty && result.items.map(\.name) == ["Wool scarf", "Blue mug", "Reading lamp"])
+        #expect(result.items[0].price?.usd == 45 && result.items[2].price == nil)
+        // Pounds wait for the day's rate.
+        #expect(result.items[1].price?.originalCurrency == "GBP" && result.items[1].price?.usd == nil && result.items[1].buyIn == .uk)
+    }
+
+    /// GETTING_STARTED.md has a prompt that asks Claude for a file with exactly these columns.
+    @Test func aFileMadeWithThePromptCanBeImported() throws {
+        let guide = try String(contentsOf: URL(filePath: #filePath).appending(path: "../../../../GETTING_STARTED.md").standardized, encoding: .utf8)
+        let columns = String(try #require(guide.firstMatch(of: /in this order: ([a-z_, ]+)\./)).1).replacing(", ", with: ",")
+        #expect(columns.split(separator: ",").count == 19)
+        let rows = [
+            "my-001,Example Studio,Wool scarf,Clothes,Scarves,45.00,45.00,USD,,,,https://example.com/scarf,,US only,A friend,,Dark green.,,2027-01-15",
+            "my-002,Example Pottery,Blue mug,Home,Kitchen,,18.50,GBP,,,,https://example.com/mug,,UK brand,,,,,",
+            "my-003,,Reading lamp,,,,,,,,,,,,,,,,",
+        ]
+        let result = Catalog.parse(([columns] + rows).joined(separator: "\n"))
+        #expect(result.failures.isEmpty && result.items.map(\.name) == ["Wool scarf", "Blue mug", "Reading lamp"])
+        #expect(result.items.map { $0.price?.usd } == [45, nil, nil])
+        #expect(result.items[1].price?.originalAmount == Decimal(string: "18.50") && result.items[1].price?.originalCurrency == "GBP")
     }
 
     @Test func badRowsAreReportedAndTheRestKept() {
@@ -54,7 +78,7 @@ import Testing
     }
 
     @Test func anExportReadsBackTheSame() throws {
-        var items = try Self.realCatalog().items
+        var items = try Self.sample().items
         items[0].notes = "Two lines,\nwith \"quotes\" and an é"
         items[1].name = "=HYPERLINK(\"https://bad.example\")"
         items[2].details = "'-already has one"
@@ -86,7 +110,7 @@ import Testing
 
     @Test func everyPriceFallsInExactlyOneBand() throws {
         let bands = PriceBand.allCases.filter { $0 != .any }
-        for item in try CatalogTests.realCatalog().items where item.price != nil {
+        for item in try CatalogTests.sample().items where item.price != nil {
             #expect(bands.count { $0.contains(item.price) } == 1)
         }
         func usd(_ amount: Decimal) -> PriceDetails { PriceDetails(originalAmount: amount, originalCurrency: "USD", usd: amount) }

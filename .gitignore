@@ -27,3 +27,5 @@ Loading photos.json
 !MagpieCore/Tests/**
 !mocks/*.png
 !Magpie/AppIcon.icon/Assets/*.png
+# Vivian's own list and notes about it. They stay on this Mac.
+local/

@@ -46,7 +46,7 @@ struct MagpieApp: App {
     }
 }
 
-/// Opens storage and runs the one-time import.
+/// Opens storage. A new collection starts empty.
 @MainActor @Observable
 final class Startup {
     private(set) var container: ModelContainer?
@@ -92,13 +92,6 @@ final class Startup {
             #if DEBUG
             if try startTrial(in: container) { return }
             #endif
-            if Storage.otherFolder == nil {
-                let record = try CatalogImporter.importBundledCatalog(into: container.mainContext)
-                try CatalogImporter.addMissingPrices(into: container.mainContext)
-                if let record, !record.failures.isEmpty {
-                    show("\(record.failures.count) rows in the catalog couldn’t be imported:\n\n" + record.failures.joined(separator: "\n"))
-                }
-            }
             progress = 0.2
             self.container = container
         } catch {

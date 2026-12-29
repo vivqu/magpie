@@ -17,7 +17,7 @@ enum SchemaV6: VersionedSchema {
 
     @Model
     final class Item {
-        /// The id from catalog.csv. Nil for items added in the app.
+        /// The id from a CSV file. Nil for items added in the app.
         var catalogID: String?
         /// Position in the collection. The import follows the order of the file.
         var position: Int
@@ -165,7 +165,7 @@ enum SchemaV6: VersionedSchema {
         }
     }
 
-    /// Marks that the catalog has been imported, so it never runs again on the same storage.
+    /// No longer used. Early versions came with a catalog and noted its import here. It stays so existing collections open without a change to their storage.
     @Model
     final class CatalogImport {
         var date: Date

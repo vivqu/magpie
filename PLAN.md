@@ -2,7 +2,7 @@
 
 Build Magpie as a native SwiftUI app that stores everything on the Mac. It covers the screens in the [mocks](https://claude.ai/artifact/UcN3q9wGMeXjW8d6E1YzDv#page-page-kffqic): the loading screen, Explore, All, the item page, Add and Edit, plus CSV export.
 
-Start by importing `catalog.csv`, which combines two existing lists: Shopping Wishlist and 93 Echo Interior Design. Together they have 104 items, 103 of them with links, so there is real data to test against from the first milestone.
+Start by importing my own list of 104 items, 103 of them with links, so there is real data to test against from the first milestone. The list stays on my Mac and isn't in this repo. A new copy of the app starts empty, see [GETTING_STARTED.md](GETTING_STARTED.md).
 
 **Not in the first version:** price drops, boards, clothes I already own, more filters, sorting by anything but price. Recommendations aren't planned at all.
 
@@ -51,11 +51,11 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 
 - [x] Create the Xcode project, theme file and test target
 - [x] Add the item, price, image and link models
-- [x] Import `catalog.csv` and report any row that fails
+- [x] Import the list from a CSV file and report any row that fails
 - [x] Build the window header with Explore, All and the plus button
 - [x] Build the All grid
 - [x] Add the Category, Price and Buy in filters
-- [x] Test page reading on all 103 links and write up the results ([LINK-TEST.md](LINK-TEST.md))
+- [x] Test page reading on all 103 links
 
 The last task doesn't depend on any screen, so it can run alongside the others.
 
@@ -110,7 +110,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 
 ## Milestone 7 tasks
 
-- [x] Keep each photo's web address and order in `catalog.csv`, main photo first
+- [x] Keep each photo's web address and order in the CSV file, main photo first
 - [x] Add "Download missing photos" to Settings, for moving to a new Mac. It never replaces a photo, can be stopped and carried on, and lists the ones it couldn't get
 - [x] Include the photo files in the automatic backup made before a storage change
 - [x] Export the collection as CSV from Settings, with photo addresses and related items

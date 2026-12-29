@@ -2,29 +2,9 @@ import Foundation
 import MagpieCore
 import SwiftData
 
+/// Turns a row of a CSV file into an item. Magpie comes with no items of its own.
 @MainActor
 enum CatalogImporter {
-    /// Imports the catalog the first time only. Returns nil if that has already happened.
-    @discardableResult
-    static func importOnce(_ text: String, into context: ModelContext) throws -> CatalogImport? {
-        guard try context.fetchCount(FetchDescriptor<CatalogImport>()) == 0 else { return nil }
-
-        let result = Catalog.parse(text)
-        for (position, entry) in result.items.enumerated() {
-            insert(entry, at: position, into: context)
-        }
-        let record = CatalogImport(date: .now, itemCount: result.items.count, failures: result.failures.map(\.description))
-        context.insert(record)
-        // One save, so a crash can't leave half the catalog behind.
-        do {
-            try context.save()
-        } catch {
-            context.rollback()
-            throw error
-        }
-        return record
-    }
-
     /// Adds one item without saving.
     @discardableResult
     static func insert(_ entry: CatalogItem, at position: Int, into context: ModelContext) -> Item {
@@ -40,37 +20,5 @@ enum CatalogImporter {
             item.images.append(ItemImage(originalFile: UUID().uuidString, sourceURL: address, order: order))
         }
         return item
-    }
-
-    static func importBundledCatalog(into context: ModelContext) throws -> CatalogImport? {
-        try importOnce(bundledCatalog(), into: context)
-    }
-
-    /// Prices were added to the catalog twice after the first import: 15 looked up at the shops, then 3 from Vivian.
-    /// This brings an older collection up to date, once, and only for items that still have no price.
-    /// Returns how many were added.
-    @discardableResult
-    static func addMissingPrices(into context: ModelContext) throws -> Int {
-        // The import leaves one record, and each round of prices leaves another.
-        let rounds = 3
-        let done = try context.fetchCount(FetchDescriptor<CatalogImport>())
-        guard (1..<rounds).contains(done) else { return 0 }
-        let entries = Dictionary(Catalog.parse(try bundledCatalog()).items.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
-        var added = 0
-        for item in try context.fetch(FetchDescriptor<Item>()) where item.price == nil {
-            guard let id = item.catalogID, let entry = entries[id], let price = entry.price else { continue }
-            item.price = Price(price, isEnteredByHand: entry.isPriceEnteredByHand)
-            added += 1
-        }
-        for _ in done..<rounds { context.insert(CatalogImport(date: .now, itemCount: added, failures: [])) }
-        try context.save()
-        return added
-    }
-
-    private static func bundledCatalog() throws -> String {
-        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "csv") else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        return try String(contentsOf: url, encoding: .utf8)
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One item from catalog.csv, checked and ready to store.
+/// One item from a CSV file, checked and ready to store.
 public struct CatalogItem: Equatable, Sendable {
     public var id: String
     public var name: String
@@ -80,7 +80,7 @@ public enum Catalog {
             return [
                 item.id, safe(item.brand), safe(item.name), safe(item.category), safe(item.type),
                 number(item.price?.usd), number(item.price?.originalAmount), item.price?.originalCurrency ?? "", number(item.price?.exchangeRate),
-                item.price?.rateDay ?? "", item.isPriceEnteredByHand ? "Vivian" : "",
+                item.price?.rateDay ?? "", item.isPriceEnteredByHand ? "me" : "",
                 item.url ?? "", item.imageURLs.first ?? "", item.imageURLs.dropFirst().joined(separator: " "), buyIn,
                 safe(item.recommendedBy), item.recommendedByURL ?? "", safe(item.details), safe(item.notes), item.dayAdded ?? "",
                 item.related.joined(separator: " "), item.relatedByMaggie.joined(separator: " "), item.relatedRemoved.joined(separator: " "),

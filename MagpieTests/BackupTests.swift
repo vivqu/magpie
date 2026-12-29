@@ -17,9 +17,9 @@ import Testing
         return container.mainContext
     }
 
-    /// The catalog with what only happens in the app: an added item, an uploaded photo, a price waiting for its rate, and links of each kind.
+    /// The sample with what only happens in the app: an added item, an uploaded photo, a price waiting for its rate, and links of each kind.
     private func fill(_ context: ModelContext) throws -> [Item] {
-        try CatalogImporter.importBundledCatalog(into: context)
+        try importSample(into: context)
         let items = try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
         let added = Item(position: -1, name: "Mine", brand: "Me, \"myself\"", category: "", notes: "=1+1\nand more", dateAdded: Date(timeIntervalSince1970: 1_798_300_000))
         context.insert(added)

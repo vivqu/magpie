@@ -5,7 +5,7 @@ import SwiftData
 /// Where everything is kept: ~/Library/Application Support/Magpie.
 enum Storage {
     /// `-CollectionFolder <path>` opens another collection instead, for trying things out away from the real one.
-    /// It starts empty, without the catalog.
+    /// It starts empty, as any new collection does.
     static let otherFolder: URL? = (UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["CollectionFolder"] as? String)
         .map { URL(filePath: $0, directoryHint: .isDirectory) }
     static let folder: URL = otherFolder ?? (Startup.isTesting ? testFolder() : realFolder)

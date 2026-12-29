@@ -3,7 +3,7 @@ import MagpieCore
 import SwiftData
 
 /// Fills in photos for the imported items from their shop pages, slowly and only once for each item.
-/// It takes nothing else from the page: names, prices and currencies stay as they are in the catalog.
+/// It takes nothing else from the page: names, prices and currencies stay as they are in the file.
 @MainActor
 struct PhotoFetcher {
     nonisolated static let maximumPhotos = 6

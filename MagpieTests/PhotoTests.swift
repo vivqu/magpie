@@ -64,10 +64,10 @@ import Testing
         #expect(photos.total == 2 && files.exists("1.png") && files.exists("2.png") && photos.failed.isEmpty)
     }
 
-    @Test func theCatalogBringsPhotoAddressesInOrder() throws {
+    @Test func anImportBringsPhotoAddressesInOrder() throws {
         let header = "id,brand,name,category,type,price_usd,original_price,original_currency,fx_rate_to_usd,fx_date,price_entered_by,url,image_url,more_image_urls,where_to_buy,found_through,found_through_url,description,notes,date_added"
         let row = "a,,Mug,Home,,,,,,,,,https://shop.example/main.png,https://shop.example/2.png https://shop.example/3.png,US only,,,,,"
-        try CatalogImporter.importOnce(header + "\n" + row, into: context)
+        try CollectionFile.add(Catalog.parse(header + "\n" + row).items, to: context)
         let item = try #require(try context.fetch(FetchDescriptor<Item>()).first)
         #expect(item.orderedImages.map(\.sourceURL) == ["main", "2", "3"].map { "https://shop.example/\($0).png" })
         #expect(item.buyIn == .usa)

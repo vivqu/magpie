@@ -17,62 +17,26 @@ import Testing
         container = try Storage.open(inMemory: true)
     }
 
-    private func importCatalog() throws -> CatalogImport? {
-        try CatalogImporter.importBundledCatalog(into: context)
-    }
-
     private func items() throws -> [Item] {
         try context.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
     }
 
-    @Test func importsAll104ItemsOnce() throws {
-        let record = try #require(try importCatalog())
-        #expect(record.itemCount == 104)
-        #expect(record.failures.isEmpty)
+    /// Whoever opens Magpie for the first time gets their own empty collection, not someone else's list.
+    @Test func theAppComesWithNoItems() throws {
+        #expect(try items().isEmpty)
+        #expect(Bundle.main.urls(forResourcesWithExtension: "csv", subdirectory: nil)?.isEmpty != false)
+    }
+
+    @Test func theSampleImportsWhole() throws {
+        try importSample(into: context)
         #expect(try items().count == 104)
         #expect(try items().first?.catalogID == "item-001")
         #expect(try context.fetchCount(FetchDescriptor<Price>()) == 96)
-
-        #expect(try importCatalog() == nil)
-        #expect(try items().count == 104)
     }
 
-    @Test func aLaterImportLeavesEditsAndDeletionsAlone() throws {
-        _ = try importCatalog()
-        let all = try items()
-        all[0].name = "Changed"
-        all[0].buyIn = .europe
-        context.delete(all[1])
-        try context.save()
-
-        _ = try importCatalog()
-        #expect(try items().count == 103)
-        #expect(try items().first?.name == "Changed")
-        #expect(try items().first?.buyIn == .europe)
-    }
-
-    @Test func missingPricesAreFilledOnceAndNothingElseChanges() throws {
-        _ = try importCatalog()
-        let all = try items()
-        let clock = try #require(all.first { $0.catalogID == "item-080" })
-        let towel = all[0]
-        clock.price = nil
-        towel.price = Price(PriceDetails(originalAmount: 1, originalCurrency: "USD", usd: 1))
-        #expect(try CatalogImporter.addMissingPrices(into: context) == 1)
-        #expect(all.first { $0.catalogID == "item-100" }?.price?.isEnteredByHand == true)
-        #expect(clock.price?.isEnteredByHand == false)
-        #expect(clock.price?.usd == 750 && towel.price?.usd == 1)
-
-        // Vivian clears it later, and it stays cleared.
-        clock.price = nil
-        #expect(try CatalogImporter.addMissingPrices(into: context) == 0)
-        #expect(clock.price == nil)
-        #expect(try importCatalog() == nil)
-    }
-
-    /// The expected numbers were counted from catalog.csv with a separate Python script.
+    /// The expected numbers were counted from the sample with a separate Python script.
     @Test func filterCounts() throws {
-        _ = try importCatalog()
+        try importSample(into: context)
         let all = try items()
         func count(_ filter: ItemFilter) -> Int { filter.apply(to: all).count }
 
@@ -88,7 +52,7 @@ import Testing
         #expect(count(ItemFilter(category: "Clothes", price: .from100, buyIn: .uk)) == Self.clothes100To250UK)
     }
 
-    /// Nothing in the catalog is tagged USA, so this uses made-up items.
+    /// Made-up items, one for each place.
     @Test func usaFilter() throws {
         let lamp = Item(position: 0, name: "Lamp", category: "Home", buyIn: .usa)
         let mug = Item(position: 1, name: "Mug", category: "Home", buyIn: .uk)
@@ -125,15 +89,15 @@ import Testing
 }
 
 @MainActor @Suite struct SortTests {
-    @Test func catalogSortsByDollars() throws {
+    @Test func aCollectionSortsByDollars() throws {
         let container = try Storage.open(inMemory: true)
-        _ = try CatalogImporter.importBundledCatalog(into: container.mainContext)
+        try importSample(into: container.mainContext)
         let items = try container.mainContext.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
 
         let low = ItemFilter(priceOrder: .lowToHigh).apply(to: items)
         let high = ItemFilter(priceOrder: .highToLow).apply(to: items)
         #expect(low.count == 104 && high.count == 104)
-        #expect(low.first?.price?.usd == 15 && high.first?.price?.usd == 2814)
+        #expect(low.first?.price?.usd == Decimal(string: "10.66") && high.first?.price?.usd == Decimal(string: "2970.80"))
         let prices = low.compactMap { $0.price?.usd }
         #expect(prices == prices.sorted())
         // The 8 without a price are last both ways, in the collection's order.
