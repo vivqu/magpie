@@ -118,6 +118,8 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Back up to a folder from Settings, photo files included. Photos added by hand have no web address, so only a backup can bring them back
 - [x] Restore a backup from Settings. The collection it replaces is kept in Backups
 - [x] Keep the categories and types in `categories.json`, next to the collection, so each person can change them. A new collection starts with the standard set
+- [x] Show how to start on the empty Explore, All and Search screens, with a way to import a list and words to give Claude
+- [x] Explain what's wrong with a file that can't be imported, the same on Explore and in Settings. From 40% unreadable rows, nothing is added
 - [x] Create a flat cover photo from an item's photos with OpenAI, when adding or editing it. Only on a click, and offered until the first photo is one without a background
 
 ## Settings
