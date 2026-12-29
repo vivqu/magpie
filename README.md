@@ -86,3 +86,11 @@ More to read:
 - [PLAN.md](PLAN.md): how it was built, in seven milestones, and what's left.
 - [DESIGN.md](DESIGN.md): colors, type, components and UX principles. Follow it for anything on screen.
 - `mocks/`: pictures of the screens.
+
+## License
+
+Copyright (C) 2026 Vivian Qu
+
+Magpie is licensed under the [GNU General Public License, version 3 only](LICENSE). You can use, change and share it. If you share your version, you need to share its source code under the same license. It comes with no warranty.
+
+Product photos shown in the pictures of the app belong to their owners and aren't covered by this license.
