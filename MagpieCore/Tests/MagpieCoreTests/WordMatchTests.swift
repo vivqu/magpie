@@ -10,29 +10,29 @@ import Testing
     }
 
     @Test func singularsAndPluralsAreTheSame() {
-        #expect(has("pants", "Juni Pant") && has("pant", "Two tuck wide pants") && has("pant", "Korean pantry"))
-        #expect(has("dresses", "Silk Slip Dress") && has("dress", "Dresses") && has("boots", "Joan Boot") && has("boxes", "A box"))
-        #expect(has("poppies", "Poppy Comb") && has("poppy", "Poppies") && has("tees", "Waffle tee"))
+        #expect(has("pants", "Linen Pant") && has("pant", "Blue wide pants") && has("pant", "Korean pantry"))
+        #expect(has("dresses", "Silk Wrap Dress") && has("dress", "Dresses") && has("boots", "Tall Boot") && has("boxes", "A box"))
+        #expect(has("poppies", "Poppy Comb") && has("poppy", "Poppies") && has("tees", "Cotton tee"))
         // A plural is a whole word, not the start of one.
         #expect(!has("pants", "Korean pantry") && !has("rings", "Stringing") && !has("dres", "Dr") && !has("glass", "Glade"))
     }
 
     @Test func hyphensAccentsAndApostrophesDontMatter() {
-        for text in ["Little T-shirt", "Little T shirt", "Little tshirt", "T-shirts"] {
+        for text in ["Striped T-shirt", "Striped T shirt", "Striped tshirt", "T-shirts"] {
             #expect(has("t-shirt", text) && has("tshirt", text) && has("tshirts", text), "\(text)")
         }
-        #expect(has("tshir", "T-shirts") && has("polene", "Polène") && has("l'agence", "L’Agence") && has("lagence", "L’Agence"))
+        #expect(has("tshir", "T-shirts") && has("arlene", "Arlène") && has("l'atelier", "L’Atelier") && has("latelier", "L’Atelier"))
     }
 
     @Test func aSlipIsForgivenInLongerWords() {
-        #expect(typo("neckalce", "Jewel Necklace") && typo("neckal", "Jewel Necklace") && typo("earings", "Fulani earrings"))
+        #expect(typo("neckalce", "Bead Necklace") && typo("neckal", "Bead Necklace") && typo("earings", "Small earrings"))
         #expect(typo("umbrela", "Umbrella") && typo("headfones", "headphones") && typo("scraf", "Winter Scarf"))
-        #expect(!typo("tee", "The tea") && !typo("sofa", "Lil softie") && !typo("eckalce", "Necklace") && !typo("necabcde", "Necklace"))
+        #expect(!typo("tee", "The tea") && !typo("sofa", "Big softie") && !typo("eckalce", "Necklace") && !typo("necabcde", "Necklace"))
         #expect(!has("tee", "The tea") && !typo("14k18", "14k19"))
     }
 
     @Test func theMatchedWordsAreFound() {
-        #expect(bold("pants", "Juni Pant, two pants") == ["Pant", "pants"] && bold("pant", "Korean pantry") == ["pant"])
+        #expect(bold("pants", "Linen Pant, two pants") == ["Pant", "pants"] && bold("pant", "Korean pantry") == ["pant"])
         #expect(bold("neckalce", "A gold necklace") == ["necklace"] && bold("tshirt", "One T-shirt") == ["T-shirt"])
         #expect(bold("gold rings", "Gold ring set in gold") == ["Gold", "ring", "gold"] && bold("&", "This & that") == ["&"])
     }

@@ -11,9 +11,9 @@ import Testing
         container = try Storage.open(inMemory: true)
         items = [
             Item(position: 0, name: "Pendant", brand: "Catbird", category: "Jewelry", type: "Necklaces"),
-            Item(position: 1, name: "Eole hoops", brand: "Polène", category: "Jewelry", type: "Earrings"),
+            Item(position: 1, name: "Plain hoops", brand: "Arlène", category: "Jewelry", type: "Earrings"),
             Item(position: 2, name: "Gold lamp", brand: "Hay", category: "Home", type: "Lamps"),
-            Item(position: 3, name: "Silk slip dress", brand: "L’Agence", category: "Clothes", type: "Dresses"),
+            Item(position: 3, name: "Silk wrap dress", brand: "L’Atelier", category: "Clothes", type: "Dresses"),
             Item(position: 4, name: "Bowl", brand: "Gold & Co", category: "Home", type: "Kitchen"),
         ]
         items[0].details = "A small round locket that hangs on a very fine chain, made of 14k gold in New York."
@@ -33,28 +33,28 @@ import Testing
     }
 
     @Test func caseAccentsAndApostrophesDontMatter() {
-        #expect(names("polene") == ["Eole hoops"] && names("POLÈNE") == ["Eole hoops"] && names("l'agence") == ["Silk slip dress"])
+        #expect(names("arlene") == ["Plain hoops"] && names("ARLÈNE") == ["Plain hoops"] && names("l'atelier") == ["Silk wrap dress"])
     }
 
     @Test func everyWordHasToMatchSomewhere() {
-        #expect(names("polene ring") == ["Eole hoops"] && names("silk sale") == ["Silk slip dress"])
-        #expect(names("polene silk").isEmpty)
+        #expect(names("arlene ring") == ["Plain hoops"] && names("silk sale") == ["Silk wrap dress"])
+        #expect(names("arlene silk").isEmpty)
     }
 
     @Test func titlesComeFirstThenBrandAndTypeThenTheRest() {
         #expect(names("gold") == ["Gold lamp", "Bowl", "Pendant"])
         // The same group keeps the collection's order.
-        #expect(names("jewelry") == ["Pendant", "Eole hoops"])
+        #expect(names("jewelry") == ["Pendant", "Plain hoops"])
     }
 
     @Test func everyFieldIsSearchedButNotPricesOrAddresses() {
-        #expect(names("maya") == ["Bowl"] && names("goodhood") == ["Bowl"] && names("january") == ["Silk slip dress"])
-        #expect(names("uk") == ["Silk slip dress"] && names("anywhere").isEmpty)
+        #expect(names("maya") == ["Bowl"] && names("goodhood") == ["Bowl"] && names("january") == ["Silk wrap dress"])
+        #expect(names("uk") == ["Silk wrap dress"] && names("anywhere").isEmpty)
         #expect(names("products").isEmpty && names("https").isEmpty && names("com").isEmpty)
     }
 
     @Test func theLineSaysWhereAHiddenMatchIs() throws {
-        #expect(note("silk") == nil && note("polene") == nil && note("") == nil)
+        #expect(note("silk") == nil && note("arlene") == nil && note("") == nil)
         let type = try #require(note("earr"))
         #expect(type.label == "Type" && type.text == "Earrings" && type.matches.map { String(type.text[$0]) } == ["Earr"])
         #expect(note("silk january")?.label == "Notes" && note("silk january")?.text == "Wait for a sale in January")
@@ -65,15 +65,15 @@ import Testing
     }
 
     @Test func pantsAndPantFindTheSame() {
-        let items = [("Juni Pant", "Trousers"), ("Two tuck wide pants", "Trousers"), ("Sperro Wool Tailored Pant in Black", "Trousers"), ("Joan Boot", "Boots")]
+        let items = [("Linen Pant", "Trousers"), ("Blue wide pants", "Trousers"), ("Wool Tailored Pant in Black", "Trousers"), ("Tall Boot", "Boots")]
             .enumerated().map { Item(position: $0, name: $1.0, category: "Clothes", type: $1.1) }
         for text in ["pants", "pant"] { #expect(CollectionSearch.results(for: text, in: items).map(\.item.name) == items.prefix(3).map(\.name)) }
-        #expect(CollectionSearch.results(for: "black pants", in: items).map(\.item.name) == ["Sperro Wool Tailored Pant in Black"])
+        #expect(CollectionSearch.results(for: "black pants", in: items).map(\.item.name) == ["Wool Tailored Pant in Black"])
         #expect(ItemSearch.matches("pants", in: items, leavingOut: []).count == 3 && ItemSearch.matches("trousrs", in: items, leavingOut: []).count == 3)
     }
 
     @Test func aSlipOnlyCountsWhenTheWordIsNowhere() throws {
-        #expect(names("pendnat") == ["Pendant"] && names("neckalce") == ["Pendant"] && names("silk dres") == ["Silk slip dress"])
+        #expect(names("pendnat") == ["Pendant"] && names("neckalce") == ["Pendant"] && names("silk dres") == ["Silk wrap dress"])
         // A real word that nothing has.
         #expect(names("bowls") == ["Bowl"] && names("bowel").isEmpty && names("drums").isEmpty)
         let slip = try #require(note("lockket"))

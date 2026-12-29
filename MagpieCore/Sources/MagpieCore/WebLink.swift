@@ -10,7 +10,7 @@ public enum WebLink {
         return text
     }
 
-    /// What a site is called in its address: "crownaffair" for www.crownaffair.com, and "remio.substack" for remio.substack.com.
+    /// What a site is called in its address: "goodshop" for www.goodshop.com, and "someone.substack" for someone.substack.com.
     public static func siteName(_ link: String) -> String? {
         guard let link = tidy(link), let host = URL(string: link)?.host()?.lowercased() else { return nil }
         var parts = host.split(separator: ".")

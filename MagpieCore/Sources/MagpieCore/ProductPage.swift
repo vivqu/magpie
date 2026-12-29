@@ -59,7 +59,7 @@ public enum ProductPage {
         return result
     }
 
-    /// Page titles often end in the shop's name: "Cold Brewer — Manual" is "Cold Brewer".
+    /// Page titles often end in the shop's name: "Tall Kettle — Harbor" is "Tall Kettle".
     static func withoutShop(_ name: String, brand: String?, url: URL) -> String {
         guard let match = name.wholeMatch(of: /(.+?)\s+[|–—-]\s+([^|–—]+)/) else { return name }
         func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }

@@ -37,9 +37,9 @@ import UniformTypeIdentifiers
         let before = NSPasteboard.general.changeCount
         let data = try picture(.jpeg)
         let name = try #require(try files.save(data))
-        #expect(await copier.copy(name, name: "Mix & Match boots"))
+        #expect(await copier.copy(name, name: "Black & Tan boots"))
         let (file, picture) = try pasted()
-        #expect(file.lastPathComponent == "Mix & Match boots.jpg")
+        #expect(file.lastPathComponent == "Black & Tan boots.jpg")
         #expect(try Data(contentsOf: file) == data)
         #expect(pasteboard.data(forType: .init("public.jpeg")) == data)
         #expect(picture.pixelsWide == 1500 && picture.pixelsHigh == 900)

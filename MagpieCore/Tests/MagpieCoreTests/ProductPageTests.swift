@@ -8,12 +8,12 @@ import Testing
     @Test func jsonLDInAGraph() {
         let html = """
         <script type="application/ld+json">{"@graph":[{"@type":"WebPage","name":"Shop"},
-        {"@type":["Product"],"name":"Mix &amp; Match  boots","brand":{"@type":"Brand","name":"Jocie"},
+        {"@type":["Product"],"name":"Black &amp; Tan  boots","brand":{"@type":"Brand","name":"Alda"},
         "image":["/a.jpg",{"@type":"ImageObject","url":"https://cdn.example/b.jpg"}],
         "offers":{"@type":"Offer","price":"245.00","priceCurrency":"GBP"}}]}</script>
         """
         #expect(ProductPage.read(html: html, url: url) == ProductDetails(
-            name: "Mix & Match boots", brand: "Jocie", price: 245, currency: "GBP",
+            name: "Black & Tan boots", brand: "Alda", price: 245, currency: "GBP",
             imageURLs: [URL(string: "https://shop.example/a.jpg")!, URL(string: "https://cdn.example/b.jpg")!]))
     }
 
@@ -124,7 +124,7 @@ import Testing
 
 @Suite struct ImageLinkTests {
     @Test(arguments: [
-        ("https://www.crownaffair.com/products/the-towel?x=1", "crownaffair"), ("https://remio.substack.com/p/a", "remio.substack"),
+        ("https://www.goodshop.com/products/the-towel?x=1", "goodshop"), ("https://someone.substack.com/p/a", "someone.substack"),
         ("https://www.toa.st/a", "toa"), ("https://shop.example.co.uk", "shop.example"), ("nothing", nil),
     ]) func siteNames(link: String, name: String?) {
         #expect(WebLink.siteName(link) == name)

@@ -15,7 +15,7 @@ import Testing
         let container = try Storage.open(inMemory: true)
         folder.containers = [container]
         context = container.mainContext
-        items = [("Boots", "Jocie", "Boots"), ("Silk slip dress", "L’Agence", "Dresses"), ("Blue dress", "Kaoa", "Dresses"), ("Eole hoops", "Polène", "Earrings")]
+        items = [("Boots", "Alda", "Boots"), ("Silk wrap dress", "L’Atelier", "Dresses"), ("Plain dress", "Nilo", "Dresses"), ("Plain hoops", "Arlène", "Earrings")]
             .enumerated().map { Item(position: $0, name: $1.0, brand: $1.1, category: "Any", type: $1.2) }
         items.forEach(context.insert)
         try context.save()
@@ -29,7 +29,7 @@ import Testing
         items[0].relate(to: items[2])
         items[0].relate(to: items[0])
         try context.save()
-        #expect(items[0].related.map(\.name) == ["Silk slip dress", "Blue dress"])
+        #expect(items[0].related.map(\.name) == ["Silk wrap dress", "Plain dress"])
         #expect(items[1].related.map(\.name) == ["Boots"] && items[2].related.map(\.name) == ["Boots"] && items[3].related.isEmpty)
         #expect(try links().count == 2)
     }
@@ -44,7 +44,7 @@ import Testing
         #expect(!items[0].suggest(items[1]) && !items[1].suggest(items[0]) && items[0].related.isEmpty)
         // Vivian can, and then it's Vivian's link.
         items[1].relate(to: items[0])
-        #expect(items[0].related.map(\.name) == ["Silk slip dress"])
+        #expect(items[0].related.map(\.name) == ["Silk wrap dress"])
         #expect(try links().map(\.madeByMaggie) == [false])
     }
 
@@ -59,11 +59,11 @@ import Testing
         try context.save()
         let draft = ItemDraft(items[0])
         draft.fields.related = [items[3]]
-        #expect(draft.hasChanges && items[0].related.map(\.name) == ["Silk slip dress"])
+        #expect(draft.hasChanges && items[0].related.map(\.name) == ["Silk wrap dress"])
         // Linked from elsewhere while the form was open.
         items[2].relate(to: items[0])
         #expect(draft.save())
-        #expect(items[0].related.map(\.name) == ["Blue dress", "Eole hoops"] && items[3].related.map(\.name) == ["Boots"])
+        #expect(items[0].related.map(\.name) == ["Plain dress", "Plain hoops"] && items[3].related.map(\.name) == ["Boots"])
 
         let new = ItemDraft(newIn: context)
         new.fields.name = "Tights"
@@ -83,7 +83,7 @@ import Testing
         item.unrelate(from: items[1])
         // The new one comes first, so the others are asked about in their own order. One was removed by Vivian.
         await RelatedFinder.run(for: item, in: context) { asked, others in
-            #expect(asked.name == "Tights" && others.map(\.name) == ["Boots", "Silk slip dress", "Blue dress", "Eole hoops"])
+            #expect(asked.name == "Tights" && others.map(\.name) == ["Boots", "Silk wrap dress", "Plain dress", "Plain hoops"])
             return [1, 0, 7]
         }
         #expect(item.related.map(\.name) == ["Boots"] && item.linksOut.filter { !$0.isRemoved }.allSatisfy(\.madeByMaggie))
@@ -109,9 +109,9 @@ import Testing
 
     @Test func searching() {
         func found(_ text: String, leavingOut: [Item?] = []) -> [String] { ItemSearch.matches(text, in: items, leavingOut: leavingOut).map(\.name) }
-        #expect(found("dress") == ["Silk slip dress", "Blue dress"])
-        #expect(found("kaoa DRESS") == ["Blue dress"] && found("polene") == ["Eole hoops"] && found("earr") == ["Eole hoops"])
-        #expect(found("dress", leavingOut: [items[1], nil]) == ["Blue dress"])
+        #expect(found("dress") == ["Silk wrap dress", "Plain dress"])
+        #expect(found("nilo DRESS") == ["Plain dress"] && found("arlene") == ["Plain hoops"] && found("earr") == ["Plain hoops"])
+        #expect(found("dress", leavingOut: [items[1], nil]) == ["Plain dress"])
         #expect(found("  ").isEmpty && found("lamp").isEmpty)
         let many = (0..<20).map { Item(position: $0, name: "Dress \($0)", category: "Clothes") }
         #expect(ItemSearch.matches("dress", in: many, leavingOut: []).count == 20)
@@ -130,9 +130,9 @@ import Testing
         try context.save()
         let draft = ItemDraft(items[2])
         draft.toggleRelated(items[0])
-        #expect(draft.fields.related.map(\.name) == ["Eole hoops"] && draft.hasChanges)
+        #expect(draft.fields.related.map(\.name) == ["Plain hoops"] && draft.hasChanges)
         draft.toggleRelated(items[0])
-        #expect(draft.fields.related.map(\.name) == ["Boots", "Eole hoops"] && !draft.hasChanges)
+        #expect(draft.fields.related.map(\.name) == ["Boots", "Plain hoops"] && !draft.hasChanges)
         // Nothing is stored until Save, and Cancel leaves the links alone.
         draft.toggleRelated(items[3])
         #expect(items[2].related.count == 2)
@@ -179,7 +179,7 @@ import Testing
         let results = LinkPass.Results(pairs: [[end(items[0]), end(items[1])], [end(items[1]), .init(id: "", name: "Gone", brand: "")]], outcome: "read", dollars: 0)
         #expect(LinkPass.add(results, to: items) == 1 && LinkPass.add(results, to: items) == 0)
         #expect(try links().map(\.madeByMaggie) == [true])
-        #expect(RelatedFinder.sent(items[0]) == Maggie.SavedItem(name: "Boots", brand: "Jocie", category: "Any", type: "Boots", details: ""))
+        #expect(RelatedFinder.sent(items[0]) == Maggie.SavedItem(name: "Boots", brand: "Alda", category: "Any", type: "Boots", details: ""))
     }
 }
 
