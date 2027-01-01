@@ -8,6 +8,8 @@ struct MainWindow: View {
     var progress: (Double) -> Void = { _ in }
     /// For tests.
     var startsOn = Screen.explore
+    /// For tests. Items already open, the one in front last.
+    var startsInside: [Item] = []
 
     @State private var screen = Screen.explore
     /// Saved and Collection are built the first time they're opened.
@@ -55,7 +57,10 @@ struct MainWindow: View {
         .tint(Theme.Colors.ink)
         .focusEffectDisabled()
         #if DEBUG
-        .onAppear { screen = SpeedTest.startsOn ?? startsOn }
+        .onAppear {
+            screen = SpeedTest.startsOn ?? startsOn
+            if !startsInside.isEmpty { trail = startsInside }
+        }
         #endif
         .onChange(of: screen) { opened.insert(screen) }
         .onChange(of: draft != nil || bought != nil, initial: true) { OpenWork.form.set(draft != nil || bought != nil) }
@@ -108,13 +113,20 @@ struct MainWindow: View {
                 EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                     .id(ObjectIdentifier(draft))
             } else if let openItem {
-                ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) },
+                ItemPage(item: openItem, goBack: goBack, edit: { draft = ItemDraft(openItem) },
                          buy: openItem.isOwned ? nil : { bought = ItemDraft(openItem) }, open: { trail.append($0) })
                     .id(openItem.persistentModelID)
             } else if screen == .add {
                 AddPage(find: find) { start(link: $0) }
             }
         }
+        // Not in a form, where a swipe could lose what was typed.
+        .background(SwipeBackListener(isOn: openItem != nil && draft == nil && bought == nil, goBack: goBack))
+    }
+
+    /// To the item this one was opened from, or the page under it.
+    private func goBack() {
+        if !trail.isEmpty { trail.removeLast() }
     }
 
     /// Goes on from the first add page. What's there stays until the item is saved.
