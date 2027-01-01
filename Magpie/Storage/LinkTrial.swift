@@ -9,7 +9,7 @@ import SwiftData
 @MainActor
 enum LinkTrial {
     struct Row: Codable {
-        var link, name, brand, price, category, type, buyIn, quote, details, notice: String
+        var link, name, brand, price, category, type, buyIn, origin, quote, details, notice: String
         var photos, inputTokens, outputTokens: Int
         var dollars: Decimal
         var seconds: Double
@@ -22,12 +22,12 @@ enum LinkTrial {
         let links = ((try? String(contentsOfFile: list, encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline).map(String.init)
         var rows: [Row] = []
         for link in links.prefix(10) {
-            let quote = Quote()
+            let found = Found()
             var reader = ShopReader.live
             let ask = reader.ask
             reader.ask = { page in
                 let result = await ask(page)
-                if case .success(let answer) = result { await quote.set(answer.buyInQuote) }
+                if case .success(let answer) = result { await found.set(answer) }
                 return result
             }
             let (before, start) = (UsageLog.shared.usage(), Date.now)
@@ -40,7 +40,7 @@ enum LinkTrial {
             let price = fields.price.map { [Prices.main($0), Prices.conversionNote($0)].compactMap { $0 }.joined(separator: ", ") }
             rows.append(Row(
                 link: link, name: fields.name, brand: fields.brand, price: price ?? "", category: fields.category, type: fields.type,
-                buyIn: fields.buyIn.rawValue, quote: await quote.text, details: fields.details, notice: draft.message,
+                buyIn: fields.buyIn.rawValue, origin: await found.origin, quote: await found.quote, details: fields.details, notice: draft.message,
                 photos: fields.photos.count, inputTokens: spent.inputTokens, outputTokens: spent.outputTokens, dollars: spent.dollars,
                 seconds: Date.now.timeIntervalSince(start)))
             if fields.name.isEmpty { draft.discard() } else { _ = draft.save() }
@@ -51,9 +51,9 @@ enum LinkTrial {
         NSApp.terminate(nil)
     }
 
-    private actor Quote {
-        var text = ""
-        func set(_ value: String?) { text = value ?? "" }
+    private actor Found {
+        var (origin, quote) = ("", "")
+        func set(_ answer: Maggie.Answer) { (origin, quote) = (answer.origin?.rawValue ?? "", answer.buyInQuote ?? "") }
     }
 }
 #endif

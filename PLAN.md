@@ -68,7 +68,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Put a × on each photo in Edit, and drag photos to reorder them. The first is the main photo everywhere
 - [x] Look up the missing prices on the shops' own pages
 - [x] Sort by price from the Price menu
-- [x] Add USA to Buy in, for items sold only in the US
+- [x] Add USA to Buy in, for US brands and items sold only in the US
 - [x] Add China to Buy in, for brands based in China and items sold mainly there
 - [x] Add Korea to Buy in, for brands based in Korea and items sold mainly there
 
@@ -77,6 +77,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Delete an item from Edit, after a confirmation that names it
 - [x] Read a pasted link's page, and convert its price at the latest European Central Bank rate
 - [x] Have Maggie fill in only what's missing, with every value checked
+- [x] Have Maggie say where the brand is originally from, to fill in Buy in when the brand's saved items have no place
 - [x] Build every state of the add form, including pages that can't be read and links already saved
 - [x] Add the Settings rows for the shop page switch and this month's estimated cost
 - [x] Try 10 real links in a separate collection

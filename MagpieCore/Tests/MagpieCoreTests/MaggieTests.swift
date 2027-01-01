@@ -165,6 +165,31 @@ import Testing
         #expect(Maggie.checked(["buy_in": "anywhere", "buy_in_quote": "Devon & Co is a British brand."], page: page).buyIn == nil)
     }
 
+    @Test func theBrandsOriginComesBeforeWhatThePageSays() throws {
+        let delivery: [String: Any] = ["buy_in": "uk", "buy_in_quote": "We deliver within the UK only."]
+        func answer(_ origin: Any) -> Maggie.Answer { Maggie.checked(delivery.merging(["origin": origin]) { $1 }, page: Self.page) }
+        #expect(answer("usa").origin == .usa && answer("usa").buyIn == .uk && answer("usa").place == .usa)
+        // Anything without a tag of its own leaves it to the page.
+        for origin in ["other", "unknown", "anywhere", "mars", 5, NSNull()] as [Any] {
+            #expect(answer(origin).origin == nil && answer(origin).place == .uk)
+        }
+        // It may come from what Claude knows, so it needs no quote.
+        #expect(Maggie.checked(["origin": "korea"], page: Self.page).place == .korea)
+        #expect(Maggie.checked(["origin": "unknown"], page: Self.page).place == nil)
+    }
+
+    @Test func everyPageIsAskedWhereTheBrandIsFrom() throws {
+        var page = Self.page
+        (page.needsName, page.needsBrand) = (false, false)
+        let body = try #require(try JSONSerialization.jsonObject(with: Maggie.body(for: page)) as? [String: Any])
+        #expect((body["system"] as? String)?.contains("where is this product's brand originally from?") == true)
+        let format = (body["output_config"] as? [String: Any])?["format"] as? [String: Any]
+        let schema = try #require(format?["schema"] as? [String: Any])
+        #expect((schema["required"] as? [String])?.contains("origin") == true)
+        let origin = (schema["properties"] as? [String: Any])?["origin"] as? [String: Any]
+        #expect(origin?["enum"] as? [String] == ["uk", "europe", "usa", "china", "korea", "other", "unknown"])
+    }
+
     @Test func cutShortJSONIsNotRead() {
         #expect(throws: Maggie.Problem.noMatch) { try Maggie.readReply(Self.saved(#"{"name":"Oak"#), status: 200, page: Self.page).result.get() }
     }

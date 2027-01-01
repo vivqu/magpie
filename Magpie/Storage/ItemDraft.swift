@@ -69,7 +69,7 @@ final class ItemDraft {
     private var newFiles: Set<String> = []
     /// The price as it was filled in, and whether the user gave it.
     private var filledPrice: (price: PriceDetails?, isByHand: Bool) = (nil, true)
-    /// Where Maggie found that the shop sells, for a brand that isn't in the collection yet.
+    /// Where Maggie says the brand is from, or else where the page says it's sold, for a brand that isn't in the collection yet.
     private var foundPlace: BuyIn?
     /// True once the user has chosen where to buy it, so nothing else changes it.
     private var hasPickedPlace = false
@@ -481,7 +481,7 @@ final class ItemDraft {
                 fields.category = found.category ?? ""
                 fields.type = found.type ?? ""
             }
-            foundPlace = found.buyIn
+            foundPlace = found.place
         }
         fillPlace()
         // The shop's own name is better than none, if Maggie couldn't translate it.
