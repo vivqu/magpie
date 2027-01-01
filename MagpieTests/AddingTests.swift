@@ -236,7 +236,8 @@ private func stripedPNG() -> Data {
         await draft.finishReading()
         #expect(draft.save())
         let boots = try #require(draft.item)
-        #expect(boots.isOwned && !boots.name.isEmpty && !draft.hasMoved)
+        // The shop's price isn't what was paid, and the brand's country isn't where it was bought.
+        #expect(boots.isOwned && !boots.name.isEmpty && boots.price == nil && boots.buyIn == .anywhere && !draft.hasMoved)
 
         // Found again as something to want, the same link says so, and a second copy goes to Saved.
         let again = await self.draft(reader())
@@ -269,13 +270,13 @@ private func stripedPNG() -> Data {
         #expect(draft.isReading && !draft.canSave)
         await draft.finishReading()
         #expect(draft.fields.name == "My boots" && draft.fields.brand == "Jo" && draft.fields.type == "Boots" && draft.fields.details == "Suede ankle boots.")
-        #expect(draft.fields.price?.originalAmount == 245 && draft.fields.buyIn == .uk)
+        #expect(draft.fields.price == nil && draft.fields.buyIn == .anywhere)
         // The photo it already had from that address isn't added twice.
         #expect(draft.fields.photos.prefix(2).map(\.file) == before && draft.fields.photos.count == 3)
-        #expect(draft.foundOnPage == "Brand, place, price, description and 1 shop photo came from this page")
+        #expect(draft.foundOnPage == "Brand, description and 1 shop photo came from this page")
         #expect(draft.canSave && draft.save())
         #expect(item.isOwned && item.url == "https://shop.example/products/boots" && item.orderedImages.count == 3)
-        #expect(item.price?.isEnteredByHand == false)
+        #expect(item.price == nil)
         #expect(item.orderedImages.allSatisfy { FileManager.default.fileExists(atPath: files.original($0.originalFile).path) })
     }
 

@@ -191,9 +191,9 @@ final class ItemDraft: Identifiable {
     }
 
     /// Fills in where to buy a new item, from the newest saved item of the same brand. When that has no place, or there is
-    /// none, it's what Maggie found. A place the user picked stays.
+    /// none, it's what Maggie found. A place the user picked stays. Where something owned was bought is theirs to say.
     func fillPlace() {
-        guard isNew || (photosBefore != nil && original.buyIn == .anywhere), !isClosed, duplicate == nil, !hasPickedPlace else { return }
+        guard isNew, !fields.isOwned, !isClosed, duplicate == nil, !hasPickedPlace else { return }
         let saved = savedPlace(of: fields.brand)
         fields.buyIn = saved == .anywhere ? foundPlace ?? .anywhere : saved
     }
@@ -232,7 +232,7 @@ final class ItemDraft: Identifiable {
     var typedPrice: PriceDetails?? {
         if priceText.trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
         guard let amount = Prices.typed(priceText) else { return nil }
-        let known = isNew ? filledPrice.price : original.price ?? filledPrice.price
+        let known = isNew ? filledPrice.price : original.price
         let rate = typedRate.flatMap { $0.currency == priceCurrency ? $0.rate : nil }
         return .some(Prices.edited(known, amount: amount, currency: priceCurrency, rate: rate))
     }
@@ -468,7 +468,8 @@ final class ItemDraft: Identifiable {
     func startReading(with reader: ShopReader = .live, adding photos: [NewPhoto] = []) {
         guard isNew, reading == nil, let link = URL(string: fields.url).flatMap(WebFetcher.publicLink) else { return }
         if photos.isEmpty, let saved = savedItem(with: fields.url) { return show(saved) }
-        waiting = [.name, .brand, .buyIn, .price, .type, .details, .photos]
+        waiting = [.name, .brand, .type, .details, .photos]
+        if !fields.isOwned { waiting.formUnion([.buyIn, .price]) }
         ownPhotosGoLast = !photos.isEmpty
         reading = Task {
             if !photos.isEmpty {
@@ -492,8 +493,6 @@ final class ItemDraft: Identifiable {
         waiting = [.photos]
         if fields.name.isEmpty { waiting.insert(.name) }
         if fields.brand.isEmpty { waiting.insert(.brand) }
-        if fields.buyIn == .anywhere, !hasPickedPlace { waiting.insert(.buyIn) }
-        if fields.price == nil, !isEditingPrice { waiting.insert(.price) }
         if fields.category.isEmpty, fields.type.isEmpty { waiting.insert(.type) }
         if fields.details.isEmpty { waiting.insert(.details) }
         reading = Task {
@@ -508,8 +507,6 @@ final class ItemDraft: Identifiable {
         var parts: [String] = []
         if before.name.isEmpty, !fields.name.isEmpty { parts.append("name") }
         if before.brand.isEmpty, !fields.brand.isEmpty { parts.append("brand") }
-        if before.buyIn == .anywhere, fields.buyIn != .anywhere { parts.append("place") }
-        if before.price == nil, fields.price != nil { parts.append("price") }
         if before.category.isEmpty, before.type.isEmpty, !fields.category.isEmpty || !fields.type.isEmpty { parts.append("type") }
         if before.details.isEmpty, !fields.details.isEmpty { parts.append("description") }
         let photos = fields.photos.count { photo in !photo.isUploaded && !before.photos.contains { $0.id == photo.id } }
@@ -527,7 +524,8 @@ final class ItemDraft: Identifiable {
 
         if !product.isForeign { fill(.name, \.name, product.details.name) }
         fill(.brand, \.brand, product.details.brand)
-        if let price = product.price, fields.price == nil, !isEditingPrice {
+        // What was paid is the user's to say. Today's price in the shop could be another one.
+        if let price = product.price, !fields.isOwned, fields.price == nil, !isEditingPrice {
             fields.price = price
             filledPrice = (price, false)
         }
