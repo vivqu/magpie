@@ -5,7 +5,7 @@ import SwiftUI
 import Testing
 @testable import Magpie
 
-/// Draws the real All screen, tall enough to show every row, and counts the cells in the picture.
+/// Draws the real Saved screen, tall enough to show every row, and counts the cells in the picture.
 @MainActor @Suite struct ScreenTests {
     @Test func clearingTheFiltersKeepsTheSorting() {
         let filter = ItemFilter(category: "Home", price: .under50, priceOrder: .highToLow, buyIn: .uk)
@@ -20,10 +20,10 @@ import Testing
         (ItemFilter(buyIn: .uk), 8),
         (ItemFilter(buyIn: .europe), 5),
     ])
-    func allScreenDrawsEveryMatch(filter: ItemFilter, expected: Int) async throws {
+    func savedDrawsEveryMatch(filter: ItemFilter, expected: Int) async throws {
         let container = try collectionForScreen()
         try importWithoutPhotos(into: container.mainContext)
-        let view = NSHostingView(rootView: AllScreen(filter: filter).modelContainer(container).background(Theme.Colors.paper))
+        let view = NSHostingView(rootView: SavedScreen(filter: filter).modelContainer(container).background(Theme.Colors.paper))
         view.frame = NSRect(x: 0, y: 0, width: Theme.Size.window.width, height: 6200)
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -54,7 +54,7 @@ import Testing
     }
 }
 
-/// Follows the lines between columns down the real All screen, wherever it's scrolled to.
+/// Follows the lines between columns down the real Saved screen, wherever it's scrolled to.
 @MainActor @Suite struct ColumnLineTests {
     @MainActor private struct Screen {
         let view: NSView
@@ -85,7 +85,7 @@ import Testing
 
     private func screen(_ filter: ItemFilter, width: CGFloat, in container: ModelContainer) async throws -> Screen {
         try importWithoutPhotos(into: container.mainContext)
-        let view = NSHostingView(rootView: AllScreen(filter: filter).modelContainer(container).background(Theme.Colors.paper))
+        let view = NSHostingView(rootView: SavedScreen(filter: filter).modelContainer(container).background(Theme.Colors.paper))
         view.frame = NSRect(x: 0, y: 0, width: width, height: 748)
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

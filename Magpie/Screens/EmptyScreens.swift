@@ -4,7 +4,9 @@ import SwiftUI
 
 /// The magpie and a few words, on every screen of an empty collection.
 struct NothingCollected: View {
+    var title = NothingFound.text
     let text: String
+    var button = "Add your first find"
     var isShowing = true
     /// Opens the add page. Without it, there's no button.
     var add: (() -> Void)?
@@ -12,17 +14,27 @@ struct NothingCollected: View {
     var body: some View {
         VStack(spacing: 0) {
             WaitingMagpie(isShowing: isShowing)
-            Text(NothingFound.text).font(Theme.Fonts.body).foregroundStyle(Theme.Colors.ink)
+            Text(title).font(Theme.Fonts.body).foregroundStyle(Theme.Colors.ink)
                 .padding(.top, Theme.Space.l)
                 .accessibilityAddTraits(.isHeader)
             Text(text).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.inkSoft)
                 .padding(.top, Theme.Space.xs)
             if let add {
-                Button("Add your first find", action: add).buttonStyle(OutlineButtonStyle())
+                Button(button, action: add).buttonStyle(OutlineButtonStyle())
                     .padding(.top, Theme.Space.xl)
             }
         }
     }
+}
+
+/// The words on an empty tab.
+struct EmptyList {
+    let title, text, searchText, button: String
+
+    static let saved = EmptyList(title: "Nothing saved yet.", text: "Everything you save shows up here, with filters for category, price and where to buy it.",
+                                 searchText: "There is nothing to search until you save something.", button: "Add your first find")
+    static let collection = EmptyList(title: "Nothing collected yet.", text: "Everything you own shows up here, once you add it or buy something you saved.",
+                                      searchText: "There is nothing to search until you add something you own.", button: "Add something you own")
 }
 
 /// Explore while there are no items: how to start, and how to bring in a list. What an import finds takes the list part's place.

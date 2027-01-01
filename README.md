@@ -62,8 +62,9 @@ Magpie starts empty. [GETTING_STARTED.md](GETTING_STARTED.md) explains how to ad
 
 ## What it does
 
-- **Explore:** a wall of images from the collection.
-- **All:** every item in a grid, filtered by category, price and where to buy it.
+- **Explore:** a wall of images of everything, saved and owned.
+- **Saved:** the things you want in a grid, filtered by category, price and where to buy it.
+- **Collection:** the things you own, as a wall of pictures, filtered by category, color and brand.
 - **Item page:** photos, price, notes, who recommended it, and related items.
 - **Add:** paste a link, check the details, save.
 - **Prices in dollars:** other currencies are converted at that day's rate, and the original price is kept.

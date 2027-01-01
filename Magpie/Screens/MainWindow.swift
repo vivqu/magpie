@@ -2,17 +2,18 @@ import MagpieCore
 import SwiftUI
 
 struct MainWindow: View {
-    enum Screen: Hashable { case explore, all, add }
+    enum Screen: Hashable { case explore, saved, collection, add }
 
     /// Told how much of the first screen has loaded, from 0 to 1.
     var progress: (Double) -> Void = { _ in }
     /// For tests.
-    var startsOnAll = false
+    var startsOn = Screen.explore
 
     @State private var screen = Screen.explore
-    /// All is built the first time it's opened.
-    @State private var hasOpenedAll = false
-    @State private var filterClears = 0
+    /// Saved and Collection are built the first time they're opened.
+    @State private var opened: Set<Screen> = []
+    /// How often each one's filters were cleared.
+    @State private var filterClears: [Screen: Int] = [:]
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
@@ -34,16 +35,17 @@ struct MainWindow: View {
         nonmutating set { trail = newValue.map { [$0] } ?? [] }
     }
 
-    private var isAllShowing: Bool { screen == .all && openItem == nil }
+    private func isShowing(_ target: Screen) -> Bool { screen == target && openItem == nil }
+    private var isListShowing: Bool { isShowing(.saved) || isShowing(.collection) }
     private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
 
-    /// Only on All, and on the items opened from it.
-    static func canSearch(on screen: Screen, hasForm: Bool) -> Bool { screen == .all && !hasForm }
+    /// Only on Saved and Collection, and on the items opened from them.
+    static func canSearch(on screen: Screen, hasForm: Bool) -> Bool { (screen == .saved || screen == .collection) && !hasForm }
     private var canSearch: Bool { Self.canSearch(on: screen, hasForm: draft != nil) }
 
     var body: some View {
         VStack(spacing: 0) {
-            (isAllShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
+            (isListShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
             screens
         }
         .background(Theme.Colors.paper)
@@ -51,9 +53,9 @@ struct MainWindow: View {
         .tint(Theme.Colors.ink)
         .focusEffectDisabled()
         #if DEBUG
-        .onAppear { if startsOnAll || SpeedTest.startsOnAll { screen = .all } }
+        .onAppear { screen = SpeedTest.startsOn ?? startsOn }
         #endif
-        .onChange(of: screen) { if screen == .all { hasOpenedAll = true } }
+        .onChange(of: screen) { opened.insert(screen) }
         .onChange(of: draft != nil, initial: true) { OpenWork.form.set(draft != nil) }
         .onChange(of: find.isEmpty, initial: true) { OpenWork.addPage.set(!find.isEmpty) }
         .alert("Couldn’t delete the item", isPresented: Binding(get: { deleteProblem != nil }, set: { if !$0 { deleteProblem = nil } })) {
@@ -87,11 +89,15 @@ struct MainWindow: View {
         ZStack {
             // Stays in place under an open item, so going back keeps the filters and the scroll position.
             ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, add: { go(to: .add) }, progress: progress).showing(isExploreShowing)
-            if hasOpenedAll {
-                AllScreen(isShowing: isAllShowing && draft == nil, clears: filterClears, search: isSearching ? $searchText : nil, searchFocus: searchFocus, closeSearch: closeSearch, add: { go(to: .add) }) {
-                    openItem = $0
-                }
-                .showing(isAllShowing && draft == nil)
+            if opened.contains(.saved) {
+                let isShowing = isShowing(.saved) && draft == nil
+                SavedScreen(isShowing: isShowing, clears: filterClears[.saved, default: 0], search: search(on: .saved), add: { go(to: .add) }) { openItem = $0 }
+                    .showing(isShowing)
+            }
+            if opened.contains(.collection) {
+                let isShowing = isShowing(.collection) && draft == nil
+                CollectionScreen(isShowing: isShowing, clears: filterClears[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
+                    .showing(isShowing)
             }
             if let draft {
                 EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
@@ -119,13 +125,24 @@ struct MainWindow: View {
         Task { await RelatedFinder.run(for: item, in: context) }
     }
 
-    /// After Save or Cancel. A new item that was saved opens on its own page.
+    /// The tab an item is on.
+    private static func tab(of item: Item?) -> Screen { item?.isOwned == true ? .collection : .saved }
+
+    /// Goes to a tab. A search belongs to the tab it was opened on, so it closes when that's another one.
+    private func show(_ target: Screen) {
+        if target != screen { (isSearching, searchText, trailBeforeSearch) = (false, "", []) }
+        screen = target
+    }
+
+    /// After Save or Cancel. What was saved is on its own page, under its tab.
     private func finish(_ draft: ItemDraft) {
         if draft.isNew {
-            screen = .all
+            show(Self.tab(of: draft.item))
             openItem = draft.item
             if draft.item != nil { find.clear() }
             findRelated(for: draft)
+        } else if draft.isSaved {
+            show(Self.tab(of: draft.item))
         }
         self.draft = nil
         Task { try? await PriceConverter.run(in: context, rate: ShopReader.live.rate) }
@@ -136,7 +153,7 @@ struct MainWindow: View {
         // That link is dealt with. Photos that came with it stay on the add page.
         find.link = ""
         self.draft = nil
-        screen = .all
+        show(Self.tab(of: item))
         openItem = item
     }
 
@@ -147,7 +164,7 @@ struct MainWindow: View {
         openItem = nil
         // After deleting a search result, the other results are still there.
         trailBeforeSearch = []
-        screen = .all
+        show(Self.tab(of: draft.item))
         do { try draft.item?.delete() } catch { deleteProblem = error.localizedDescription }
     }
 
@@ -159,6 +176,10 @@ struct MainWindow: View {
             nextScreen = target
             leave()
         }
+    }
+
+    private func search(on target: Screen) -> ListSearch? {
+        isSearching && screen == target ? ListSearch(text: $searchText, focus: searchFocus, close: closeSearch) : nil
     }
 
     /// Nil where there's no search.
@@ -203,7 +224,8 @@ struct MainWindow: View {
         ToolbarItem(placement: .principal) {
             HStack(spacing: Theme.Space.xxl) {
                 tab("Explore", .explore)
-                tab("All", .all)
+                tab("Saved", .saved)
+                tab("Collection", .collection)
             }
         }
         .sharedBackgroundVisibility(.hidden)
@@ -224,8 +246,8 @@ struct MainWindow: View {
     private func tab(_ title: String, _ target: Screen) -> some View {
         let isSelected = screen == target && openItem == nil
         return Button {
-            // All again, from the list itself, clears its filters.
-            if target == .all, isAllShowing, draft == nil, !isSearching { filterClears += 1 } else { go(to: target) }
+            // The same tab again, from the list itself, clears its filters.
+            if isListShowing, isShowing(target), draft == nil, !isSearching { filterClears[target, default: 0] += 1 } else { go(to: target) }
         } label: {
             // The hidden bold copy keeps the tabs from shifting when the selection changes.
             Text(title).font(Theme.Fonts.controlSelected).hidden()

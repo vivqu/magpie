@@ -73,6 +73,10 @@ enum Theme {
         static let cellNote: CGFloat = 38
         /// Gives five columns at 1280, more in a wider window and fewer in a narrower one.
         static let minimumCellWidth: CGFloat = 230
+        /// Gives Collection six squares across at 1280, and more in a wider window.
+        static let minimumSquare: CGFloat = 200
+        static let squareHeight: CGFloat = 242
+        static let squareImage = CGSize(width: 164, height: 196)
         static let placeholder: CGFloat = 120
         static let cellImage = CGSize(width: 200, height: 160)
         static let detailsColumn: CGFloat = 364

@@ -5,13 +5,19 @@ import SwiftUI
 
 /// Tools for measuring speed, used from the command line only.
 /// `-MakeItems 2000` fills an empty collection folder with made-up items and pictures.
-/// `-Measure <results file>` times opening, then scrolls the first screen from top to bottom. Add `-StartOn all` for All.
+/// `-Measure <results file>` times opening, then scrolls the first screen from top to bottom. Add `-StartOn saved` or `-StartOn collection` for those.
 @MainActor
 enum SpeedTest {
     private static let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
     static var itemsToMake: Int { Storage.otherFolder == nil ? 0 : Int(arguments["MakeItems"] as? String ?? "") ?? 0 }
     static var results: String? { arguments["Measure"] as? String }
-    static var startsOnAll: Bool { arguments["StartOn"] as? String == "all" }
+    static var startsOn: MainWindow.Screen? {
+        switch arguments["StartOn"] as? String {
+        case "saved": .saved
+        case "collection": .collection
+        default: nil
+        }
+    }
 
     static func makeItems(_ count: Int, in context: ModelContext) async throws {
         let shapes = [(427, 640), (480, 640), (512, 640), (640, 640), (640, 640), (640, 427)]

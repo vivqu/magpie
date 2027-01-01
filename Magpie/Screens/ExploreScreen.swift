@@ -123,7 +123,7 @@ struct WallTile: Equatable, Identifiable, Sendable {
     }
 }
 
-/// A wall of photos from the collection. Items without a photo are only on All.
+/// A wall of photos from the collection. Items without a photo are only on Saved or Collection.
 struct ExploreScreen: View {
     /// False while another screen is in front. The wall keeps its place, and VoiceOver skips it.
     var isShowing = true

@@ -12,7 +12,7 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 ## Color
 | Token | Hex | Use | Contrast on `paper` |
 |---|---|---|---|
-| `paper` | #FDFBF7 | Window, All grid, forms | |
+| `paper` | #FDFBF7 | Window, Saved and Collection, forms | |
 | `tile` | #F4EEE1 | Explore tiles, large image areas, drop areas | |
 | `line` | #DED6C3 | Header line, form row lines. Never the only sign of a control | 1.4:1 |
 | `edge` | #8C877E | Dashed drop areas. Never text | 3.5:1 |
@@ -40,7 +40,7 @@ A warm paper catalog of things you might buy. The items carry the color and pers
 ## Type
 Two families, both built into macOS. Use the system font APIs and don't bundle either one off Apple platforms. Check the licences before shipping.
 
-- **SF Pro** for everything on Explore, All and in forms. In web views: `-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif`.
+- **SF Pro** for everything on Explore, Saved, Collection and in forms. In web views: `-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif`.
 - **New York**, the system serif, for Question and Title only. In web views: `ui-serif, "New York", Georgia, serif`. Browsers that can't reach New York show Georgia.
 
 | Style | Size / line | Weight | Use |
@@ -49,7 +49,7 @@ Two families, both built into macOS. Use the system font APIs and don't bundle e
 | Title | 26 / 31 | 400, New York | Screen title |
 | Price | 18 / 24 | 400 | Ledger price; 600 on the save form |
 | Body | 15 / 22 | 400 | Fields, buttons, notes |
-| Filter | 13 / 18 | 400 | Filter bar and search on All |
+| Filter | 13 / 18 | 400 | Filter bar and search on Saved and Collection |
 | Control | 14 / 20 | 400, 600 when selected | Tabs, field labels |
 | Caption | 13 / 17 | 400 | Maker and name in the Ledger |
 | Tag | 11 / 14 | 600 | UK, EU, US, CN and KR tags. Nothing smaller |
@@ -65,19 +65,20 @@ Sentence case everywhere. Prices use tabular figures in columns.
 
 ## Images
 - Items are flat cutouts, front on, evenly lit, with the background removed.
-- On All, cutouts sit directly on `paper`. On Explore, they sit on `tile-1` to `tile-5`. A photo with a plain background of its own sits on `tile`.
+- On Saved and Collection, cutouts sit directly on `paper`. On Explore, they sit on `tile-1` to `tile-5`. A photo with a plain background of its own sits on `tile`.
 - Cutouts need a transparent background. A white box around an item shows on warm paper.
 - Photos of an item being worn or in a room fill their tile edge to edge. Never put text over them.
 - Never stretch or recolor a product. Mark generated images as generated.
 
 ## Components
 - **Loading screen:** a small ink drawing of a magpie standing in front of two centered columns of saved items, six in all, on tiles. As they fade in, it tilts its head up once to watch them, and blinks. With Reduce Motion on, it stands still. No header, text or spinner, and lots of empty space around it. It stays for about three seconds, or longer if the app isn't ready. With nothing collected, the magpie is alone in the middle.
-- **Header:** window controls left, Explore and All centered, plus button right. Selected tab is `ink` 600, the other `ink-soft` 400. No underline or pill.
+- **Header:** window controls left, Explore, Saved and Collection centered, plus button right. Selected tab is `ink` 600, the others `ink-soft` 400. No underline or pill.
 - **Mood wall (Explore):** four columns at 1280, 20 gaps. Every tile is a square or a portrait, never wider than it is tall. A few squares span two columns. Pulling the wall down past the top shuffles it: a small ring fills in the space above the tiles and opens into the magpie's eye, which looks around and blinks for as long as the wall is held, and for at least two seconds. With Reduce Motion on, it stays a ring. Then the new order fades in. Nothing else changes the order. Image only, with maker and name available to VoiceOver.
-- **Ledger (All):** five columns at 1280, shared 1 px `ink` lines. Maker left, name right, cutout centered, price bottom left. A lower price goes first, on `yellow`, with the old one struck through in `ink-soft`.
-- **Filter bar (All only):** three wide filters, Category, Price and Buy in (Anywhere, UK, Europe, USA, China, Korea). Each spans more than one grid column so the bar doesn't read as part of the grid: 44 high, 13 text. Label left in `ink-soft`, value right in `ink`, both at regular weight even when a filter is set, so Explore and All stay the stronger element. The menus mark the current choice with a check. The Price menu also sorts, low to high or high to low, under a "Sort by" heading. No size control. Clicking All while the list is showing clears the filters and scrolls to the top. The price sorting stays.
-- **Search (All only):** Command-F puts a search field with the cursor in it in place of the filters, in a bar of exactly the same height and text size, so the Ledger under it never moves. The text starts where "Category" does, with the number of items in `ink-soft` and a × at the right. The list stays as it is until something is typed. Then it shows matches from the whole collection, title matches first. Singulars and plurals count as the same, and a small slip in a longer word is forgiven when nothing has the word as typed. When the title and brand don't show the match, up to two lines of 13 text in `ink-soft` above the price say where it is, with the matched words at 600. With no match, "Nothing collected yet.", under a small magpie that leans over an empty, dashed spot, looks up and looks again. With Reduce Motion on, it stays leaning over the spot. Closing it goes back to the same place.
-- **Empty collection:** on Explore, All and Search, a small magpie stands still, looks down and blinks now and then, except with Reduce Motion on. Under it, "Nothing collected yet.", one line in `ink-soft` and, except on Search, an outlined "Add your first find". On All the filters stay in place, dimmed. Explore also has a 560 wide part under a thin line about bringing in a list: words to copy for Claude in a box with 12 monospaced text, and "Import CSV…". One item is enough for the usual screens.
+- **Ledger (Saved):** everything saved and not owned. Five columns at 1280, shared 1 px `ink` lines. Maker left, name right, cutout centered, price bottom left. A lower price goes first, on `yellow`, with the old one struck through in `ink-soft`.
+- **Collection:** everything owned, newest bought or added first. Squares with 1 px `ink` lines, six across at 1280 and more in a wider window, with the cutout centered and no text or price. The name shows when a picture is pointed at, and VoiceOver reads it.
+- **Filter bar (Saved and Collection):** on Saved three wide filters, Category, Price and Buy in (Anywhere, UK, Europe, USA, China, Korea). On Collection four, Category, Color, Brand and View. Each spans more than one grid column so the bar doesn't read as part of the grid: 44 high, 13 text. Label left in `ink-soft`, value right in `ink`, both at regular weight even when a filter is set, so the tabs stay the stronger element. The menus mark the current choice with a check. The Price menu also sorts, low to high or high to low, under a "Sort by" heading. No size control. Clicking the tab again while its list is showing clears the filters and scrolls to the top. The price sorting and the View stay.
+- **Search (Saved and Collection):** Command-F puts a search field with the cursor in it in place of the filters, in a bar of exactly the same height and text size, so the list under it never moves. The text starts where "Category" does, with the number of items in `ink-soft` and a × at the right. The list stays as it is until something is typed. Then it shows matches from everything on that tab, title matches first. Matches on Collection look like the Ledger without the price. Singulars and plurals count as the same, and a small slip in a longer word is forgiven when nothing has the word as typed. When the title and brand don't show the match, up to two lines of 13 text in `ink-soft` above the price say where it is, with the matched words at 600. With no match, "Nothing collected yet.", under a small magpie that leans over an empty, dashed spot, looks up and looks again. With Reduce Motion on, it stays leaning over the spot. Closing it goes back to the same place.
+- **Empty collection:** on Explore, Saved, Collection and Search, a small magpie stands still, looks down and blinks now and then, except with Reduce Motion on. Under it, "Nothing collected yet." ("Nothing saved yet." on Saved), one line in `ink-soft` and, except on Search, an outlined "Add your first find" ("Add something you own" on Collection). On Saved and Collection the filters stay in place, dimmed. Explore also has a 560 wide part under a thin line about bringing in a list: words to copy for Claude in a box with 12 monospaced text, and "Import CSV…". One item is enough for the usual screens.
 - **Import results:** when a file can't be added as it is, the result takes the place of the list part on Explore and nothing above it moves. In Settings the same result is a sheet. It says what's wrong in one title and one line, then gives words for Claude to fix the file, or lists the rows that can't be read, each with its number and a plain reason. From 40% unreadable rows, nothing is added.
 - **Item page:** large cutout on `paper` with a row of small photos at the bottom left; the one showing has a 2 px `ink` outline. Once items are linked, a numbered "Related items" list always shows under the details. A small eye icon beside its label hides or shows their images on the left: crossed out when hidden, open when shown. Shown images sit loose around a smaller cutout, with numbers that match the list. If the main cutout needs to move or resize when images are shown or hidden, it animates to its new position. With Reduce Motion on, it goes straight there. Clicking a related item opens it, and Back returns. At most eight images show; the list always has every item. With none linked, the whole section is gone. Details on the right, actions at the bottom right. "Recommended by" is hidden when empty and added through Edit.
 - **First add screen:** the question, the link field and the photo box. The same ink magpie stands on the bottom edge of the box, looking up at the link. While there are photos in the box, it peeks out from behind the box's left side instead. It blinks now and then, except with Reduce Motion on. Photos stay in one centered row, whole, each with a small ×, and only Continue goes on. From four photos on, each has a 96 square. Five show at most, and the rest are counted beside them: "+ 3 more".

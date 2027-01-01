@@ -75,6 +75,7 @@ final class ItemDraft {
     private var hasPickedPlace = false
     private var reading: Task<Void, Never>?
     private var isClosed = false
+    private(set) var isSaved = false
     /// True once the user has added, moved or removed a photo.
     private var hasArrangedPhotos = false
     /// True once the user has moved or removed one, so the order is theirs.
@@ -648,6 +649,7 @@ final class ItemDraft {
         newFiles = []
         close()
         self.item = item
+        isSaved = true
         return true
     }
 

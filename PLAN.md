@@ -129,7 +129,7 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 Things already owned get a tab of their own, next to the ones only saved.
 
 - [x] Store whether an item is owned, its size, how it fits and when it was bought, and add them to the CSV file
-- [ ] Rename All to Saved, and add Collection with its grid, filters, search and empty screen
+- [x] Rename All to Saved, and add Collection with its grid, filters, search and empty screen
 - [ ] Add "I bought it" on a saved item, "I own it" on the add page, and "Move to Saved" in Edit
 - [ ] Give owned items their own details, with a prompt for each empty one, and read a product page pasted in Edit
 - [ ] Show Collection by type and by color

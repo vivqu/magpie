@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The search field, in place of the filter bar on All and exactly as high, so nothing under it moves.
+/// The search field, in place of the filter bar on Saved and Collection and exactly as high, so nothing under it moves.
 struct SearchBar: View {
     @Binding var text: String
     /// How many items show under it.
@@ -128,7 +128,7 @@ private struct FieldFocus: NSViewRepresentable {
 }
 
 extension FocusedValues {
-    /// Opens the search. Nil anywhere but on All.
+    /// Opens the search. Nil anywhere but on Saved and Collection.
     @Entry var findItems: (() -> Void)?
 }
 

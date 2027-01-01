@@ -11,15 +11,15 @@ import Testing
     private struct Page: View {
         @Bindable var search: Search
         var body: some View {
-            AllScreen(search: search.text == nil ? nil : Binding { search.text ?? "" } set: { search.text = $0 }).background(Theme.Colors.paper)
+            SavedScreen(search: search.text == nil ? nil : ListSearch(text: Binding { search.text ?? "" } set: { search.text = $0 })).background(Theme.Colors.paper)
         }
     }
 
     /// Whether anything can be found, and with it Command-F, Control-F and Edit > Find.
-    @Test func searchIsOnlyOnAll() {
-        #expect(MainWindow.canSearch(on: .all, hasForm: false))
+    @Test func searchIsOnSavedAndCollection() {
+        #expect(MainWindow.canSearch(on: .saved, hasForm: false) && MainWindow.canSearch(on: .collection, hasForm: false))
         #expect(!MainWindow.canSearch(on: .explore, hasForm: false) && !MainWindow.canSearch(on: .add, hasForm: false))
-        #expect(!MainWindow.canSearch(on: .all, hasForm: true))
+        #expect(!MainWindow.canSearch(on: .saved, hasForm: true))
     }
 
     @Test(arguments: [900.0, 1280]) func openingAndClosingSearchMovesNothing(width: Double) async throws {
@@ -87,16 +87,18 @@ import Testing
         return window.performKeyEquivalent(with: event)
     }
 
-    @Test func findAlwaysPutsTheCursorInTheField() async throws {
+    @Test(arguments: [MainWindow.Screen.saved, .collection]) func findAlwaysPutsTheCursorInTheField(screen: MainWindow.Screen) async throws {
         let container = try collectionForScreen()
         try importWithoutPhotos(into: container.mainContext)
-        let view = NSHostingView(rootView: MainWindow(startsOnAll: true).modelContainer(container))
+        if screen == .collection { try container.mainContext.fetch(FetchDescriptor<Item>()).forEach { $0.isOwned = true } }
+        try container.mainContext.save()
+        let view = NSHostingView(rootView: MainWindow(startsOn: screen).modelContainer(container))
         view.frame = NSRect(x: 0, y: 0, width: 1280, height: 700)
         let window = NSPanel(contentRect: NSRect(x: -6000, y: -6000, width: 1280, height: 700), styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view
         window.orderBack(nil)
-        defer { window.close() }
+        // It's left up, out of sight. Putting away the last window quits the app, and the tests still to come with it.
 
         func fields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []).filter(\.isEditable) + view.subviews.flatMap(fields) }
         func wait(_ isDone: () -> Bool) async throws {

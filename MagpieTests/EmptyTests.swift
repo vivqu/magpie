@@ -149,9 +149,10 @@ import Testing
         ]
         var drawn: [(String, AnyView, CGSize)] = [
             ("a-loading", AnyView(LoadingScreen(progress: 1, list: folder.url.appending(path: "none.json"))), size),
-            ("c-all", AnyView(AllScreen()), room),
-            ("d-search", AnyView(AllScreen(search: .constant(""))), room),
-            ("d-search-typed", AnyView(AllScreen(search: .constant("mug"))), room),
+            ("c-saved", AnyView(SavedScreen()), room),
+            ("c-collection", AnyView(CollectionScreen()), room),
+            ("d-search", AnyView(SavedScreen(search: ListSearch(text: .constant("")))), room),
+            ("d-search-typed", AnyView(SavedScreen(search: ListSearch(text: .constant("mug")))), room),
             ("explore-screen", AnyView(ExploreScreen(open: { _ in })), room),
         ]
         // The results come in after the screen is there, as they do in the app.

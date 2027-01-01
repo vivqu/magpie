@@ -29,7 +29,7 @@ Keep the first row as it is. Only `id` and `name` have to be filled in. Leave an
 | `id` | Any short text that's different for every row, such as `my-001` |
 | `name` | What it is |
 | `brand` | Who makes it |
-| `category`, `type` | Your own words, such as `Home` and `Lamps`. Categories become the filter on All |
+| `category`, `type` | Your own words, such as `Home` and `Lamps`. Categories become the filter on Saved and Collection |
 | `original_price` | Numbers only: `1299.00`, not `$1,299` |
 | `original_currency` | The three-letter code, such as `USD`, `GBP` or `EUR`. Every price needs one |
 | `price_usd` | For a price in dollars, the same number as `original_price`. For any other currency, leave it blank, and Magpie converts it the next time you open it or switch to it |
