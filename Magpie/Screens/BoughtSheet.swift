@@ -9,6 +9,7 @@ struct BoughtSheet: View {
     let cancel: () -> Void
     @State private var isChoosingFile = false
     @State private var isDropTarget = false
+    @State private var isPickingDate = false
     /// The photos it had when this opened.
     @State private var before: [String] = []
     @FocusState private var isPriceFocused: Bool
@@ -24,7 +25,7 @@ struct BoughtSheet: View {
             }
             .padding(.bottom, Theme.Space.xl)
             row("Paid") { PriceField(draft: draft, isFocused: $isPriceFocused, hint: draft.hasSavedPrice ? "the saved price, click to change" : nil) }
-            row("Bought") { BoughtDateField(date: $draft.fields.dateBought, prompt: "Optional") }
+            row("Bought") { BoughtDateField(date: $draft.fields.dateBought, prompt: "Optional", isOpen: $isPickingDate) }
             row("Size") {
                 TextField("Size", text: $draft.fields.size, prompt: Text("Optional").foregroundStyle(Theme.Colors.inkSoft))
                     .textFieldStyle(.plain).labelsHidden()

@@ -81,6 +81,10 @@ final class ItemDraft: Identifiable {
     /// True once the user has chosen where to buy it, so nothing else changes it.
     private var hasPickedPlace = false
     private var reading: Task<Void, Never>?
+    /// The photos an owned item had when its product page was pasted in. Nil for any other page. They all stay, in front.
+    private var photosBefore: Set<String>?
+    /// What a pasted product page filled in, in words.
+    private(set) var foundOnPage = ""
     private var isClosed = false
     /// True once it's been saved on the other tab, Saved or Collection, than it was on.
     private(set) var hasMoved = false
@@ -143,7 +147,7 @@ final class ItemDraft: Identifiable {
     }
 
     var isReading: Bool { !waiting.isEmpty }
-    var canSave: Bool { !isNew || (!isReading && !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+    var canSave: Bool { !isReading && (!isNew || !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var hasChanges: Bool { fields != original || !cleaning.isEmpty || creatingCover != nil || (isEditingPrice && typedPrice != .some(fields.price)) }
 
@@ -169,6 +173,16 @@ final class ItemDraft: Identifiable {
         for (place, photo) in fields.photos.filter({ !before.contains($0.id) }).enumerated() { move(photo, to: place) }
     }
 
+    /// Adds the user's photos after the ones they already have, and in front of the shop's. Returns the last one.
+    func addOwn(_ images: [Data]) async -> String? {
+        let before = Set(fields.photos.map(\.id))
+        let first = (fields.photos.lastIndex(where: \.isOwn) ?? -1) + 1
+        await add(images)
+        let added = fields.photos.filter { !before.contains($0.id) }
+        for (place, photo) in added.enumerated() { move(photo, to: first + place) }
+        return added.last?.file
+    }
+
     // MARK: Buy in
 
     func pickPlace(_ place: BuyIn) {
@@ -179,7 +193,7 @@ final class ItemDraft: Identifiable {
     /// Fills in where to buy a new item, from the newest saved item of the same brand. When that has no place, or there is
     /// none, it's what Maggie found. A place the user picked stays.
     func fillPlace() {
-        guard isNew, !isClosed, duplicate == nil, !hasPickedPlace else { return }
+        guard isNew || (photosBefore != nil && original.buyIn == .anywhere), !isClosed, duplicate == nil, !hasPickedPlace else { return }
         let saved = savedPlace(of: fields.brand)
         fields.buyIn = saved == .anywhere ? foundPlace ?? .anywhere : saved
     }
@@ -218,7 +232,7 @@ final class ItemDraft: Identifiable {
     var typedPrice: PriceDetails?? {
         if priceText.trimmingCharacters(in: .whitespaces).isEmpty { return .some(nil) }
         guard let amount = Prices.typed(priceText) else { return nil }
-        let known = isNew ? filledPrice.price : original.price
+        let known = isNew ? filledPrice.price : original.price ?? filledPrice.price
         let rate = typedRate.flatMap { $0.currency == priceCurrency ? $0.rate : nil }
         return .some(Prices.edited(known, amount: amount, currency: priceCurrency, rate: rate))
     }
@@ -468,11 +482,48 @@ final class ItemDraft: Identifiable {
 
     func finishReading() async { await reading?.value }
 
+    /// Reads a product page pasted into an owned item that had none. Like a new item's page, it only fills in what's empty.
+    func readPastedPage(with reader: ShopReader = .live) {
+        guard fields.isOwned, original.url.isEmpty, !isReading, !isClosed,
+              let link = WebLink.tidy(fields.url).flatMap(URL.init(string:)).flatMap(WebFetcher.publicLink) else { return }
+        let before = fields
+        photosBefore = Set(fields.photos.map(\.id))
+        (message, foundOnPage) = ("", "")
+        waiting = [.photos]
+        if fields.name.isEmpty { waiting.insert(.name) }
+        if fields.brand.isEmpty { waiting.insert(.brand) }
+        if fields.buyIn == .anywhere, !hasPickedPlace { waiting.insert(.buyIn) }
+        if fields.price == nil, !isEditingPrice { waiting.insert(.price) }
+        if fields.category.isEmpty, fields.type.isEmpty { waiting.insert(.type) }
+        if fields.details.isEmpty { waiting.insert(.details) }
+        reading = Task {
+            await read(link, with: reader)
+            guard !isClosed else { return }
+            foundOnPage = whatCame(since: before)
+            if foundOnPage.isEmpty, message.isEmpty { message = "Nothing new was found on that page. The link is kept." }
+        }
+    }
+
+    private func whatCame(since before: Fields) -> String {
+        var parts: [String] = []
+        if before.name.isEmpty, !fields.name.isEmpty { parts.append("name") }
+        if before.brand.isEmpty, !fields.brand.isEmpty { parts.append("brand") }
+        if before.buyIn == .anywhere, fields.buyIn != .anywhere { parts.append("place") }
+        if before.price == nil, fields.price != nil { parts.append("price") }
+        if before.category.isEmpty, before.type.isEmpty, !fields.category.isEmpty || !fields.type.isEmpty { parts.append("type") }
+        if before.details.isEmpty, !fields.details.isEmpty { parts.append("description") }
+        let photos = fields.photos.count { photo in !photo.isUploaded && !before.photos.contains { $0.id == photo.id } }
+        if photos > 0 { parts.append("\(photos) shop photo\(photos == 1 ? "" : "s")") }
+        guard !parts.isEmpty else { return "" }
+        let list = parts.formatted(.list(type: .and).locale(Locale(identifier: "en_GB")))
+        return list.prefix(1).uppercased() + list.dropFirst() + " came from this page"
+    }
+
     private func read(_ link: URL, with reader: ShopReader) async {
         let product = await reader.product(at: link)
         guard !isClosed else { return }
         // A short link can lead to something already saved.
-        if let saved = savedItem(with: product.link.absoluteString) { return show(saved) }
+        if photosBefore == nil, let saved = savedItem(with: product.link.absoluteString) { return show(saved) }
 
         if !product.isForeign { fill(.name, \.name, product.details.name) }
         fill(.brand, \.brand, product.details.brand)
@@ -487,7 +538,8 @@ final class ItemDraft: Identifiable {
         // From the items, only the names of their categories.
         let categories = list.categories.adding(saved.map { Categories.Group(category: $0.category) })
         async let answer = reader.fillIn(product, categories: categories)
-        for url in product.details.imageURLs.prefix(PhotoFetcher.maximumPhotos) {
+        let sources = Set(fields.photos.flatMap { [$0] + $0.earlier }.compactMap(\.source))
+        for url in product.details.imageURLs.prefix(PhotoFetcher.maximumPhotos) where !sources.contains(url.absoluteString) {
             guard let data = await reader.image(url), !isClosed else { continue }
             let files = files
             guard let name = try? await Task.detached(operation: { try files.save(data, minimumSide: 150) }).value else { continue }
@@ -522,6 +574,8 @@ final class ItemDraft: Identifiable {
         if fields.name.isEmpty {
             isUnread = true
             message = "This shop’s page couldn’t be read. The link is kept, so just add a name."
+        } else if photosBefore != nil, product.details.name == nil, result == nil {
+            message = "This shop’s page couldn’t be read. The link is kept."
         } else if case .failure(let problem) = result {
             message = problem.message
         } else if list.isBroken, result != nil {
@@ -531,15 +585,17 @@ final class ItemDraft: Identifiable {
 
     /// Keeps the photos the item needs, see PhotoChooser. An order the user has made in the meantime stays as it is.
     private func sortPhotos(of product: ShopReader.Product, with reader: ShopReader) async {
-        let shop = fields.photos.filter { !$0.isUploaded }
-        let own = fields.photos.filter(\.isUploaded)
+        // What an owned item already had is never sorted or left out.
+        func isOld(_ photo: Photo) -> Bool { photo.isUploaded || photosBefore?.contains(photo.id) == true }
+        let shop = fields.photos.filter { !isOld($0) }
+        let own = fields.photos.filter(isOld)
         guard !shop.isEmpty, !hasOwnOrder else { return }
         let details = Maggie.Product(name: product.details.name ?? fields.name, brand: product.details.brand ?? fields.brand, link: product.link)
         let choice = await PhotoChooser(files: files, choose: reader.choose).pick(from: shop.map(\.file), own: own.map(\.file), of: details).choice
         guard !isClosed, !hasOwnOrder else { return }
         // Photos may have been added while Maggie was choosing. Nothing goes in front of the main one.
-        let added = fields.photos.filter(\.isUploaded)
-        let isOwnFirst = !ownPhotosGoLast && fields.photos.first?.isUploaded == true
+        let added = fields.photos.filter(isOld)
+        let isOwnFirst = !ownPhotosGoLast && fields.photos.first.map(isOld) == true
         let sorted = shop.enumerated().map { index, photo in
             var photo = photo
             photo.hasBadge = choice.badges.contains(index)
@@ -717,14 +773,14 @@ final class ItemDraft: Identifiable {
     }
 
     private func savePrice(of item: Item, in context: ModelContext) {
+        let isByHand = fields.price != filledPrice.price || filledPrice.isByHand
         if isNew {
-            let isByHand = fields.price != filledPrice.price || filledPrice.isByHand
             item.price = fields.price.map { Price($0, isEnteredByHand: isByHand) }
             return
         }
         guard fields.price != original.price else { return }
         if let old = item.price { context.delete(old) }
-        item.price = fields.price.map { Price($0, isEnteredByHand: true) }
+        item.price = fields.price.map { Price($0, isEnteredByHand: isByHand) }
     }
 
     private func savePhotos(of item: Item, adding newPhotos: [Photo], originals: [String: String], in context: ModelContext) -> Set<String> {

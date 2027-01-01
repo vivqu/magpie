@@ -19,6 +19,8 @@ struct MainWindow: View {
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
+    /// Where the cursor starts in an item's form.
+    @State private var editStart: OwnedField?
     /// The saved item in the "I bought it" sheet.
     @State private var bought: ItemDraft?
     @State private var isSearching = false
@@ -110,10 +112,10 @@ struct MainWindow: View {
                     .showing(isShowing)
             }
             if let draft {
-                EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
+                EditPage(draft: draft, startsAt: draft.isNew ? nil : editStart, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                     .id(ObjectIdentifier(draft))
             } else if let openItem {
-                ItemPage(item: openItem, goBack: goBack, edit: { draft = ItemDraft(openItem) },
+                ItemPage(item: openItem, goBack: goBack, edit: { (draft, editStart) = (ItemDraft(openItem), $0) },
                          buy: openItem.isOwned ? nil : { bought = ItemDraft(openItem) }, open: { trail.append($0) })
                     .id(openItem.persistentModelID)
             } else if screen == .add {

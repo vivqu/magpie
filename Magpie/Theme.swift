@@ -80,6 +80,9 @@ enum Theme {
         static let placeholder: CGFloat = 120
         static let cellImage = CGSize(width: 200, height: 160)
         static let detailsColumn: CGFloat = 364
+        /// The rows on an owned item's page, and the dashed box in an empty one.
+        static let ownedRow: CGFloat = 46
+        static let prompt: CGFloat = 34
         static let missingImage = CGSize(width: 360, height: 440)
         static let photoTile = CGSize(width: 68, height: 68)
         /// The × on a photo, how far it is from the corner, and the larger area around it that takes a click.

@@ -36,7 +36,7 @@ enum BoughtDay {
 struct BoughtDateField: View {
     @Binding var date: Date?
     let prompt: String
-    @State private var isOpen = false
+    @Binding var isOpen: Bool
 
     var body: some View {
         Button { isOpen = true } label: {

@@ -1,8 +1,18 @@
-import Foundation
+import AppKit
 import MagpieCore
 import SwiftData
 import Testing
 @testable import Magpie
+
+private func stripedPNG() -> Data {
+    let context = CGContext(data: nil, width: 600, height: 600, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    for stripe in 0..<6 {
+        context.setFillColor(gray: stripe.isMultiple(of: 2) ? 0.2 : 0.9, alpha: 1)
+        context.fill(CGRect(x: stripe * 100, y: 0, width: 100, height: 600))
+    }
+    return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+}
 
 /// Adding from a link, with made-up shops, rates and answers in place of the network and Claude.
 @MainActor @Suite struct AddingTests {
@@ -232,6 +242,94 @@ import Testing
         let again = await self.draft(reader())
         #expect(again.duplicate?.isSame(as: boots) == true && !again.fields.isOwned)
         #expect(again.save() && again.item?.isOwned == false && boots.isOwned)
+    }
+
+    /// An owned item with one of the user's photos and one from a shop, and no link.
+    private func owned() throws -> Item {
+        let item = Item(position: 1, name: "My boots", category: "Shoes", type: "Boots")
+        item.isOwned = true
+        context.insert(item)
+        item.images = [ItemImage(originalFile: try #require(try files.save(samplePNG())), order: 0, isUploaded: true),
+                       ItemImage(originalFile: try #require(try files.save(samplePNG())), sourceURL: "https://shop.example/a.png", order: 1)]
+        try context.save()
+        return item
+    }
+
+    @Test func aPastedProductPageFillsOnlyWhatIsEmpty() async throws {
+        let item = try owned()
+        let before = item.orderedImages.map(\.originalFile)
+        let draft = ItemDraft(item, files: files)
+        draft.fields.url = "https://shop.example/products/boots"
+        // Whatever Maggie keeps, what the item had isn't hers to leave out.
+        var reader = reader()
+        reader.choose = { photos, _ in .success(Maggie.PhotoChoice(keep: [])) }
+        // Not like the ones it has, or it would count as one of them.
+        reader.image = { _ in stripedPNG() }
+        draft.readPastedPage(with: reader)
+        #expect(draft.isReading && !draft.canSave)
+        await draft.finishReading()
+        #expect(draft.fields.name == "My boots" && draft.fields.brand == "Jo" && draft.fields.type == "Boots" && draft.fields.details == "Suede ankle boots.")
+        #expect(draft.fields.price?.originalAmount == 245 && draft.fields.buyIn == .uk)
+        // The photo it already had from that address isn't added twice.
+        #expect(draft.fields.photos.prefix(2).map(\.file) == before && draft.fields.photos.count == 3)
+        #expect(draft.foundOnPage == "Brand, place, price, description and 1 shop photo came from this page")
+        #expect(draft.canSave && draft.save())
+        #expect(item.isOwned && item.url == "https://shop.example/products/boots" && item.orderedImages.count == 3)
+        #expect(item.price?.isEnteredByHand == false)
+        #expect(item.orderedImages.allSatisfy { FileManager.default.fileExists(atPath: files.original($0.originalFile).path) })
+    }
+
+    @Test func aPastedPageIsReadOnlyForSomethingOwnedWithoutOne() async throws {
+        let unread = reader(ask: { _ in Issue.record("Asked Claude"); return nil })
+        let mug = try #require(try context.fetch(FetchDescriptor<Item>()).first)
+        let saved = ItemDraft(mug, files: files)
+        saved.fields.url = "https://shop.example/products/boots"
+        saved.readPastedPage(with: unread)
+        mug.isOwned = true
+        let linked = ItemDraft(mug, files: files)
+        linked.fields.url = "https://shop.example/products/boots"
+        linked.readPastedPage(with: unread)
+        let typed = ItemDraft(try owned(), files: files)
+        typed.fields.url = "not a link"
+        typed.readPastedPage(with: unread)
+        #expect(!saved.isReading && !linked.isReading && !typed.isReading)
+    }
+
+    @Test func aPageThatCannotBeReadLeavesAnOwnedItemAsItWas() async throws {
+        let item = try owned()
+        let draft = ItemDraft(item, files: files)
+        draft.fields.url = "https://shop.example/products/boots"
+        let fields = draft.fields
+        draft.readPastedPage(with: reader(html: "", status: 403))
+        await draft.finishReading()
+        #expect(draft.fields == fields && draft.message == "This shop’s page couldn’t be read. The link is kept." && draft.canSave)
+        // Cancelling halfway leaves no files behind.
+        let count = try FileManager.default.subpathsOfDirectory(atPath: folder.url.path).count
+        let cancelled = ItemDraft(item, files: files)
+        cancelled.fields.url = "https://shop.example/products/boots"
+        cancelled.readPastedPage(with: reader())
+        await cancelled.finishReading()
+        cancelled.discard()
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: folder.url.path).count == count)
+    }
+
+    @Test func thePhotosAddedOnThePageGoBeforeTheShops() async throws {
+        let item = try owned()
+        let before = item.orderedImages.map(\.originalFile)
+        let draft = ItemDraft(item, files: files)
+        let added = await draft.addOwn([samplePNG(width: 300)])
+        #expect(draft.fields.photos.map(\.file) == [before[0], added, before[1]])
+        #expect(draft.save() && item.orderedImages.count == 3)
+    }
+
+    @Test func anOwnedItemAsksForWhatItLacks() throws {
+        let item = Item(position: 0, name: "Jeans", category: "Clothes")
+        context.insert(item)
+        #expect(OwnedField.missing(on: item) == [.brand, .size, .fit, .link, .bought, .paid, .boughtIn, .notes])
+        (item.size, item.fit, item.notes, item.brand, item.url, item.buyIn) = ("28", "Long", "Hem", "Jo", "https://www.shop.example/jeans", .uk)
+        item.dateBought = BoughtDay.stored(.now)
+        #expect(OwnedField.missing(on: item) == [.paid])
+        #expect(OwnedDetails.host(of: try #require(URL(string: item.url ?? ""))) == "shop.example")
     }
 
     @Test func aSavedLinkIsRecognised() async throws {
