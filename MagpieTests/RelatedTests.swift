@@ -200,4 +200,30 @@ import Testing
         #expect((0..<6).map { Movement.isLoadingTileShown($0, progress: 0.5, reduceMotion: false) } == [true, true, true, true, false, false])
         #expect(Movement.loadingFade(reduceMotion: false) != nil && Movement.related(reduceMotion: false) != nil && Movement.liftedScale(reduceMotion: false) > 1)
     }
+
+    @MainActor @Test func ownedOnesComeFirst() throws {
+        let container = try Storage.open(inMemory: true)
+        let items = (0..<5).map { Item(position: $0, name: "\($0)", category: "Shoes", type: "Boots") }
+        items.forEach(container.mainContext.insert)
+        for item in items.dropFirst() { items[0].relate(to: item) }
+        for item in [items[2], items[4]] { item.isOwned = true }
+        #expect(items[0].relatedOwnedFirst.map(\.name) == ["2", "4", "1", "3"])
+        #expect(BoughtDay.year(Date(timeIntervalSince1970: 1_704_067_200)) == "2024")
+    }
+
+    @MainActor @Test func sizesComeFromOwnedThingsOfTheSameType() throws {
+        let container = try Storage.open(inMemory: true)
+        func item(_ name: String, category: String = "Shoes", type: String = "Boots", isOwned: Bool = true, size: String = "", fit: String = "") -> Item {
+            let item = Item(position: 0, name: name, category: category, type: type)
+            container.mainContext.insert(item)
+            (item.isOwned, item.size, item.fit) = (isOwned, size, fit)
+            return item
+        }
+        let wanted = item("Wanted", isOwned: false)
+        let all = [wanted, item("Sized", size: "38"), item("Fitted", fit: "Small"), item("Neither"), item("Saved", isOwned: false, size: "38"),
+                   item("Sandals", type: "Sandals", size: "38"), item("Toy", category: "Toys", size: "38")]
+        #expect(wanted.sizedLikeThis(in: all).map(\.name) == ["Sized", "Fitted"])
+        #expect(all[1].sizedLikeThis(in: all).map(\.name) == ["Fitted"])
+        #expect(item("No type", type: "", isOwned: false).sizedLikeThis(in: all + [item("Other", type: "", size: "1")]).isEmpty)
+    }
 }

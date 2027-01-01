@@ -1,4 +1,5 @@
 import MagpieCore
+import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,6 +11,7 @@ struct ItemPage: View {
     /// Nil for something that's owned already.
     var buy: (() -> Void)?
     let open: (Item) -> Void
+    @Query(filter: #Predicate<Item> { $0.isOwned }, sort: \Item.position) private var owned: [Item]
     @State private var shownFile: String?
     @State private var isChoosingFile = false
     @State private var isDropTarget = false
@@ -52,7 +54,7 @@ struct ItemPage: View {
     private var pictures: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             GeometryReader { proxy in
-                let related = showsRelated ? Array(item.related.prefix(RelatedLayout.most)) : []
+                let related = showsRelated ? Array(item.relatedOwnedFirst.prefix(RelatedLayout.most)) : []
                 let layout = RelatedLayout(count: related.count, in: proxy.size)
                 ZStack(alignment: .topLeading) {
                     mainPicture
@@ -176,7 +178,7 @@ struct ItemPage: View {
             }
             Spacer().frame(height: Theme.Space.xl)
             if item.isOwned { OwnedDetails(item: item) { edit($0) } } else { savedDetails }
-            let related = item.related
+            let related = item.relatedOwnedFirst
             if !related.isEmpty { RelatedList(items: related, showsPictures: $showsRelated, open: open).textSelection(.disabled) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,6 +190,8 @@ struct ItemPage: View {
             if !item.category.isEmpty || !item.type.isEmpty {
                 section("Type") { Text([item.category, item.type].filter { !$0.isEmpty }.joined(separator: " › ")) }
             }
+            let sized = item.sizedLikeThis(in: CollectionScreen.newestFirst(owned))
+            if !sized.isEmpty { section("\(item.type) I own") { OwnedLikeThis(items: sized, open: open) }.textSelection(.disabled) }
             if !item.recommendedBy.isEmpty || item.recommendedByURL != nil {
                 section("Recommended by") {
                     if !item.recommendedBy.isEmpty { Text(item.recommendedBy) }

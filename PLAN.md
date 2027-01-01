@@ -135,7 +135,7 @@ Things already owned get a tab of their own, next to the ones only saved.
 - [x] Add "I bought it" on a saved item, "I own it" on the add page, and "Move to Saved" in Edit
 - [x] Give owned items their own details, with a prompt for each empty one, and read a product page pasted in Edit
 - [x] Show Collection by type and by color
-- [ ] Show which related items are owned, and the sizes and fit of owned items like the one being looked at
+- [x] Show which related items are owned, and the sizes and fit of owned items like the one being looked at
 
 ## Settings
 

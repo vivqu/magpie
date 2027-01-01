@@ -66,6 +66,9 @@ enum Theme {
         static let filterBar: CGFloat = 44
         static let relatedRow: CGFloat = 32
         static let matchImage: CGFloat = 40
+        /// Says whether a related item is owned.
+        static let dot: CGFloat = 8
+        static let sizedImage: CGFloat = 52
         /// The scroll bar beside the matches.
         static let matchBar: CGFloat = 4
         static let cellHeight: CGFloat = 283

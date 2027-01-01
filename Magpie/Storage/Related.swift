@@ -17,6 +17,18 @@ extension Item {
             .sorted { $0.position < $1.position }
     }
 
+    /// The same ones as the page shows them: what's owned, then what's saved.
+    var relatedOwnedFirst: [Item] {
+        let related = related
+        return related.filter(\.isOwned) + related.filter { !$0.isOwned }
+    }
+
+    /// Of these, the owned things of this one's type whose size or fit is written down.
+    func sizedLikeThis(in items: [Item]) -> [Item] {
+        guard !type.isEmpty else { return [] }
+        return items.filter { $0.isOwned && $0.type == type && $0.category == category && !($0.size.isEmpty && $0.fit.isEmpty) && !$0.isSame(as: self) }
+    }
+
     private func links(with other: Item) -> [ItemLink] { links.filter { $0.from?.isSame(as: other) == true || $0.to?.isSame(as: other) == true } }
 
     /// Links two items for the user, also when they were linked and removed before.

@@ -30,6 +30,9 @@ enum BoughtDay {
         style.timeZone = .gmt
         return stored.formatted(style)
     }
+
+    /// "2027"
+    static func year(_ stored: Date) -> String { String(utc.component(.year, from: stored)) }
 }
 
 /// A day that can be left empty. Clicking it opens a calendar, where it can be typed too.

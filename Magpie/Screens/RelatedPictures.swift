@@ -1,4 +1,5 @@
 import AppKit
+import MagpieCore
 import SwiftUI
 
 /// Where the main picture and the related ones sit, loosely around it. The numbers run the way the list does.
@@ -51,20 +52,36 @@ struct RelatedPictures: View {
             }
             .quiet()
             .help(item.name)
-            .accessibilityLabel(item.name)
+            .accessibilityLabel("\(item.name), \(item.isOwned ? "in my collection" : "saved")")
             .overlay(alignment: .bottomLeading) {
-                Text("\(index + 1)").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.ink)
-                    .fixedSize()
-                    .offset(x: -Theme.Space.l, y: Theme.Space.s)
-                    .accessibilityHidden(true)
+                HStack(spacing: Theme.Space.xs) {
+                    OwnedDot(isOwned: item.isOwned)
+                    Text("\(index + 1)").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.ink)
+                }
+                .fixedSize()
+                .offset(x: -Theme.Space.l, y: Theme.Space.s)
+                .accessibilityHidden(true)
             }
             .position(x: frame.midX, y: frame.midY)
         }
     }
 }
 
+/// Filled for something owned, open for something only saved.
+private struct OwnedDot: View {
+    let isOwned: Bool
+
+    var body: some View {
+        Circle().fill(isOwned ? Theme.Colors.ink : .clear)
+            .strokeBorder(Theme.Colors.ink, lineWidth: Theme.Size.line)
+            .frame(width: Theme.Size.dot, height: Theme.Size.dot)
+            .accessibilityHidden(true)
+    }
+}
+
 /// The numbered list under an item's details, with the eye that shows and hides the pictures.
 struct RelatedList: View {
+    /// What's owned comes first.
     let items: [Item]
     @Binding var showsPictures: Bool
     let open: (Item) -> Void
@@ -85,11 +102,22 @@ struct RelatedList: View {
             .accessibilityLabel("Pictures of related items")
             .accessibilityValue(showsPictures ? "Shown" : "Hidden")
             ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
+                if index == 0 || items[index - 1].isOwned != item.isOwned { heading(isOwned: item.isOwned).padding(.top, index == 0 ? 0 : Theme.Space.s) }
                 Button { open(item) } label: { RelatedRow(number: index + 1, item: item) }
                     .quiet()
             }
         }
         .padding(.bottom, Theme.Space.m)
+    }
+
+    private func heading(isOwned: Bool) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            OwnedDot(isOwned: isOwned)
+            Text(isOwned ? "In my collection" : "Saved").font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+        }
+        .frame(height: Theme.Size.relatedRow)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -98,19 +126,57 @@ private struct RelatedRow: View {
     let item: Item
     @State private var isHovering = false
 
+    /// When it was bought, or what it costs. Empty when that isn't known.
+    private var note: String {
+        item.isOwned ? item.dateBought.map { "Bought \(BoughtDay.year($0))" } ?? "" : item.price.map { Prices.main($0.details) } ?? ""
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text("\(number)").font(Theme.Fonts.control).monospacedDigit().frame(width: Theme.Space.xxl, alignment: .leading)
                 .accessibilityHidden(true)
             Text(item.name).font(Theme.Fonts.body).underline(isHovering)
             Spacer(minLength: Theme.Space.m)
-            Text(item.brand).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+            Text(note).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft).fixedSize()
         }
         .lineLimit(1)
         .frame(height: Theme.Size.relatedRow)
         .contentShape(.rect)
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// On something saved, the owned things of the same type with their size and how they fit, to compare with.
+struct OwnedLikeThis: View {
+    let items: [Item]
+    let open: (Item) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            ForEach(items, id: \.persistentModelID) { item in
+                Button { open(item) } label: {
+                    HStack(alignment: .top, spacing: Theme.Space.m) {
+                        Group {
+                            if let file = item.orderedImages.first?.shownFile { StoredImage(file: file) } else { MissingImage() }
+                        }
+                        .frame(width: Theme.Size.sizedImage, height: Theme.Size.sizedImage)
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            Text(item.size.isEmpty ? item.name : "\(item.name), size \(item.size)").font(Theme.Fonts.body)
+                            if !item.fit.isEmpty {
+                                Text(item.fit).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+                            }
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(.rect)
+                }
+                .quiet()
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.top, Theme.Space.xs)
     }
 }
 
