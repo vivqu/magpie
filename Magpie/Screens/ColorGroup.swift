@@ -27,19 +27,30 @@ nonisolated enum ColorGroup: String, CaseIterable, Identifiable, Sendable {
         let (light, strength) = (lab.x, simd_length(SIMD2(lab.y, lab.z)))
         let angle = atan2(lab.z, lab.y) * 180 / .pi
         let hue = angle < 0 ? angle + 360 : angle
-        // Dark colors look black sooner than light ones look gray.
-        if strength < (light < 12 ? 9 : light < 30 ? 6 : 4) {
-            self = light < 30 ? .black : light > 82 ? .white : .gray
+        // Dark colors look black sooner than light ones look gray, and a little green in a gray is hard to see.
+        if strength < (light < 12 ? 9 : light < 30 || (105..<185).contains(hue) ? 6 : 4) {
+            self = light < 30 ? .black : light > 79 ? .white : .gray
             return
         }
+        let isPale = light > 82 && strength < 7
         switch hue {
         case 105..<185: self = .green
-        case 185..<290: self = light > 82 && strength < 7 ? .white : .blue
-        case 290..<335: self = light > 82 && strength < 7 ? .white : .purple
-        // The rest is warm. Pale is cream or pink, dark or dull is brown.
-        default:
-            if light > 72, strength < 24 { self = .cream } else if (45..<105).contains(hue) { self = light > 55 && strength > 35 ? .yellow : .brown } else { self = light > 72 ? .cream : strength > 28 ? .red : .brown }
+        case 185..<290: self = isPale ? .white : .blue
+        // Navy leans to purple when it's nearly black.
+        case 290..<335: self = isPale ? .white : light > 25 ? .purple : hue < 312 ? .blue : .brown
+        // The rest is warm.
+        case 45..<105: self = Self.warm(light: light, strength: strength, hue: hue)
+        default: self = light > 60 && strength < 38 ? .cream : strength > 24 ? .red : .brown
         }
+    }
+
+    /// Yellow, orange, cream and brown differ in how light and strong they are. Olive is a brown here, and so is wood.
+    private static func warm(light: Double, strength: Double, hue: Double) -> ColorGroup {
+        // Thin gold, which the light on it makes paler.
+        if hue >= 77, light > 62, light < 82, strength >= 17 { return .yellow }
+        if light > 55, strength > 35 { return .yellow }
+        if light > 72 { return strength < 24 ? .cream : .yellow }
+        return hue < 48 && light > 60 ? .cream : .brown
     }
 }
 

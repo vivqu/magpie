@@ -15,12 +15,14 @@ struct CollectionFilter: Hashable {
 
 /// How Collection is laid out.
 enum CollectionLook: String, CaseIterable, Identifiable {
-    case browse
+    case browse, byType, byColor
 
     var id: Self { self }
     var label: String {
         switch self {
         case .browse: "Browse"
+        case .byType: "By type"
+        case .byColor: "By color"
         }
     }
 }
@@ -50,15 +52,26 @@ struct CollectionScreen: View {
         ListScreen(items: items, shown: shown.count, isShowing: isShowing, search: search, empty: .collection, showsPrices: false, add: add, open: open) {
             filters(items)
         } list: { isShowing in
-            RuledGrid(items: shown, minimumWidth: Theme.Size.minimumSquare, height: Theme.Size.squareHeight, isShowing: isShowing) { item in
-                Button { open(item) } label: { PictureCell(item: item) }
-                    .quiet(outlineInside: true)
-                    .photoMenu(item.orderedImages.first?.shownFile, name: item.name)
+            Group {
+                switch look {
+                case .browse: grid(shown, isShowing: isShowing)
+                case .byType: ItemBoxes(groups: ItemGroup.byType(shown, splits: filter.category != nil), isShaded: false, isShowing: isShowing, open: open)
+                case .byColor: ItemBoxes(groups: ItemGroup.byColor(shown), isShaded: true, isShowing: isShowing, open: open)
+                }
             }
+            // Another choice starts at the top.
             .id(filter)
             .id(clears)
         }
         .onChange(of: clears) { filter = CollectionFilter() }
+    }
+
+    private func grid(_ items: [Item], isShowing: Bool) -> some View {
+        RuledGrid(items: items, minimumWidth: Theme.Size.minimumSquare, height: Theme.Size.squareHeight, isShowing: isShowing) { item in
+            Button { open(item) } label: { PictureCell(item: item) }
+                .quiet(outlineInside: true)
+                .photoMenu(item.orderedImages.first?.shownFile, name: item.name)
+        }
     }
 
     /// By when it was bought, or added when that isn't known. Without either, things go last, in the collection's order.
