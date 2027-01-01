@@ -43,6 +43,17 @@ Keep the first row as it is. Only `id` and `name` have to be filled in. Leave an
 
 Leave the other columns blank. Magpie fills them in when it exports a collection.
 
+For things you already own, you can add any of these columns after the last one:
+
+| Column | What goes in it |
+|---|---|
+| `owned` | `yes` for something you own, which goes on Collection. Blank for something you want |
+| `size` | The size you have |
+| `fit` | How it fits, in your own words |
+| `date_bought` | Year first, like `date_added` |
+
+For something you own, `original_price` is what you paid.
+
 **If your list is long, or in a notes app or a document,** let Claude make the file. Give it your list with this prompt:
 
 ```

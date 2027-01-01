@@ -2,15 +2,15 @@ import Foundation
 import MagpieCore
 import SwiftData
 
-typealias Item = SchemaV6.Item
-typealias Price = SchemaV6.Price
-typealias ItemImage = SchemaV6.ItemImage
-typealias ItemLink = SchemaV6.ItemLink
-typealias CatalogImport = SchemaV6.CatalogImport
+typealias Item = SchemaV7.Item
+typealias Price = SchemaV7.Price
+typealias ItemImage = SchemaV7.ItemImage
+typealias ItemLink = SchemaV7.ItemLink
+typealias CatalogImport = SchemaV7.CatalogImport
 
 /// The current shape of the stored data. Once a version is in use, a change gets a new version and a step in MigrationPlan.
-enum SchemaV6: VersionedSchema {
-    static let versionIdentifier = Schema.Version(6, 0, 0)
+enum SchemaV7: VersionedSchema {
+    static let versionIdentifier = Schema.Version(7, 0, 0)
     static let models: [any PersistentModel.Type] = [
         Item.self, Price.self, ItemImage.self, ItemLink.self, CatalogImport.self,
     ]
@@ -37,6 +37,13 @@ enum SchemaV6: VersionedSchema {
         var photosTried: Date?
         /// True once the user has uploaded an image or picked which one goes first.
         var imageChosen: Bool = false
+        /// True for something the user has, which shows on Collection. What they only want shows on Saved.
+        /// For an owned item, the price is what was paid, the link is its product page, and Buy in is where it was bought.
+        var isOwned: Bool = false
+        var size: String = ""
+        /// How it fits, in the user's own words.
+        var fit: String = ""
+        var dateBought: Date?
 
         @Relationship(deleteRule: .cascade, inverse: \Price.item) var price: Price?
         /// In no particular order. Use orderedImages.
@@ -199,12 +206,13 @@ extension Item {
 }
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self]
+    static let schemas: [any VersionedSchema.Type] = [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self]
     static let stages: [MigrationStage] = [
         .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
         .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
         .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
         .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
         .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self),
+        .lightweight(fromVersion: SchemaV6.self, toVersion: SchemaV7.self),
     ]
 }

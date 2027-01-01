@@ -24,6 +24,12 @@ public struct CatalogItem: Equatable, Sendable {
     public var related: [String] = []
     public var relatedByMaggie: [String] = []
     public var relatedRemoved: [String] = []
+    /// True for something the user has.
+    public var isOwned = false
+    public var size = ""
+    public var fit = ""
+    /// yyyy-MM-dd, when it's known.
+    public var dayBought: String?
 
     public init(id: String, name: String, brand: String, category: String, type: String, price: PriceDetails?, isPriceEnteredByHand: Bool, url: String?,
                 imageURLs: [String], buyIn: BuyIn, recommendedBy: String, recommendedByURL: String?, details: String, notes: String, dayAdded: String?) {
@@ -72,6 +78,7 @@ public enum Catalog {
         "id", "brand", "name", "category", "type", "price_usd", "original_price", "original_currency", "fx_rate_to_usd", "fx_date", "price_entered_by",
         "url", "image_url", "more_image_urls", "where_to_buy", "found_through", "found_through_url", "description", "notes", "date_added",
         "related_items", "related_items_by_maggie", "removed_related_items",
+        "owned", "size", "fit", "date_bought",
     ]
 
     /// Everything about the items that fits in a table. It reads back the same.
@@ -93,6 +100,7 @@ public enum Catalog {
                 item.url ?? "", item.imageURLs.first ?? "", item.imageURLs.dropFirst().joined(separator: " "), buyIn,
                 safe(item.recommendedBy), item.recommendedByURL ?? "", safe(item.details), safe(item.notes), item.dayAdded ?? "",
                 item.related.joined(separator: " "), item.relatedByMaggie.joined(separator: " "), item.relatedRemoved.joined(separator: " "),
+                item.isOwned ? "yes" : "", safe(item.size), safe(item.fit), item.dayBought ?? "",
             ]
         })
     }
@@ -217,6 +225,12 @@ public enum Catalog {
             dayAdded: try day("date_added")
         )
         (item.related, item.relatedByMaggie, item.relatedRemoved) = (ids("related_items"), ids("related_items_by_maggie"), ids("removed_related_items"))
+        item.isOwned = switch text("owned").lowercased() {
+        case "": false
+        case "yes": true
+        default: throw Problem(reason: "“\(short(text("owned")))” has to be yes or blank in owned.")
+        }
+        (item.size, item.fit, item.dayBought) = (text("size"), text("fit"), try day("date_bought"))
         return item
     }
 

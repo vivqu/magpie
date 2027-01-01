@@ -4,7 +4,7 @@ Build Magpie as a native SwiftUI app that stores everything on the Mac. It cover
 
 Start by importing my own list of 104 items, 103 of them with links, so there is real data to test against from the first milestone. The list stays on my Mac and isn't in this repo. A new copy of the app starts empty, see [GETTING_STARTED.md](GETTING_STARTED.md).
 
-**Not in the first version:** price drops, boards, clothes I already own, more filters, sorting by anything but price. Recommendations aren't planned at all.
+**Not in the first version:** price drops, boards, more filters, sorting by anything but price. Recommendations aren't planned at all.
 
 ## Milestones
 
@@ -44,6 +44,7 @@ Text from shop pages is untrusted. Maggie gets no tools when reading a page, and
 
 - **Item:** name, brand, type, category, link, description, notes, recommended by (name and link), Buy in (UK, Europe, USA, China, Korea or anywhere), date added.
 - **Price:** original amount and currency, exchange rate, rate date, US dollars once converted, and whether I entered it.
+- **Owned item:** whether it's owned, size, how it fits, date bought. What was paid is its price, and where it was bought is its Buy in.
 - **Image:** the original file, the cutout, its order, and whether it was generated or uploaded.
 - **Link between two items:** who made it, me or Maggie.
 
@@ -122,6 +123,17 @@ The last task doesn't depend on any screen, so it can run alongside the others.
 - [x] Explain what's wrong with a file that can't be imported, the same on Explore and in Settings. From 40% unreadable rows, nothing is added
 - [x] Save new photos that have a background as JPEG when that's smaller, once they're kept with an item. Photos that are see-through anywhere stay as they are
 - [x] Create a flat cover photo from an item's photos with OpenAI, when adding or editing it. Only on a click, and offered until the first photo is one without a background
+
+## Version 2: Collection
+
+Things already owned get a tab of their own, next to the ones only saved.
+
+- [x] Store whether an item is owned, its size, how it fits and when it was bought, and add them to the CSV file
+- [ ] Rename All to Saved, and add Collection with its grid, filters, search and empty screen
+- [ ] Add "I bought it" on a saved item, "I own it" on the add page, and "Move to Saved" in Edit
+- [ ] Give owned items their own details, with a prompt for each empty one, and read a product page pasted in Edit
+- [ ] Show Collection by type and by color
+- [ ] Show which related items are owned, and the sizes and fit of owned items like the one being looked at
 
 ## Settings
 

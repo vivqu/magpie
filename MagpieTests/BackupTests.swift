@@ -27,6 +27,8 @@ import Testing
         let files = ImageFiles(folder: collection.appending(path: "Images"))
         added.images.append(ItemImage(originalFile: try #require(try files.save(samplePNG())), order: 0, isUploaded: true))
         added.buyIn = .china
+        (added.isOwned, added.size, added.fit) = (true, "38", "=Runs small,\nfine with thin socks")
+        added.dateBought = Date(timeIntervalSince1970: 1_798_761_600)
         added.relate(to: items[0])
         #expect(items[1].suggest(items[2]) && items[3].suggest(items[4]))
         items[3].unrelate(from: items[4])
@@ -56,6 +58,9 @@ import Testing
         #expect(new.new.count == 105 && new.here == 0)
         try CollectionFile.add(new.new, to: other)
         #expect(try CollectionFile.text(in: other) == text)
+        let owned = try other.fetch(FetchDescriptor<Item>(predicate: #Predicate { $0.isOwned }))
+        #expect(owned.count == 1 && owned[0].size == "38" && owned[0].fit == "=Runs small,\nfine with thin socks")
+        #expect(owned[0].dateBought == Date(timeIntervalSince1970: 1_798_761_600))
         let links = try other.fetch(FetchDescriptor<ItemLink>())
         #expect(links.count == 3 && links.count(where: \.madeByMaggie) == 1 && links.count(where: \.isRemoved) == 1)
     }

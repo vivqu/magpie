@@ -20,6 +20,8 @@ enum CollectionFile {
             imageURLs: item.orderedImages.compactMap(\.sourceURL).filter(isWebAddress), buyIn: item.buyIn,
             recommendedBy: item.recommendedBy, recommendedByURL: item.recommendedByURL, details: item.details, notes: item.notes,
             dayAdded: item.dateAdded?.formatted(.iso8601.year().month().day()))
+        (row.isOwned, row.size, row.fit) = (item.isOwned, item.size, item.fit)
+        row.dayBought = item.dateBought?.formatted(.iso8601.year().month().day())
         // A link is written once, with the item it was made from.
         for link in item.linksOut.sorted(by: { ($0.to?.position ?? 0) < ($1.to?.position ?? 0) }) {
             guard let id = link.to?.catalogID else { continue }

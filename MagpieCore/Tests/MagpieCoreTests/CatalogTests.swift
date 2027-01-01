@@ -89,6 +89,7 @@ import Testing
         (items[5].related, items[5].relatedByMaggie, items[5].relatedRemoved) = (["item-001", "added-1a"], ["item-002"], ["item-003"])
         for (index, place) in BuyIn.allCases.enumerated() { items[10 + index].buyIn = place }
         items[6].dayAdded = "2026-12-26"
+        (items[7].isOwned, items[7].size, items[7].fit, items[7].dayBought) = (true, "-4", "Snug, \"but fine\"", "2027-01-01")
         let text = Catalog.text(for: items)
         let result = Catalog.parse(text)
         #expect(result.failures.isEmpty && result.items == items)
@@ -120,6 +121,20 @@ import Testing
         #expect(missing(without(["url"])) == ["url"])
         #expect(missing(without(["date_added", "url", "original_currency"])) == ["original_currency", "url", "date_added"])
         #expect(Catalog.parse("id,name\n1,x").items.isEmpty)
+    }
+
+    /// What's owned came later, so a file can have those columns or not.
+    @Test func whatIsOwnedIsOptional() {
+        let old = Catalog.parse(Self.file([Self.row(["id": "a", "name": "Mug"])])).items.first
+        #expect(old?.isOwned == false && old?.size == "" && old?.fit == "" && old?.dayBought == nil)
+        func read(_ owned: String, _ day: String = "") -> CatalogResult {
+            Catalog.parse("\(Self.columns),owned,size,fit,date_bought\n\(Self.row(["id": "a", "name": "Mug"])),\(owned),M,Fits well,\(day)")
+        }
+        let new = read("Yes", "2024-05-06").items.first
+        #expect(new?.isOwned == true && new?.size == "M" && new?.fit == "Fits well" && new?.dayBought == "2024-05-06")
+        #expect(read("").items.first?.isOwned == false)
+        #expect(read("maybe").failures.first?.reason == "“maybe” has to be yes or blank in owned.")
+        #expect(read("yes", "May 2024").failures.first?.reason == "The date “May 2024” has to look like 2027-01-15.")
     }
 
     @Test func otherFilesArentCSV() {

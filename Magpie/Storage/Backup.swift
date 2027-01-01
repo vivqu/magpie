@@ -106,7 +106,7 @@ enum Backup {
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: folder) }
         try copyStoreFiles(from: backup, to: folder)
-        let schema = Schema(versionedSchema: SchemaV6.self)
+        let schema = Schema(versionedSchema: SchemaV7.self)
         let container = try ModelContainer(for: schema, migrationPlan: MigrationPlan.self,
                                            configurations: ModelConfiguration(schema: schema, url: folder.appending(path: store)))
         return try withExtendedLifetime(container) { try read(ModelContext(container)) }

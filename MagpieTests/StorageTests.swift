@@ -88,6 +88,33 @@ import Testing
     }
 }
 
+@MainActor @Suite struct OwnedStorageTests {
+    /// Everything saved before there was a Collection tab is something the user wants, not something they have.
+    @Test func anOlderCollectionOpensWithNothingOwned() throws {
+        let folder = try TemporaryFolder()
+        let store = folder.url.appending(path: "Magpie.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV6.self)
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store))
+            let boots = SchemaV6.Item(position: 0, name: "Boots", category: "Shoes", notes: "Half a size up")
+            let dress = SchemaV6.Item(position: 1, name: "Dress", category: "Clothes")
+            old.mainContext.insert(boots)
+            old.mainContext.insert(dress)
+            boots.price = SchemaV6.Price(PriceDetails(originalAmount: 98, originalCurrency: "USD", usd: 98))
+            boots.images.append(SchemaV6.ItemImage(originalFile: "boots.png", order: 0, isUploaded: true))
+            old.mainContext.insert(SchemaV6.ItemLink(from: boots, to: dress, madeByMaggie: false))
+            try old.mainContext.save()
+        }
+        let container = try Storage.open(in: folder.url)
+        let items = try container.mainContext.fetch(FetchDescriptor<Item>(sortBy: [SortDescriptor(\.position)]))
+        #expect(items.map(\.name) == ["Boots", "Dress"] && items.allSatisfy { !$0.isOwned && $0.size.isEmpty && $0.fit.isEmpty && $0.dateBought == nil })
+        #expect(items[0].notes == "Half a size up" && items[0].price?.usd == 98 && items[0].images.map(\.originalFile) == ["boots.png"])
+        #expect(items[0].related.map(\.name) == ["Dress"])
+        let backups = try FileManager.default.contentsOfDirectory(atPath: folder.url.appending(path: "Backups").path)
+        #expect(backups.count == 1 && backups[0].hasSuffix("from version 6.0.0"))
+    }
+}
+
 @MainActor @Suite struct SortTests {
     @Test func aCollectionSortsByDollars() throws {
         let container = try Storage.open(inMemory: true)

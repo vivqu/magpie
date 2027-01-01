@@ -13,6 +13,8 @@ enum CatalogImporter {
             type: entry.type, url: entry.url, details: entry.details, notes: entry.notes,
             recommendedBy: entry.recommendedBy, recommendedByURL: entry.recommendedByURL, buyIn: entry.buyIn,
             dateAdded: entry.dayAdded.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) })
+        (item.isOwned, item.size, item.fit) = (entry.isOwned, entry.size, entry.fit)
+        item.dateBought = entry.dayBought.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) }
         context.insert(item)
         item.price = entry.price.map { Price($0, isEnteredByHand: entry.isPriceEnteredByHand) }
         // The files come later, from Download missing photos in Settings.
