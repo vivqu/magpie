@@ -3,7 +3,8 @@ import AppKit
 import MagpieCore
 import SwiftData
 
-/// Asks Maggie about every saved link, one at a time, and writes down which items are sold only in the US.
+/// Asks Maggie about every saved link, one at a time, and writes down which items the page says are
+/// from the US or sold only there.
 /// It changes nothing in the collection: `Magpie -CheckUSA <results file>`
 /// Once the results have been looked over, `Magpie -TagUSA <file with one catalog id per line>` adds the tags.
 @MainActor

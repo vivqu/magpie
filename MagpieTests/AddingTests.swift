@@ -92,6 +92,16 @@ import Testing
         #expect(await draft(reader()).fields.buyIn == .uk)
     }
 
+    @Test func buyInIsWhereANewBrandIsFrom() async throws {
+        var answer = Maggie.Answer()
+        (answer.origin, answer.buyIn) = (.korea, .uk)
+        let found = answer
+        #expect(await draft(reader(ask: { _ in .success(found) })).fields.buyIn == .korea)
+        // The brand's saved items come first.
+        context.insert(Item(position: -1, name: "Old", brand: "Jo", category: "Shoes", buyIn: .usa))
+        #expect(await draft(reader(ask: { _ in .success(found) })).fields.buyIn == .usa)
+    }
+
     @Test func buyInFollowsATypedBrandUntilTheUserPicks() async throws {
         context.insert(Item(position: -1, name: "Coat", brand: "Jo", category: "Clothes", buyIn: .china))
         try context.save()
