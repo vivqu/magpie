@@ -4,7 +4,7 @@ import SwiftData
 
 /// The form's working copy, for an item being edited or a new one. Nothing reaches the collection until Save.
 @MainActor @Observable
-final class ItemDraft {
+final class ItemDraft: Identifiable {
     struct Photo: Equatable, Identifiable {
         var file: String
         /// Where it came from, for a photo from the shop's page.
@@ -19,6 +19,8 @@ final class ItemDraft {
         /// What it was before its background was removed with the sparkle. At most one, kept as long as the photo is.
         var earlier: [Photo] = []
         var id: String { file }
+        /// Taken by the user, not by the shop, whatever has been done to it since.
+        var isOwn: Bool { (earlier.first ?? self).isUploaded && !isCover }
         /// The file to show.
         var shown: String { showsOriginal ? file : cutout ?? file }
     }
@@ -35,6 +37,11 @@ final class ItemDraft {
         var recommendedByURL: String
         var details: String
         var notes: String
+        var isOwned = false
+        var size = ""
+        var fit = ""
+        /// Midnight UTC, see BoughtDay.
+        var dateBought: Date?
         /// The first one is the main photo everywhere.
         var photos: [Photo]
         /// Photos from a new item's shop that Maggie left out. Any of them can be added until it's saved, and then they're deleted.
@@ -75,7 +82,8 @@ final class ItemDraft {
     private var hasPickedPlace = false
     private var reading: Task<Void, Never>?
     private var isClosed = false
-    private(set) var isSaved = false
+    /// True once it's been saved on the other tab, Saved or Collection, than it was on.
+    private(set) var hasMoved = false
     /// True once the user has added, moved or removed a photo.
     private var hasArrangedPhotos = false
     /// True once the user has moved or removed one, so the order is theirs.
@@ -110,12 +118,12 @@ final class ItemDraft {
     }
 
     /// A new item, from a link or a photo.
-    init(newIn context: ModelContext, link: String = "", files: ImageFiles = .shared) {
+    init(newIn context: ModelContext, link: String = "", isOwned: Bool = false, files: ImageFiles = .shared) {
         isNew = true
         self.context = context
         self.files = files
         let fields = Fields(name: "", brand: "", buyIn: .anywhere, category: "", type: "", url: link, recommendedBy: "",
-                        recommendedByURL: "", details: "", notes: "", photos: [])
+                        recommendedByURL: "", details: "", notes: "", isOwned: isOwned, photos: [])
         self.fields = fields
         original = fields
     }
@@ -130,6 +138,7 @@ final class ItemDraft {
             name: item.name, brand: item.brand, buyIn: item.buyIn, price: item.price?.details, category: item.category,
             type: item.type, url: item.url ?? "", recommendedBy: item.recommendedBy,
             recommendedByURL: item.recommendedByURL ?? "", details: item.details, notes: item.notes,
+            isOwned: item.isOwned, size: item.size, fit: item.fit, dateBought: item.dateBought,
             photos: item.orderedImages.map(photo), related: item.related)
     }
 
@@ -137,6 +146,28 @@ final class ItemDraft {
     var canSave: Bool { !isNew || (!isReading && !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var hasChanges: Bool { fields != original || !cleaning.isEmpty || creatingCover != nil || (isEditingPrice && typedPrice != .some(fields.price)) }
+
+    // MARK: Collection
+
+    /// True while the price is the one that was already there.
+    var hasSavedPrice: Bool { fields.price != nil && fields.price == original.price }
+
+    /// Saves the item as owned, or as only wanted again. Its size, fit and date stay either way.
+    /// Returns false, with a message, when something needs fixing first.
+    func move(toCollection isOwned: Bool) -> Bool {
+        let before = fields.isOwned
+        fields.isOwned = isOwned
+        if save() { return true }
+        fields.isOwned = before
+        return false
+    }
+
+    /// Adds photos in front of the others, in the order given.
+    func addFirst(_ images: [Data]) async {
+        let before = Set(fields.photos.map(\.id))
+        await add(images)
+        for (place, photo) in fields.photos.filter({ !before.contains($0.id) }).enumerated() { move(photo, to: place) }
+    }
 
     // MARK: Buy in
 
@@ -537,7 +568,10 @@ final class ItemDraft {
         let own = fields.photos.filter(\.isUploaded)
         let link = fields.url == original.url ? nil : fields.url
         let related = fields.related
+        // Saved again, it goes where the user was adding it.
+        let isOwned = fields.isOwned
         fields = Self.fields(of: saved, files: files)
+        fields.isOwned = isOwned
         original = fields
         fields.photos += own
         if !notes.isEmpty { fields.notes = notes }
@@ -628,6 +662,11 @@ final class ItemDraft {
         item.recommendedByURL = recommendedByURL
         item.details = trimmed(fields.details)
         item.notes = trimmed(fields.notes)
+        let hasMoved = !isNew && item.isOwned != fields.isOwned
+        item.isOwned = fields.isOwned
+        item.size = trimmed(fields.size)
+        item.fit = trimmed(fields.fit)
+        item.dateBought = fields.dateBought
         savePrice(of: item, in: context)
         // Only what changed here, so a link made in the meantime stays.
         let before = isNew ? [] : original.related
@@ -649,7 +688,7 @@ final class ItemDraft {
         newFiles = []
         close()
         self.item = item
-        isSaved = true
+        self.hasMoved = hasMoved
         return true
     }
 

@@ -99,6 +99,10 @@ enum Theme {
         static let formRow: CGFloat = 52
         static let priceField: CGFloat = 34
         static let waitingBar: CGFloat = 14
+        /// The sheet for "I bought it".
+        static let boughtSheet: CGFloat = 480
+        static let boughtPhoto = CGSize(width: 96, height: 104)
+        static let boughtLabel: CGFloat = 110
         static let addColumn: CGFloat = 640
         static let addDropArea: CGFloat = 200
         /// The space each photo has on the first add page once there are four or more.

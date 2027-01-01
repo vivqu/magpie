@@ -105,6 +105,55 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(files.load(item.images[0].originalFile, small: true)?.width == 640)
     }
 
+    @Test func buyingMovesAnItemToCollectionAndBackKeepsWhatWasFilledIn() async throws {
+        let container = try open()
+        let item = try #require(try items(container).first { $0.price != nil })
+        let shop = try #require(try files.save(samplePNG()))
+        item.images = [ItemImage(originalFile: shop, sourceURL: "https://shop.example/a.jpg", order: 0)]
+        try container.mainContext.save()
+        let price = try #require(item.price?.details)
+        let isByHand = item.price?.isEnteredByHand
+
+        let bought = ItemDraft(item, files: files)
+        #expect(bought.hasSavedPrice)
+        await bought.addFirst([samplePNG(width: 300), samplePNG(width: 400)])
+        let cut = ItemDraft.Photo(file: "cut.png", isUploaded: true, earlier: [ItemDraft.Photo(file: shop)])
+        #expect(!cut.isOwn && !ItemDraft.Photo(file: "cover.png", isUploaded: true, isCover: true).isOwn)
+        #expect(bought.fields.photos.map(\.isOwn) == [true, true, false] && bought.fields.photos.last?.file == shop)
+        bought.fields.size = " 7 "
+        bought.fields.dateBought = BoughtDay.stored(.now)
+        #expect(!item.isOwned && item.size.isEmpty)
+        #expect(bought.move(toCollection: true) && bought.hasMoved)
+        #expect(item.isOwned && item.size == "7" && item.dateBought == bought.fields.dateBought && item.orderedImages.count == 3)
+        // A price that wasn't touched is the same one as before.
+        #expect(item.price?.details == price && item.price?.isEnteredByHand == isByHand)
+
+        let back = ItemDraft(item, files: files)
+        #expect(back.move(toCollection: false) && back.hasMoved)
+        #expect(!item.isOwned && item.size == "7" && item.dateBought == bought.fields.dateBought)
+
+        // An ordinary save stays where it was, and a save that can't go ahead moves nothing.
+        let edit = ItemDraft(item, files: files)
+        edit.fields.notes = "warm"
+        #expect(edit.save() && !edit.hasMoved)
+        let unnamed = ItemDraft(item, files: files)
+        unnamed.fields.name = ""
+        #expect(!unnamed.move(toCollection: true) && !unnamed.fields.isOwned && !item.isOwned)
+    }
+
+    @Test(arguments: ["Pacific/Honolulu", "UTC", "Europe/London", "Asia/Seoul", "Pacific/Auckland"]) func theDayBoughtIsTheSameEverywhere(zone: String) throws {
+        let zone = try #require(TimeZone(identifier: zone))
+        let day = try Date("2027-01-01", strategy: .iso8601.year().month().day())
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        for hour in [0, 12, 23] {
+            let picked = try #require(local.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: hour)))
+            #expect(BoughtDay.stored(picked, in: zone) == day)
+        }
+        #expect(local.dateComponents([.year, .month, .day], from: BoughtDay.shown(day, in: zone)) == DateComponents(year: 2027, month: 1, day: 1))
+        #expect(BoughtDay.text(day) == "1 January 2027")
+    }
+
     @Test func problemsStopTheSave() throws {
         let item = try items(open())[0]
         let draft = ItemDraft(item, files: files)

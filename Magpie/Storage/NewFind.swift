@@ -20,6 +20,8 @@ final class NewFind {
 
     var link = "" { didSet { if link != oldValue { message = "" } } }
     private(set) var photos: [Photo] = []
+    /// Whether it's something the user has, which goes to Collection.
+    var isOwned = false
     var message = ""
     private var loading: Task<Void, Never>?
     private var loads = 0

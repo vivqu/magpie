@@ -5,6 +5,8 @@ struct ItemPage: View {
     let item: Item
     let goBack: () -> Void
     let edit: () -> Void
+    /// Nil for something that's owned already.
+    var buy: (() -> Void)?
     let open: (Item) -> Void
     @State private var shownFile: String?
     @Environment(\.openURL) private var openURL
@@ -158,6 +160,7 @@ struct ItemPage: View {
         HStack(spacing: Theme.Space.s) {
             Spacer()
             Button("Edit", action: edit).buttonStyle(TextButtonStyle()).keyboardShortcut("e")
+            if let buy { Button("I bought it", action: buy).buttonStyle(OutlineButtonStyle()) }
             if let url = item.url.flatMap({ URL(string: $0) }) {
                 Button("Open in shop") { openURL(url) }.buttonStyle(SolidButtonStyle())
             }

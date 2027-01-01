@@ -66,7 +66,8 @@ Magpie starts empty. [GETTING_STARTED.md](GETTING_STARTED.md) explains how to ad
 - **Saved:** the things you want in a grid, filtered by category, price and where to buy it.
 - **Collection:** the things you own, as a wall of pictures, filtered by category, color and brand.
 - **Item page:** photos, price, notes, who recommended it, and related items.
-- **Add:** paste a link, check the details, save.
+- **Add:** paste a link, check the details, save. Say whether you want it or own it.
+- **I bought it:** moves something you saved to your Collection.
 - **Prices in dollars:** other currencies are converted at that day's rate, and the original price is kept.
 - **CSV file:** export the whole collection as one table, or import one. An import only adds items, and never changes one that's there.
 - **Backup:** a folder with the collection and every photo, made and restored from Settings.

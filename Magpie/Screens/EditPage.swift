@@ -161,7 +161,7 @@ struct EditPage: View {
         row("Buy in") {
             waiting(.buyIn, width: 80) { choice(draft.fields.buyIn.label, name: "Buy in") { buyInPicker } }
         }
-        row("Price") { waiting(.price, width: 80) { priceRow } }
+        row("Price") { waiting(.price, width: 80) { PriceField(draft: draft, isFocused: $isPriceFocused) } }
         row("Type") { waiting(.type, width: 140) { typeRow } }
         row("Link") { field("Paste a link", $draft.fields.url, name: "Link") }
         recommendedRow
@@ -202,72 +202,6 @@ struct EditPage: View {
             .accessibilityLabel(name ?? prompt)
     }
 
-    private func choice(_ value: String, name: String, @ViewBuilder options: () -> some View) -> some View {
-        Menu(content: options) {
-            HStack(spacing: Theme.Space.s) {
-                Text(value)
-                Image(systemName: "chevron.down").font(Theme.Fonts.chevronIcon)
-            }
-            .contentShape(.rect)
-            .accessibilityElement(children: .combine)
-        }
-        .menuStyle(.button).quiet().menuIndicator(.hidden).fixedSize()
-        .accessibilityLabel(name)
-        .accessibilityValue(value)
-    }
-
-    // MARK: Price
-
-    @ViewBuilder private var priceRow: some View {
-        if draft.isEditingPrice {
-            HStack(spacing: Theme.Space.s) {
-                choice(draft.priceCurrency, name: "Currency") {
-                    Picker("Currency", selection: $draft.priceCurrency) {
-                        ForEach(currencies, id: \.self) { Text($0).tag($0) }
-                    }
-                    .pickerStyle(.inline).labelsHidden()
-                }
-                .padding(.horizontal, Theme.Space.s)
-                .frame(height: Theme.Size.priceField)
-                .border(Theme.Colors.ink, width: Theme.Size.line)
-                .task(id: draft.priceCurrency) { await draft.loadRate(ShopReader.live.rate) }
-                TextField("Price", text: $draft.priceText, prompt: Text(""))
-                    .labelsHidden()
-                    .textFieldStyle(.plain)
-                    .font(Theme.Fonts.formPrice)
-                    .padding(.horizontal, Theme.Space.s)
-                    .frame(width: 100, height: Theme.Size.priceField)
-                    .border(Theme.Colors.ink, width: Theme.Size.outline)
-                    .focused($isPriceFocused)
-                    .onSubmit { draft.keepPrice() }
-                    .onExitCommand { draft.putOldPriceBack() }
-                    // A moment later, or the form gives the cursor to its first field instead.
-                    .task {
-                        try? await Task.sleep(for: .milliseconds(50))
-                        isPriceFocused = true
-                    }
-                    .onChange(of: isPriceFocused) { _, isFocused in
-                        if !isFocused { draft.keepPrice() }
-                    }
-                if case .some(.some(let price)) = draft.typedPrice, price.originalCurrency != "USD" {
-                    Text(price.usd.map { "is \(Prices.wholeDollars($0))" } ?? "Converts when you’re back online")
-                        .font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
-                }
-            }
-            // The boxes are taller than text, and the row shouldn't grow when they appear.
-            .padding(.vertical, -Theme.Space.s)
-        } else {
-            Button { draft.startEditingPrice() } label: { PriceText(price: draft.fields.price) }
-                .quiet()
-                .accessibilityHint("Edits the price")
-        }
-    }
-
-    private var currencies: [String] {
-        let common = ["USD", "GBP", "EUR", "JPY", "CAD", "AUD", "CHF", "SEK", "DKK", "NOK"]
-        return common.contains(draft.priceCurrency) ? common : [draft.priceCurrency] + common
-    }
-
     // MARK: Type
 
     /// The categories and types in the person's own list, and any others in the collection.
@@ -305,27 +239,19 @@ struct EditPage: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: Theme.Space.s) {
-            if !draft.isNew {
-                Button("Delete…") { isConfirmingDelete = true }
-                    .buttonStyle(TextButtonStyle())
-                    // Lines the word up with the form's labels.
-                    .padding(.leading, -Theme.Space.l)
+        // An owned item has one more button, which doesn't fit beside the others in the narrowest window.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) {
+                changes
+                Spacer(minLength: 0)
+                endings
             }
-            Spacer()
-            Button("Cancel") {
-                draft.discard()
-                finish()
-            }
-            .buttonStyle(TextButtonStyle())
-            if let saved = draft.duplicate {
-                Button("Save again") { if draft.save() { finish() } }.buttonStyle(OutlineButtonStyle())
-                Button("Open saved item") { open(saved) }.buttonStyle(SolidButtonStyle())
-            } else {
-                Button("Save") { if draft.save() { finish() } }
-                    .buttonStyle(SolidButtonStyle())
-                    .keyboardShortcut("s")
-                    .disabled(!draft.canSave)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Theme.Space.s) { changes }
+                HStack(spacing: Theme.Space.s) {
+                    Spacer(minLength: 0)
+                    endings
+                }
             }
         }
         .padding(.top, Theme.Space.l)
@@ -337,18 +263,121 @@ struct EditPage: View {
             Text("Its photos and notes are deleted too. This can’t be undone.")
         }
     }
+
+    @ViewBuilder private var changes: some View {
+        if !draft.isNew {
+            Button("Delete…") { isConfirmingDelete = true }
+                .buttonStyle(TextButtonStyle())
+                // Lines the word up with the form's labels.
+                .padding(.leading, -Theme.Space.l)
+            if draft.fields.isOwned {
+                Button("Move to Saved") { if draft.move(toCollection: false) { finish() } }.buttonStyle(TextButtonStyle())
+            }
+        }
+    }
+
+    @ViewBuilder private var endings: some View {
+        Button("Cancel") {
+            draft.discard()
+            finish()
+        }
+        .buttonStyle(TextButtonStyle())
+        if let saved = draft.duplicate {
+            Button("Save again") { if draft.save() { finish() } }.buttonStyle(OutlineButtonStyle())
+            Button("Open saved item") { open(saved) }.buttonStyle(SolidButtonStyle())
+        } else {
+            Button("Save") { if draft.save() { finish() } }
+                .buttonStyle(SolidButtonStyle())
+                .keyboardShortcut("s")
+                .disabled(!draft.canSave)
+        }
+    }
+}
+
+/// A menu that looks like the value it holds.
+@MainActor private func choice(_ value: String, name: String, @ViewBuilder options: () -> some View) -> some View {
+    Menu(content: options) {
+        HStack(spacing: Theme.Space.s) {
+            Text(value)
+            Image(systemName: "chevron.down").font(Theme.Fonts.chevronIcon)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+    .menuStyle(.button).quiet().menuIndicator(.hidden).fixedSize()
+    .accessibilityLabel(name)
+    .accessibilityValue(value)
+}
+
+/// The price, which turns into boxes for an amount and a currency when it's clicked.
+struct PriceField: View {
+    @Bindable var draft: ItemDraft
+    @FocusState.Binding var isFocused: Bool
+    /// Shown after the price in place of how it was converted.
+    var hint: String?
+
+    @ViewBuilder var body: some View {
+        if draft.isEditingPrice {
+            HStack(spacing: Theme.Space.s) {
+                choice(draft.priceCurrency, name: "Currency") {
+                    Picker("Currency", selection: $draft.priceCurrency) {
+                        ForEach(currencies, id: \.self) { Text($0).tag($0) }
+                    }
+                    .pickerStyle(.inline).labelsHidden()
+                }
+                .padding(.horizontal, Theme.Space.s)
+                .frame(height: Theme.Size.priceField)
+                .border(Theme.Colors.ink, width: Theme.Size.line)
+                .task(id: draft.priceCurrency) { await draft.loadRate(ShopReader.live.rate) }
+                TextField("Price", text: $draft.priceText, prompt: Text(""))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .font(Theme.Fonts.formPrice)
+                    .padding(.horizontal, Theme.Space.s)
+                    .frame(width: 100, height: Theme.Size.priceField)
+                    .border(Theme.Colors.ink, width: Theme.Size.outline)
+                    .focused($isFocused)
+                    .onSubmit { draft.keepPrice() }
+                    .onExitCommand { draft.putOldPriceBack() }
+                    // A moment later, or the form gives the cursor to its first field instead.
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        isFocused = true
+                    }
+                    .onChange(of: isFocused) { _, isFocused in
+                        if !isFocused { draft.keepPrice() }
+                    }
+                if case .some(.some(let price)) = draft.typedPrice, price.originalCurrency != "USD" {
+                    Text(price.usd.map { "is \(Prices.wholeDollars($0))" } ?? "Converts when you’re back online")
+                        .font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
+                }
+            }
+            // The boxes are taller than text, and the row shouldn't grow when they appear.
+            .padding(.vertical, -Theme.Space.s)
+        } else {
+            Button { draft.startEditingPrice() } label: { PriceText(price: draft.fields.price, hint: hint) }
+                .quiet()
+                .accessibilityHint("Edits the price")
+        }
+    }
+
+    private var currencies: [String] {
+        let common = ["USD", "GBP", "EUR", "JPY", "CAD", "AUD", "CHF", "SEK", "DKK", "NOK"]
+        return common.contains(draft.priceCurrency) ? common : [draft.priceCurrency] + common
+    }
 }
 
 /// The price as plain text, underlined when pointed at.
 private struct PriceText: View {
     let price: PriceDetails?
+    let hint: String?
     @State private var isHovering = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             if let price {
                 Text(Prices.main(price)).font(Theme.Fonts.formPrice).underline(isHovering)
-                if let note = Prices.conversionNote(price) {
+                if let note = hint ?? Prices.conversionNote(price) {
                     Text(note).font(Theme.Fonts.control).foregroundStyle(Theme.Colors.inkSoft)
                 }
             } else {

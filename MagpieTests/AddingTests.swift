@@ -209,6 +209,21 @@ import Testing
         without.discard()
     }
 
+    @Test func somethingOwnedGoesToCollection() async throws {
+        let draft = ItemDraft(newIn: context, link: "https://shop.example/products/boots", isOwned: true, files: files)
+        #expect(!draft.hasChanges)
+        draft.startReading(with: reader())
+        await draft.finishReading()
+        #expect(draft.save())
+        let boots = try #require(draft.item)
+        #expect(boots.isOwned && !boots.name.isEmpty && !draft.hasMoved)
+
+        // Found again as something to want, the same link says so, and a second copy goes to Saved.
+        let again = await self.draft(reader())
+        #expect(again.duplicate?.isSame(as: boots) == true && !again.fields.isOwned)
+        #expect(again.save() && again.item?.isOwned == false && boots.isOwned)
+    }
+
     @Test func aSavedLinkIsRecognised() async throws {
         let unused = reader(ask: { _ in Issue.record("Asked Claude"); return nil })
         let same = await draft(unused, link: "https://shop.example/collections/all/products/mug?variant=2")

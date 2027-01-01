@@ -17,6 +17,8 @@ struct MainWindow: View {
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     @State private var draft: ItemDraft?
+    /// The saved item in the "I bought it" sheet.
+    @State private var bought: ItemDraft?
     @State private var isSearching = false
     @State private var searchText = ""
     /// Goes up each time the search field should get the keyboard.
@@ -56,7 +58,10 @@ struct MainWindow: View {
         .onAppear { screen = SpeedTest.startsOn ?? startsOn }
         #endif
         .onChange(of: screen) { opened.insert(screen) }
-        .onChange(of: draft != nil, initial: true) { OpenWork.form.set(draft != nil) }
+        .onChange(of: draft != nil || bought != nil, initial: true) { OpenWork.form.set(draft != nil || bought != nil) }
+        .sheet(item: Binding(get: { bought }, set: { if $0 == nil { closeBought() } })) { bought in
+            BoughtSheet(draft: bought, finish: { finish(bought) }, cancel: closeBought)
+        }
         .onChange(of: find.isEmpty, initial: true) { OpenWork.addPage.set(!find.isEmpty) }
         .alert("Couldn’t delete the item", isPresented: Binding(get: { deleteProblem != nil }, set: { if !$0 { deleteProblem = nil } })) {
             Button("OK") {}
@@ -103,7 +108,8 @@ struct MainWindow: View {
                 EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                     .id(ObjectIdentifier(draft))
             } else if let openItem {
-                ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) }, open: { trail.append($0) })
+                ItemPage(item: openItem, goBack: { trail.removeLast() }, edit: { draft = ItemDraft(openItem) },
+                         buy: openItem.isOwned ? nil : { bought = ItemDraft(openItem) }, open: { trail.append($0) })
                     .id(openItem.persistentModelID)
             } else if screen == .add {
                 AddPage(find: find) { start(link: $0) }
@@ -113,7 +119,7 @@ struct MainWindow: View {
 
     /// Goes on from the first add page. What's there stays until the item is saved.
     private func start(link: String?) {
-        let new = ItemDraft(newIn: context, link: link ?? "")
+        let new = ItemDraft(newIn: context, link: link ?? "", isOwned: find.isOwned)
         let photos = find.photos.map { ItemDraft.NewPhoto(data: $0.data, original: $0.original?.data) }
         if link != nil { new.startReading(adding: photos) } else { Task { await new.add(photos) } }
         draft = new
@@ -141,11 +147,17 @@ struct MainWindow: View {
             openItem = draft.item
             if draft.item != nil { find.clear() }
             findRelated(for: draft)
-        } else if draft.isSaved {
+        } else if draft.hasMoved {
             show(Self.tab(of: draft.item))
+            openItem = draft.item
         }
-        self.draft = nil
+        (self.draft, bought) = (nil, nil)
         Task { try? await PriceConverter.run(in: context, rate: ShopReader.live.rate) }
+    }
+
+    private func closeBought() {
+        bought?.discard()
+        bought = nil
     }
 
     private func open(_ item: Item, from draft: ItemDraft) {
@@ -214,6 +226,8 @@ struct MainWindow: View {
 
     private func leave() {
         (isSearching, searchText, trailBeforeSearch) = (false, "", [])
+        // Nothing on the add page yet, so it starts with what fits the tab.
+        if nextScreen == .add, screen != .add, find.isEmpty { find.isOwned = screen == .collection }
         if let nextScreen { screen = nextScreen }
         nextScreen = nil
         openItem = nil

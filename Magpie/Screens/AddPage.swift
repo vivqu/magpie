@@ -13,7 +13,8 @@ struct AddPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("What did you find?")
+            OwnSwitch(isOwned: $find.isOwned).padding(.bottom, Theme.Space.xl)
+            Text(find.isOwned ? "What do you own?" : "What did you find?")
                 .font(Theme.Fonts.question)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Theme.Space.l) {
@@ -64,5 +65,33 @@ struct AddPage: View {
             return
         }
         goOn(link)
+    }
+}
+
+/// Whether the new item goes to Saved or to Collection.
+struct OwnSwitch: View {
+    @Binding var isOwned: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            part("I want it", false)
+            part("I own it", true)
+        }
+        .border(Theme.Colors.ink, width: Theme.Size.line)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Want or own")
+    }
+
+    private func part(_ title: String, _ value: Bool) -> some View {
+        let isSelected = isOwned == value
+        return Button { isOwned = value } label: {
+            Text(title).font(Theme.Fonts.body)
+                .foregroundStyle(isSelected ? Theme.Colors.paper : Theme.Colors.ink)
+                .padding(.horizontal, Theme.Space.xl)
+                .frame(height: Theme.Size.button)
+                .background(isSelected ? Theme.Colors.ink : Theme.Colors.paper)
+        }
+        .quiet()
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
