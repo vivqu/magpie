@@ -33,7 +33,7 @@ struct AddPage: View {
             .padding(.top, Theme.Space.form)
             .padding(.bottom, Theme.Space.l)
             Theme.Colors.ink.frame(height: Theme.Size.line)
-            Text(find.message).font(Theme.Fonts.control)
+            Notice(text: find.message)
                 .frame(height: Theme.Space.form, alignment: .leading)
             PhotoBox(find: find, isTarget: isDropTarget) { isChoosingFile = true }
                 .frame(height: Theme.Size.addDropArea)

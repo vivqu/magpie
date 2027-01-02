@@ -31,6 +31,7 @@ enum Theme {
         static let filterChevron = Font.system(size: 9)
         static let bodyStrong = Font.system(size: 15, weight: .semibold)
         static let control = Font.system(size: 14)
+        static let notice = Font.system(size: 14).italic()
         static let controlSelected = Font.system(size: 14, weight: .semibold)
         static let caption = Font.system(size: 13)
         /// Words to copy for Claude.

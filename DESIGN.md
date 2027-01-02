@@ -52,6 +52,7 @@ Two families, both built into macOS. Use the system font APIs and don't bundle e
 | Filter | 13 / 18 | 400 | Filter bar and search on Saved and Collection |
 | Control | 14 / 20 | 400, 600 when selected | Tabs, field labels |
 | Caption | 13 / 17 | 400 | Maker and name in the Ledger |
+| Notice | 14 / 20 | 400, italic | Messages about what's happening or went wrong |
 | Tag | 11 / 14 | 600 | UK, EU, US, CN and KR tags. Nothing smaller |
 
 Sentence case everywhere. Prices use tabular figures in columns.
@@ -93,7 +94,7 @@ Sentence case everywhere. Prices use tabular figures in columns.
 - **Moving back:** the form of an owned item has "Move to Saved" beside Delete. It saves the form and keeps the size, fit and date.
 - **Buttons:** 44 high, square. One solid `ink` button per screen; the rest have a 1 px `ink` outline or are plain text.
 - **Tag:** 1 px `ink` outline, 11 text at 600: UK, EU, US, CN or KR.
-- **Notice:** one line of plain `ink` text at the top of the form.
+- **Notice:** one line in `ink-soft`, in the Notice style. In the form it sits above the buttons and stays there while the form scrolls. While a background is being removed or a cover created, it says so and Save is off.
 - **Focus:** 2 px `ink` outline, 2 px away.
 
 ## UX principles

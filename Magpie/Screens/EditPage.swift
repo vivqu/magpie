@@ -37,6 +37,10 @@ struct EditPage: View {
                         // It would cover the × that unlinks a related item. Hidden isn't enough with a mouse.
                         .scrollIndicators(.never)
                     }
+                    // Outside the part that scrolls, so it's seen wherever the form is scrolled to.
+                    if !notice.isEmpty {
+                        Notice(text: notice).frame(maxWidth: .infinity, alignment: .leading).padding(.top, Theme.Space.l)
+                    }
                     buttons
                 }
                 .padding(.horizontal, Theme.Space.section)
@@ -125,12 +129,6 @@ struct EditPage: View {
 
     private func form(showRelated: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            if !notice.isEmpty {
-                Text(notice).font(Theme.Fonts.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, Theme.Space.m)
-            }
             RowLine()
             rows
             row("Related items") {
@@ -141,7 +139,7 @@ struct EditPage: View {
     }
 
     private var notice: String {
-        !draft.message.isEmpty ? draft.message : draft.isReading ? "Reading the shop’s page." : ""
+        !draft.message.isEmpty ? draft.message : draft.isReading ? "Reading the shop’s page." : draft.progress ?? ""
     }
 
     @ViewBuilder private func waiting(_ part: ItemDraft.Waiting, width: CGFloat, @ViewBuilder content: () -> some View) -> some View {
@@ -303,7 +301,7 @@ struct EditPage: View {
                 // Lines the word up with the form's labels.
                 .padding(.leading, -Theme.Space.l)
             if draft.fields.isOwned {
-                Button("Move to Saved") { if draft.move(toCollection: false) { finish() } }.buttonStyle(TextButtonStyle())
+                Button("Move to Saved") { if draft.move(toCollection: false) { finish() } }.buttonStyle(TextButtonStyle()).disabled(draft.progress != nil)
             }
         }
     }
@@ -315,7 +313,7 @@ struct EditPage: View {
         }
         .buttonStyle(TextButtonStyle())
         if let saved = draft.duplicate {
-            Button("Save again") { if draft.save() { finish() } }.buttonStyle(OutlineButtonStyle())
+            Button("Save again") { if draft.save() { finish() } }.buttonStyle(OutlineButtonStyle()).disabled(draft.progress != nil)
             Button("Open saved item") { open(saved) }.buttonStyle(SolidButtonStyle())
         } else {
             Button("Save") { if draft.save() { finish() } }

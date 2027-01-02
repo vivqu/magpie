@@ -32,7 +32,7 @@ struct BoughtSheet: View {
             }
             row("Photo") { photoChoice }
             if !draft.message.isEmpty {
-                Text(draft.message).font(Theme.Fonts.body).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.m)
+                Notice(text: draft.message).padding(.top, Theme.Space.m)
             }
             HStack(spacing: Theme.Space.s) {
                 Spacer()

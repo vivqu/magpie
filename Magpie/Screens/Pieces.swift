@@ -59,6 +59,15 @@ private struct QuietButtonStyle: ButtonStyle {
 }
 
 /// The one solid button on a screen.
+/// A message about what's happening, or what went wrong.
+struct Notice: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(Theme.Fonts.notice).foregroundStyle(Theme.Colors.inkSoft).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct SolidButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -79,15 +88,16 @@ struct SolidButtonStyle: ButtonStyle {
 struct OutlineButtonStyle: ButtonStyle {
     /// Less than the usual height is for a button beside small text.
     var height = Theme.Size.button
+    @Environment(\.isEnabled) private var isEnabled
     private var isSmall: Bool { height < Theme.Size.button }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(isSmall ? Theme.Fonts.caption : Theme.Fonts.body)
-            .foregroundStyle(Theme.Colors.ink)
+            .foregroundStyle(isEnabled ? Theme.Colors.ink : Theme.Colors.inkSoft)
             .padding(.horizontal, isSmall ? Theme.Space.m : Theme.Space.xl)
             .frame(height: height)
-            .border(Theme.Colors.ink, width: Theme.Size.line)
+            .border(isEnabled ? Theme.Colors.ink : Theme.Colors.line, width: Theme.Size.line)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.rect)
             .focusOutline()
@@ -126,10 +136,12 @@ struct DropArea: View {
 }
 
 struct TextButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Fonts.body)
-            .foregroundStyle(Theme.Colors.ink)
+            .foregroundStyle(isEnabled ? Theme.Colors.ink : Theme.Colors.inkSoft)
             .padding(.horizontal, Theme.Space.l)
             .frame(height: Theme.Size.button)
             .opacity(configuration.isPressed ? 0.6 : 1)

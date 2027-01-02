@@ -147,7 +147,7 @@ final class ItemDraft: Identifiable {
     }
 
     var isReading: Bool { !waiting.isEmpty }
-    var canSave: Bool { !isReading && (!isNew || !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+    var canSave: Bool { !isReading && progress == nil && (!isNew || !fields.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var hasChanges: Bool { fields != original || !cleaning.isEmpty || creatingCover != nil || (isEditingPrice && typedPrice != .some(fields.price)) }
 
@@ -640,6 +640,12 @@ final class ItemDraft: Identifiable {
     }
 
     // MARK: Finishing
+
+    /// What the form is waiting for before it can be saved, while a photo is being made.
+    var progress: String? {
+        if isCreatingCover { return "Creating the cover. You can save when it’s done, or stop it with the ×." }
+        return cleaning.isEmpty ? nil : "Removing the background. You can save when it’s done, or stop it with the ×."
+    }
 
     static let stillRemoving = "Still removing a background. Wait for it to finish, or stop it with the ×."
     static let stillCreating = "Still creating the cover. Wait for it to finish, or stop it with the ×."

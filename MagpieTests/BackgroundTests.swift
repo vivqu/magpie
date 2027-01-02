@@ -153,6 +153,7 @@ import UniformTypeIdentifiers
             #expect(product == .init(name: "Bag", type: "Totes", details: "Red leather."))
             return .success(Self.picture(isClear: true))
         })
+        #expect(!draft.canSave && draft.progress?.hasPrefix("Creating the cover.") == true)
         #expect(draft.isCreatingCover && !draft.save() && draft.message == ItemDraft.stillCreating && draft.createCover(with: covers) == nil)
         let made = try #require(await task?.value)
         // The used ones go first.
@@ -312,15 +313,17 @@ import UniformTypeIdentifiers
             try? await Task.sleep(for: .seconds(20))
             return .success(Self.picture(isClear: true))
         }
+        #expect(draft.canSave && draft.progress == nil)
         let task = draft.removeBackground(of: draft.fields.photos[0], with: slow)
         #expect(draft.isRemovingBackground(of: draft.fields.photos[0]))
+        #expect(!draft.canSave && draft.progress?.hasPrefix("Removing the background.") == true)
         // A second click on the same photo sends nothing.
         #expect(draft.removeBackground(of: draft.fields.photos[0], with: slow) == nil)
         #expect(!draft.save() && draft.message == ItemDraft.stillRemoving)
         draft.stopRemovingBackground(of: draft.fields.photos[0])
         #expect(await task?.value == nil)
         #expect(!draft.isRemovingBackground(of: draft.fields.photos[0]) && draft.fields.photos.map(\.file) == before)
-        #expect(draft.save())
+        #expect(draft.canSave && draft.progress == nil && draft.save())
     }
 
     @Test func theAddPageKeepsTheOriginalUntilTheItemIsSaved() async throws {

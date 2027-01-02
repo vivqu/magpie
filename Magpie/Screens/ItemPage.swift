@@ -76,7 +76,7 @@ struct ItemPage: View {
                 }
                 .padding(.horizontal, Theme.Space.section)
                 if !photoMessage.isEmpty {
-                    Text(photoMessage).font(Theme.Fonts.control).padding(.horizontal, Theme.Space.section)
+                    Notice(text: photoMessage).padding(.horizontal, Theme.Space.section)
                 }
             }
         }
