@@ -5,7 +5,7 @@ import SwiftData
 /// The person's own list of categories and types: categories.json, next to the collection. It's edited by hand.
 struct CategoryFile {
     static let name = "categories.json"
-    static let problem = "Magpie couldn’t read your categories.json file, so Maggie used the standard categories."
+    static let problem = "Couldn’t read categories.json. Used the standard ones."
 
     var folder: URL = Storage.folder
 

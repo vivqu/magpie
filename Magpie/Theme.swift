@@ -84,6 +84,8 @@ enum Theme {
         static let placeholder: CGFloat = 120
         static let cellImage = CGSize(width: 200, height: 160)
         static let detailsColumn: CGFloat = 364
+        /// The least room for a message beside the form's buttons, over two lines.
+        static let notice: CGFloat = 170
         /// The rows on an owned item's page.
         static let ownedRow: CGFloat = 46
         static let missingImage = CGSize(width: 360, height: 440)

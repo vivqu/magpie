@@ -93,7 +93,7 @@ Sentence case everywhere. Prices use tabular figures in columns.
 - **Form of something owned:** has Size, Fit and Bought too, each with a question in `ink-soft` while it's empty, such as "How does it fit?". Price, Buy in and Link read Paid, Bought in and Product page. Pasting a product page into one that has none reads it, fills in only what's empty, puts the shop's photos last, and says under the link what came from there. Paid and Bought in are never filled from a shop's page, when adding or editing.
 - **Buttons:** 44 high, square. One solid `ink` button per screen; the rest have a 1 px `ink` outline or are plain text.
 - **Tag:** 1 px `ink` outline, 11 text at 600: UK, EU, US, CN or KR.
-- **Notice:** one line in `ink-soft`, in the Notice style. In the form it sits above the buttons and stays there while the form scrolls. While a background is being removed or a cover created, it says so and Save is off.
+- **Notice:** one line in `ink-soft`, in the Notice style. A few words, 40 letters or so. In the form it sits between Delete and Cancel, on two lines if it has to, and stays there while the form scrolls. In the narrowest windows it's above the buttons. While a background is being removed or a cover created, it says so and Save is off.
 - **Focus:** 2 px `ink` outline, 2 px away.
 
 ## UX principles

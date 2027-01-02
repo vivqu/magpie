@@ -72,7 +72,7 @@ import Testing
         let again = ItemDraft(newIn: context, link: "https://shop.example/towel", files: files)
         again.startReading(with: reader { _, _ in nil }, adding: own.map { .init(data: $0) })
         await again.finishReading()
-        #expect(again.duplicate === draft.item && again.fields.photos.count == draft.fields.photos.count + 2 && again.message == "You already saved this.")
+        #expect(again.duplicate === draft.item && again.fields.photos.count == draft.fields.photos.count + 2 && again.message == "Already saved.")
     }
 
     @Test func ownPhotosStayWhenTheLinkCantBeRead() async throws {
@@ -80,7 +80,7 @@ import Testing
         let closed = ShopReader(page: { WebFetcher.Page(status: 403, finalURL: $0.absoluteString, html: "") }, image: { _ in nil }, rate: { _ in nil }, ask: { _ in nil }, choose: { _, _ in nil })
         draft.startReading(with: closed, adding: [.init(data: samplePNG()), .init(data: samplePNG(width: 100))])
         await draft.finishReading()
-        #expect(draft.fields.photos.count == 2 && draft.isUnread && draft.message.hasPrefix("This shop’s page couldn’t be read."))
+        #expect(draft.fields.photos.count == 2 && draft.isUnread && draft.message.hasPrefix("Couldn’t read the page."))
         draft.fields.name = "Towel"
         #expect(draft.save() && draft.item?.orderedImages.count == 2 && draft.item?.url == "https://shop.example/closed")
     }
@@ -151,7 +151,7 @@ import Testing
         let edit = ItemDraft(item, files: files)
         let last = await edit.add([samplePNG(width: 300, height: 300), Data(), samplePNG(width: 500, height: 500)])
         #expect(edit.fields.photos.count == 3 && edit.fields.photos[0].file == main && edit.fields.photos[2].file == last)
-        #expect(files.load(edit.fields.photos[1].file, small: false)?.width == 300 && edit.message.hasPrefix("One of"))
+        #expect(files.load(edit.fields.photos[1].file, small: false)?.width == 300 && edit.message == "Couldn’t read 1 of the images.")
         #expect(edit.save() && item.orderedImages[0].originalFile == main && item.orderedImages[2].originalFile == last)
     }
 

@@ -59,15 +59,14 @@ public struct Maggie: Sendable {
         case noKey, keyNotAccepted, noCredit, offline, busy, refused, cutOff, noMatch, failed
 
         public var message: String {
-            let rest = "Fill in the rest by hand, or save it as it is."
-            return switch self {
-            case .noKey: "Maggie needs a Claude API key, which you can add in Settings. \(rest)"
-            case .keyNotAccepted: "Claude didn’t accept your API key. Check it in Settings. \(rest)"
-            case .noCredit: "Your Claude account is out of credit. \(rest)"
-            case .offline: "Maggie couldn’t reach Claude. \(rest)"
-            case .busy: "Claude is busy right now. \(rest)"
-            case .refused: "Claude declined to read this page. \(rest)"
-            case .cutOff, .noMatch, .failed: "Maggie couldn’t work out the details. \(rest)"
+            switch self {
+            case .noKey: "Add a Claude API key in Settings."
+            case .keyNotAccepted: "Claude rejected your key. Check Settings."
+            case .noCredit: "Out of Claude credit."
+            case .offline: "Couldn’t reach Claude."
+            case .busy: "Claude is busy right now."
+            case .refused: "Claude declined to read this page."
+            case .cutOff, .noMatch, .failed: "Couldn’t work out the details."
             }
         }
     }

@@ -37,10 +37,6 @@ struct EditPage: View {
                         // It would cover the × that unlinks a related item. Hidden isn't enough with a mouse.
                         .scrollIndicators(.never)
                     }
-                    // Outside the part that scrolls, so it's seen wherever the form is scrolled to.
-                    if !notice.isEmpty {
-                        Notice(text: notice).frame(maxWidth: .infinity, alignment: .leading).padding(.top, Theme.Space.l)
-                    }
                     buttons
                 }
                 .padding(.horizontal, Theme.Space.section)
@@ -139,7 +135,7 @@ struct EditPage: View {
     }
 
     private var notice: String {
-        !draft.message.isEmpty ? draft.message : draft.isReading ? "Reading the shop’s page." : draft.progress ?? ""
+        !draft.message.isEmpty ? draft.message : draft.isReading ? "Reading the shop’s page…" : draft.progress ?? ""
     }
 
     @ViewBuilder private func waiting(_ part: ItemDraft.Waiting, width: CGFloat, @ViewBuilder content: () -> some View) -> some View {
@@ -269,15 +265,14 @@ struct EditPage: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: Theme.Space.s) {
-            if !draft.isNew {
-                Button("Delete…") { isConfirmingDelete = true }
-                    .buttonStyle(TextButtonStyle())
-                    // Lines the word up with the form's labels.
-                    .padding(.leading, -Theme.Space.l)
+        // The message is between the buttons, on one line or two. In the narrowest windows it's above them.
+        ViewThatFits(in: .horizontal) {
+            buttonRow { Notice(text: notice) }
+            buttonRow { Notice(text: notice).frame(idealWidth: Theme.Size.notice) }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Notice(text: notice)
+                buttonRow { EmptyView() }
             }
-            Spacer(minLength: 0)
-            endings
         }
         .padding(.top, Theme.Space.l)
         // The saved name, since that's the one the user knows it by.
@@ -286,6 +281,20 @@ struct EditPage: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Its photos and notes are deleted too. This can’t be undone.")
+        }
+    }
+
+    private func buttonRow(@ViewBuilder message: () -> some View) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            if !draft.isNew {
+                Button("Delete…") { isConfirmingDelete = true }
+                    .buttonStyle(TextButtonStyle())
+                    // Lines the word up with the form's labels.
+                    .padding(.leading, -Theme.Space.l)
+            }
+            message()
+            Spacer(minLength: 0)
+            endings.fixedSize()
         }
     }
 

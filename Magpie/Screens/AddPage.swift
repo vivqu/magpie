@@ -56,7 +56,7 @@ struct AddPage: View {
     private func go() {
         guard find.canContinue else { return }
         guard !find.isRemovingBackgrounds else {
-            find.message = ItemDraft.stillRemoving
+            find.message = ItemDraft.removing
             return
         }
         if find.hasNoLink { return goOn(nil) }

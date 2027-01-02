@@ -248,7 +248,7 @@ final class ItemDraft: Identifiable {
     func keepPrice() -> Bool {
         guard isEditingPrice else { return true }
         guard let price = typedPrice else {
-            message = "The price isn’t an amount."
+            message = "Price isn’t a number."
             return false
         }
         fields.price = price
@@ -291,8 +291,8 @@ final class ItemDraft: Identifiable {
     static func unreadMessage(_ unread: Int, of count: Int) -> String {
         switch unread {
         case 0: ""
-        case 1: count == 1 ? "That file isn’t an image Magpie can read." : "One of those files isn’t an image Magpie can read."
-        default: "\(unread) of those files aren’t images Magpie can read."
+        case 1: count == 1 ? "Couldn’t read that image." : "Couldn’t read 1 of the images."
+        default: "Couldn’t read \(unread) of the images."
         }
     }
 
@@ -498,7 +498,7 @@ final class ItemDraft: Identifiable {
             await read(link, with: reader)
             guard !isClosed else { return }
             foundOnPage = whatCame(since: before)
-            if foundOnPage.isEmpty, message.isEmpty { message = "Nothing new was found on that page. The link is kept." }
+            if foundOnPage.isEmpty, message.isEmpty { message = "Nothing new on that page. Link kept." }
         }
     }
 
@@ -570,9 +570,9 @@ final class ItemDraft: Identifiable {
         waiting = []
         if fields.name.isEmpty {
             isUnread = true
-            message = "This shop’s page couldn’t be read. The link is kept, so just add a name."
+            message = "Couldn’t read the page. Add a name."
         } else if photosBefore != nil, product.details.name == nil, result == nil {
-            message = "This shop’s page couldn’t be read. The link is kept."
+            message = "Couldn’t read the page. Link kept."
         } else if case .failure(let problem) = result {
             message = problem.message
         } else if list.isBroken, result != nil {
@@ -635,38 +635,38 @@ final class ItemDraft: Identifiable {
         filledPrice = (fields.price, saved.price?.isEnteredByHand ?? true)
         duplicate = saved
         waiting = []
-        message = "You already saved this."
+        message = "Already saved."
     }
 
     // MARK: Finishing
 
     /// What the form is waiting for before it can be saved, while a photo is being made.
     var progress: String? {
-        if isCreatingCover { return "Creating the cover. You can save when it’s done, or stop it with the ×." }
-        return cleaning.isEmpty ? nil : "Removing the background. You can save when it’s done, or stop it with the ×."
+        if isCreatingCover { return Self.creating }
+        return cleaning.isEmpty ? nil : Self.removing
     }
 
-    static let stillRemoving = "Still removing a background. Wait for it to finish, or stop it with the ×."
-    static let stillCreating = "Still creating the cover. Wait for it to finish, or stop it with the ×."
+    static let removing = "Removing the background…"
+    static let creating = "Creating the cover…"
 
     /// Returns false, with a message, when something needs fixing first.
     func save() -> Bool {
         guard keepPrice() else { return false }
-        guard cleaning.isEmpty else { return fail(Self.stillRemoving) }
-        guard creatingCover == nil else { return fail(Self.stillCreating) }
+        guard cleaning.isEmpty else { return fail(Self.removing) }
+        guard creatingCover == nil else { return fail(Self.creating) }
         func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
         let name = trimmed(fields.name)
         let category = trimmed(fields.category)
-        guard !name.isEmpty else { return fail("The item needs a name.") }
+        guard !name.isEmpty else { return fail("Add a name.") }
         let url = trimmed(fields.url).isEmpty ? nil : WebLink.tidy(fields.url)
-        guard url != nil || trimmed(fields.url).isEmpty else { return fail("The link isn’t a web address.") }
+        guard url != nil || trimmed(fields.url).isEmpty else { return fail("Link isn’t a web address.") }
         let recommendedByURL = trimmed(fields.recommendedByURL).isEmpty ? nil : WebLink.tidy(fields.recommendedByURL)
         guard recommendedByURL != nil || trimmed(fields.recommendedByURL).isEmpty else {
-            return fail("The link to the post isn’t a web address.")
+            return fail("Post link isn’t a web address.")
         }
 
-        guard let context else { return fail("Couldn’t save. The item is no longer in your collection.") }
+        guard let context else { return fail("Couldn’t save. This item was deleted.") }
         var newPhotos: [Photo] = []
         /// The originals of new cutouts, by the cutout's file.
         var originals: [String: String] = [:]

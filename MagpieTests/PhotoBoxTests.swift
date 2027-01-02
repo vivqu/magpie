@@ -55,9 +55,9 @@ import Testing
     @Test func `A file that can't be read is mentioned, and the others stay`() async {
         let find = NewFind()
         await find.add { [samplePNG(), Data("not a photo".utf8)] }.value
-        #expect(find.photos.count == 1 && find.message == "One of those files isn’t an image Magpie can read.")
+        #expect(find.photos.count == 1 && find.message == "Couldn’t read 1 of the images.")
         await find.add { [Data()] }.value
-        #expect(find.photos.count == 1 && find.message == "That file isn’t an image Magpie can read.")
+        #expect(find.photos.count == 1 && find.message == "Couldn’t read that image.")
         find.link = "x"
         #expect(find.message.isEmpty)
     }

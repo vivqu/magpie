@@ -5,33 +5,29 @@ public struct BackgroundRemover: Sendable {
     public enum Problem: Error, Equatable, Sendable {
         case noKey, keyNotAccepted, noCredit, spendingLimit, notVerified, refused, offline, noAnswer, busy, unclean, failed
 
-        public var message: String { message(rest: "The photo is as it was.") }
-
-        /// The same for a cover photo, which is added to the others.
-        public var coverMessage: String {
-            let rest = "Your photos are as they were."
-            return switch self {
-            case .noKey: "Creating a cover needs an OpenAI API key, which you can add in Settings."
-            case .refused: "OpenAI’s safety check declined these photos. \(rest)"
-            case .unclean: "The cover didn’t come out cleanly. \(rest)"
-            case .failed: "Couldn’t create a cover. \(rest)"
-            default: message(rest: rest)
+        public var message: String {
+            switch self {
+            case .noKey: "Add an OpenAI API key in Settings."
+            case .keyNotAccepted: "OpenAI rejected your key. Check Settings."
+            case .noCredit: "Out of OpenAI credit."
+            case .spendingLimit: "OpenAI spending limit reached."
+            case .notVerified: "Verify your organization with OpenAI."
+            case .refused: "OpenAI declined this photo."
+            case .offline: "Couldn’t reach OpenAI."
+            case .noAnswer: "OpenAI took too long. It may still charge."
+            case .busy: "OpenAI is busy right now."
+            case .unclean: "Background didn’t come off cleanly."
+            case .failed: "Couldn’t remove the background."
             }
         }
 
-        private func message(rest: String) -> String {
+        /// The same for a cover photo, which is made from several.
+        public var coverMessage: String {
             switch self {
-            case .noKey: "Removing backgrounds needs an OpenAI API key, which you can add in Settings."
-            case .keyNotAccepted: "OpenAI didn’t accept your API key. Check it in Settings. \(rest)"
-            case .noCredit: "Your OpenAI account is out of credit. \(rest)"
-            case .spendingLimit: "Your OpenAI account has reached its spending limit. \(rest)"
-            case .notVerified: "OpenAI needs your organization verified first, in its settings. \(rest)"
-            case .refused: "OpenAI’s safety check declined this photo. \(rest)"
-            case .offline: "Couldn’t reach OpenAI. \(rest)"
-            case .noAnswer: "OpenAI didn’t finish in time, and may still charge for it. \(rest)"
-            case .busy: "OpenAI is busy right now. \(rest)"
-            case .unclean: "The background didn’t come off cleanly. \(rest)"
-            case .failed: "Couldn’t remove the background. \(rest)"
+            case .refused: "OpenAI declined these photos."
+            case .unclean: "Cover didn’t come out cleanly."
+            case .failed: "Couldn’t create a cover."
+            default: message
             }
         }
     }

@@ -199,7 +199,7 @@ private func stripedPNG() -> Data {
 
     @Test func aPageThatCannotBeReadIsSavedByHand() async throws {
         let draft = await draft(reader(html: "Are you a robot?", status: 403, ask: { _ in Issue.record("Asked Claude"); return nil }))
-        #expect(draft.isUnread && draft.message.hasPrefix("This shop’s page couldn’t be read.") && !draft.canSave)
+        #expect(draft.isUnread && draft.message.hasPrefix("Couldn’t read the page.") && !draft.canSave)
         draft.fields.name = "Lamp"
         #expect(draft.canSave && draft.save())
         #expect(draft.item?.url == "https://shop.example/products/boots" && draft.item?.price == nil && draft.item?.category == "")
@@ -303,7 +303,7 @@ private func stripedPNG() -> Data {
         let fields = draft.fields
         draft.readPastedPage(with: reader(html: "", status: 403))
         await draft.finishReading()
-        #expect(draft.fields == fields && draft.message == "This shop’s page couldn’t be read. The link is kept." && draft.canSave)
+        #expect(draft.fields == fields && draft.message == "Couldn’t read the page. Link kept." && draft.canSave)
         // Cancelling halfway leaves no files behind.
         let count = try FileManager.default.subpathsOfDirectory(atPath: folder.url.path).count
         let cancelled = ItemDraft(item, files: files)
@@ -339,7 +339,7 @@ private func stripedPNG() -> Data {
     @Test func aSavedLinkIsRecognised() async throws {
         let unused = reader(ask: { _ in Issue.record("Asked Claude"); return nil })
         let same = await draft(unused, link: "https://shop.example/collections/all/products/mug?variant=2")
-        #expect(same.duplicate?.name == "Saved mug" && same.message == "You already saved this.")
+        #expect(same.duplicate?.name == "Saved mug" && same.message == "Already saved.")
         same.discard()
         #expect(try count() == 1)
         // Also when the link only leads there.

@@ -93,6 +93,7 @@ final class NewFind {
             if let new, let index = photos.firstIndex(where: { $0.id == photo.id }) {
                 photos[index].original = (photo.data, photo.image)
                 (photos[index].data, photos[index].image) = (new.data, new.image)
+                clearProgress()
             } else {
                 let problem = PhotoCleaner.noted(result, for: "Remove background")
                 (message, photoProblems[photo.id]) = (problem.message, problem)
@@ -102,7 +103,15 @@ final class NewFind {
         return task
     }
 
-    func stopRemovingBackground(of photo: Photo) { cleaning.removeValue(forKey: photo.id)?.cancel() }
+    func stopRemovingBackground(of photo: Photo) {
+        cleaning.removeValue(forKey: photo.id)?.cancel()
+        clearProgress()
+    }
+
+    /// The message from Continue goes once nothing is being removed.
+    private func clearProgress() {
+        if cleaning.isEmpty, message == ItemDraft.removing { message = "" }
+    }
 
     func bringBack(_ photo: Photo) {
         guard let original = photo.original, let index = photos.firstIndex(where: { $0.id == photo.id }) else { return }

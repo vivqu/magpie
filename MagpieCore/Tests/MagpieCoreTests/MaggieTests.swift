@@ -200,7 +200,7 @@ import Testing
         let reply = Maggie.readReply(data, status: status, page: Self.page)
         #expect(throws: expected) { try reply.result.get() }
         #expect(reply.usage == ClaudeUsage())
-        #expect(!expected.message.contains("private") && expected.message.contains("by hand"))
+        #expect(!expected.message.contains("private"))
     }
 
     @Test func outOfCredit() {

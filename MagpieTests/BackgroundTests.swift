@@ -153,8 +153,8 @@ import UniformTypeIdentifiers
             #expect(product == .init(name: "Bag", type: "Totes", details: "Red leather."))
             return .success(Self.picture(isClear: true))
         })
-        #expect(!draft.canSave && draft.progress?.hasPrefix("Creating the cover.") == true)
-        #expect(draft.isCreatingCover && !draft.save() && draft.message == ItemDraft.stillCreating && draft.createCover(with: covers) == nil)
+        #expect(!draft.canSave && draft.progress == ItemDraft.creating)
+        #expect(draft.isCreatingCover && !draft.save() && draft.message == ItemDraft.creating && draft.createCover(with: covers) == nil)
         let made = try #require(await task?.value)
         // The used ones go first.
         let expected = try [before[1], before[2], before[0]].map { try Data(contentsOf: files.original($0.file)) }
@@ -195,7 +195,7 @@ import UniformTypeIdentifiers
         })?.value
         #expect(count.withLock { $0 } == 2)
         // A failure says so and changes nothing.
-        #expect(!draft.hasChanges && draft.message == PhotoCleaner.Problem.busy.coverMessage && draft.message.contains("Your photos are as they were"))
+        #expect(!draft.hasChanges && draft.message == PhotoCleaner.Problem.busy.coverMessage)
     }
 
     @Test func aStoppedCoverLeavesNothing() async throws {
@@ -316,10 +316,10 @@ import UniformTypeIdentifiers
         #expect(draft.canSave && draft.progress == nil)
         let task = draft.removeBackground(of: draft.fields.photos[0], with: slow)
         #expect(draft.isRemovingBackground(of: draft.fields.photos[0]))
-        #expect(!draft.canSave && draft.progress?.hasPrefix("Removing the background.") == true)
+        #expect(!draft.canSave && draft.progress == ItemDraft.removing)
         // A second click on the same photo sends nothing.
         #expect(draft.removeBackground(of: draft.fields.photos[0], with: slow) == nil)
-        #expect(!draft.save() && draft.message == ItemDraft.stillRemoving)
+        #expect(!draft.save() && draft.message == ItemDraft.removing)
         draft.stopRemovingBackground(of: draft.fields.photos[0])
         #expect(await task?.value == nil)
         #expect(!draft.isRemovingBackground(of: draft.fields.photos[0]) && draft.fields.photos.map(\.file) == before)
