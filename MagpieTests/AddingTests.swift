@@ -323,14 +323,17 @@ private func stripedPNG() -> Data {
         #expect(draft.save() && item.orderedImages.count == 3)
     }
 
-    @Test func anOwnedItemAsksForWhatItLacks() throws {
+    @Test func anOwnedItemShowsOnlyWhatIsFilledIn() throws {
         let item = Item(position: 0, name: "Jeans", category: "Clothes")
         context.insert(item)
-        #expect(OwnedField.missing(on: item) == [.brand, .size, .fit, .link, .bought, .paid, .boughtIn, .notes])
+        func rows() -> [String] { OwnedRow.all(of: item).map { "\($0.label): \($0.text)" } }
+        #expect(rows() == ["Type: Clothes"])
+        item.fit = " \n"
+        #expect(rows() == ["Type: Clothes"])
         (item.size, item.fit, item.notes, item.brand, item.url, item.buyIn) = ("28", "Long", "Hem", "Jo", "https://www.shop.example/jeans", .uk)
-        item.dateBought = BoughtDay.stored(.now)
-        #expect(OwnedField.missing(on: item) == [.paid])
-        #expect(OwnedDetails.host(of: try #require(URL(string: item.url ?? ""))) == "shop.example")
+        item.dateBought = try Date("2027-01-01T00:00:00Z", strategy: .iso8601)
+        #expect(rows() == ["Size: 28", "Fit: Long", "Product page: ", "Bought: 1 January 2027", "Bought in: UK", "Type: Clothes", "Notes: Hem"])
+        #expect(OwnedRow.host(of: try #require(OwnedRow.all(of: item)[2].link)) == "shop.example")
     }
 
     @Test func aSavedLinkIsRecognised() async throws {

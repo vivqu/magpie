@@ -7,8 +7,6 @@ import UniformTypeIdentifiers
 /// The form for an item, the same for a new one as for one being edited. Only a new one can still be waiting for its page.
 struct EditPage: View {
     @Bindable var draft: ItemDraft
-    /// For an owned item, the field its page was asked about.
-    var startsAt: OwnedField?
     let finish: () -> Void
     let delete: () -> Void
     /// Opens an item that was already saved.
@@ -23,7 +21,6 @@ struct EditPage: View {
     @State private var isChoosingFile = false
     @State private var isDropTarget = false
     @FocusState private var isPriceFocused: Bool
-    @FocusState private var focused: OwnedField?
     @State private var isPickingDate = false
 
     var body: some View {
@@ -35,17 +32,6 @@ struct EditPage: View {
                         ScrollView {
                             form { scroll.scrollTo("related") }
                                 .padding(.top, Theme.Space.xxl + Theme.Space.xs)
-                        }
-                        .task {
-                            guard let startsAt else { return }
-                            // A moment later, or the form gives the cursor to its first field instead.
-                            try? await Task.sleep(for: .milliseconds(50))
-                            scroll.scrollTo(startsAt, anchor: .center)
-                            switch startsAt {
-                            case .paid: draft.startEditingPrice()
-                            case .bought: isPickingDate = true
-                            default: focused = startsAt
-                            }
                         }
                         .scrollBounceBehavior(.basedOnSize)
                         // It would cover the × that unlinks a related item. Hidden isn't enough with a mouse.
@@ -174,14 +160,12 @@ struct EditPage: View {
 
     @ViewBuilder private var rows: some View {
         row("Name") { waiting(.name, width: 200) { field("Name", $draft.fields.name) } }
-        row("Brand") { waiting(.brand, width: 120) { field(isOwned ? OwnedField.brand.prompt : "Brand", $draft.fields.brand, name: "Brand").focused($focused, equals: .brand) } }
+        row("Brand") { waiting(.brand, width: 120) { field(isOwned ? "Who makes it?" : "Brand", $draft.fields.brand, name: "Brand") } }
             .onChange(of: draft.fields.brand) { draft.fillPlace() }
-            .id(OwnedField.brand)
         row(isOwned ? "Bought in" : "Buy in") {
-            waiting(.buyIn, width: 80) { choice(place, name: isOwned ? "Bought in" : "Buy in") { buyInPicker }.focused($focused, equals: .boughtIn) }
+            waiting(.buyIn, width: 80) { choice(place, name: isOwned ? "Bought in" : "Buy in") { buyInPicker } }
         }
-        .id(OwnedField.boughtIn)
-        row(isOwned ? "Paid" : "Price") { waiting(.price, width: 80) { PriceField(draft: draft, isFocused: $isPriceFocused) } }.id(OwnedField.paid)
+        row(isOwned ? "Paid" : "Price") { waiting(.price, width: 80) { PriceField(draft: draft, isFocused: $isPriceFocused) } }
         if isOwned { ownedRows }
         row("Type") { waiting(.type, width: 140) { typeRow } }
         linkRow
@@ -190,23 +174,20 @@ struct EditPage: View {
             waiting(.details, width: 260) { field("What it is", $draft.fields.details, name: "Description", lines: 1...8) }
         }
         row("Notes") {
-            field(isOwned ? OwnedField.notes.prompt : "Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8)
-                .focused($focused, equals: .notes)
+            field(isOwned ? "Anything else" : "Buy secondhand, wait for a sale, anything else", $draft.fields.notes, name: "Notes", lines: 1...8)
         }
-        .id(OwnedField.notes)
     }
 
     @ViewBuilder private var ownedRows: some View {
-        row("Bought") { BoughtDateField(date: $draft.fields.dateBought, prompt: OwnedField.bought.prompt, isOpen: $isPickingDate) }.id(OwnedField.bought)
-        row("Size") { field(OwnedField.size.prompt, $draft.fields.size, name: "Size").focused($focused, equals: .size) }.id(OwnedField.size)
-        row("Fit") { field(OwnedField.fit.prompt, $draft.fields.fit, name: "Fit", lines: 1...8).focused($focused, equals: .fit) }.id(OwnedField.fit)
+        row("Bought") { BoughtDateField(date: $draft.fields.dateBought, prompt: "When did you buy it?", isOpen: $isPickingDate) }
+        row("Size") { field("What size did you buy?", $draft.fields.size, name: "Size") }
+        row("Fit") { field("How does it fit?", $draft.fields.fit, name: "Fit", lines: 1...8) }
     }
 
     private var linkRow: some View {
         row(isOwned ? "Product page" : "Link") {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                field(isOwned ? OwnedField.link.prompt : "Paste a link", $draft.fields.url, name: isOwned ? "Product page" : "Link")
-                    .focused($focused, equals: .link)
+                field(isOwned ? "Paste the shop’s link" : "Paste a link", $draft.fields.url, name: isOwned ? "Product page" : "Link")
                     .onSubmit { draft.readPastedPage() }
                     .onChange(of: draft.fields.url) { old, new in
                         // Typing adds a letter at a time. This many at once were pasted.
@@ -217,7 +198,6 @@ struct EditPage: View {
                 }
             }
         }
-        .id(OwnedField.link)
     }
 
     private func label(_ place: BuyIn) -> String { isOwned && place == .anywhere ? "Not set" : place.label }

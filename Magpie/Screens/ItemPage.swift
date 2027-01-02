@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
 struct ItemPage: View {
     let item: Item
     let goBack: () -> Void
-    /// For something owned, sometimes with a field for the cursor to start in.
-    let edit: (OwnedField?) -> Void
+    let edit: () -> Void
     /// Nil for something that's owned already.
     var buy: (() -> Void)?
     let open: (Item) -> Void
@@ -177,7 +176,7 @@ struct ItemPage: View {
                 .padding(.top, Theme.Space.m)
             }
             Spacer().frame(height: Theme.Space.xl)
-            if item.isOwned { OwnedDetails(item: item) { edit($0) } } else { savedDetails }
+            if item.isOwned { OwnedDetails(item: item) } else { savedDetails }
             let related = item.relatedOwnedFirst
             if !related.isEmpty { RelatedList(items: related, showsPictures: $showsRelated, open: open).textSelection(.disabled) }
         }
@@ -218,7 +217,7 @@ struct ItemPage: View {
     private var buttons: some View {
         HStack(spacing: Theme.Space.s) {
             Spacer()
-            Button("Edit") { edit(nil) }.buttonStyle(TextButtonStyle()).keyboardShortcut("e")
+            Button("Edit", action: edit).buttonStyle(TextButtonStyle()).keyboardShortcut("e")
             if let buy { Button("I bought it", action: buy).buttonStyle(OutlineButtonStyle()) }
             if let url = item.url.flatMap({ URL(string: $0) }) {
                 if item.isOwned {

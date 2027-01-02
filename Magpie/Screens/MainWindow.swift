@@ -21,8 +21,6 @@ struct MainWindow: View {
     /// Moves the open item's page with a swipe back.
     @State private var slide = Slide()
     @State private var draft: ItemDraft?
-    /// Where the cursor starts in an item's form.
-    @State private var editStart: OwnedField?
     /// The saved item in the "I bought it" sheet.
     @State private var bought: ItemDraft?
     @State private var isSearching = false
@@ -118,7 +116,7 @@ struct MainWindow: View {
                     .showing(isShowing, isUnder: isUnder)
             }
             if let draft {
-                EditPage(draft: draft, startsAt: draft.isNew ? nil : editStart, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
+                EditPage(draft: draft, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                     .id(ObjectIdentifier(draft))
             } else if !trail.isEmpty {
                 // During a swipe, the item under the open one shows too. It's the same page after going back, so its photos stay.
@@ -148,8 +146,8 @@ struct MainWindow: View {
     }
 
     /// Always the open item. During a swipe, Command-E may come from the page under it.
-    private func edit(startingAt field: OwnedField?) {
-        if let openItem { (draft, editStart) = (ItemDraft(openItem), field) }
+    private func edit() {
+        if let openItem { draft = ItemDraft(openItem) }
     }
 
     /// Goes on from the first add page. What's there stays until the item is saved.
