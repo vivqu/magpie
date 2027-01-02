@@ -37,7 +37,7 @@ struct BoughtSheet: View {
             HStack(spacing: Theme.Space.s) {
                 Spacer()
                 Button("Cancel", action: cancel).buttonStyle(TextButtonStyle()).keyboardShortcut(.cancelAction)
-                Button("Move to Collection") { if draft.move(toCollection: true) { finish() } }.buttonStyle(SolidButtonStyle())
+                Button("Move to Collection") { if draft.moveToCollection() { finish() } }.buttonStyle(SolidButtonStyle())
             }
             .padding(.top, Theme.Space.xl)
         }

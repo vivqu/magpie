@@ -86,7 +86,7 @@ final class ItemDraft: Identifiable {
     /// What a pasted product page filled in, in words.
     private(set) var foundOnPage = ""
     private var isClosed = false
-    /// True once it's been saved on the other tab, Saved or Collection, than it was on.
+    /// True once it's been moved from Saved to Collection.
     private(set) var hasMoved = false
     /// True once the user has added, moved or removed a photo.
     private var hasArrangedPhotos = false
@@ -156,11 +156,10 @@ final class ItemDraft: Identifiable {
     /// True while the price is the one that was already there.
     var hasSavedPrice: Bool { fields.price != nil && fields.price == original.price }
 
-    /// Saves the item as owned, or as only wanted again. Its size, fit and date stay either way.
-    /// Returns false, with a message, when something needs fixing first.
-    func move(toCollection isOwned: Bool) -> Bool {
+    /// Saves the item as owned. Returns false, with a message, when something needs fixing first.
+    func moveToCollection() -> Bool {
         let before = fields.isOwned
-        fields.isOwned = isOwned
+        fields.isOwned = true
         if save() { return true }
         fields.isOwned = before
         return false

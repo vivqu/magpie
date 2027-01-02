@@ -133,7 +133,7 @@ Things already owned get a tab of their own, next to the ones only saved.
 
 - [x] Store whether an item is owned, its size, how it fits and when it was bought, and add them to the CSV file
 - [x] Rename All to Saved, and add Collection with its grid, filters, search and empty screen
-- [x] Add "I bought it" on a saved item, "I own it" on the add page, and "Move to Saved" in Edit
+- [x] Add "I bought it" on a saved item, and "I own it" on the add page
 - [x] Give owned items their own details, showing only what's filled in, and read a product page pasted in Edit
 - [x] Show Collection by type and by color
 - [x] Show which related items are owned, and the sizes and fit of owned items like the one being looked at

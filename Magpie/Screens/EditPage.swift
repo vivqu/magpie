@@ -269,20 +269,15 @@ struct EditPage: View {
     }
 
     private var buttons: some View {
-        // An owned item has one more button, which doesn't fit beside the others in the narrowest window.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.s) {
-                changes
-                Spacer(minLength: 0)
-                endings
+        HStack(spacing: Theme.Space.s) {
+            if !draft.isNew {
+                Button("Delete…") { isConfirmingDelete = true }
+                    .buttonStyle(TextButtonStyle())
+                    // Lines the word up with the form's labels.
+                    .padding(.leading, -Theme.Space.l)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Theme.Space.s) { changes }
-                HStack(spacing: Theme.Space.s) {
-                    Spacer(minLength: 0)
-                    endings
-                }
-            }
+            Spacer(minLength: 0)
+            endings
         }
         .padding(.top, Theme.Space.l)
         // The saved name, since that's the one the user knows it by.
@@ -291,18 +286,6 @@ struct EditPage: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Its photos and notes are deleted too. This can’t be undone.")
-        }
-    }
-
-    @ViewBuilder private var changes: some View {
-        if !draft.isNew {
-            Button("Delete…") { isConfirmingDelete = true }
-                .buttonStyle(TextButtonStyle())
-                // Lines the word up with the form's labels.
-                .padding(.leading, -Theme.Space.l)
-            if draft.fields.isOwned {
-                Button("Move to Saved") { if draft.move(toCollection: false) { finish() } }.buttonStyle(TextButtonStyle()).disabled(draft.progress != nil)
-            }
         }
     }
 

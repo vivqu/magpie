@@ -105,7 +105,7 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         #expect(files.load(item.images[0].originalFile, small: true)?.width == 640)
     }
 
-    @Test func buyingMovesAnItemToCollectionAndBackKeepsWhatWasFilledIn() async throws {
+    @Test func buyingMovesAnItemToCollection() async throws {
         let container = try open()
         let item = try #require(try items(container).first { $0.price != nil })
         let shop = try #require(try files.save(samplePNG()))
@@ -123,22 +123,19 @@ func samplePNG(width: Int = 900, height: Int = 600) -> Data {
         bought.fields.size = " 7 "
         bought.fields.dateBought = BoughtDay.stored(.now)
         #expect(!item.isOwned && item.size.isEmpty)
-        #expect(bought.move(toCollection: true) && bought.hasMoved)
+        #expect(bought.moveToCollection() && bought.hasMoved)
         #expect(item.isOwned && item.size == "7" && item.dateBought == bought.fields.dateBought && item.orderedImages.count == 3)
         // A price that wasn't touched is the same one as before.
         #expect(item.price?.details == price && item.price?.isEnteredByHand == isByHand)
 
-        let back = ItemDraft(item, files: files)
-        #expect(back.move(toCollection: false) && back.hasMoved)
-        #expect(!item.isOwned && item.size == "7" && item.dateBought == bought.fields.dateBought)
-
         // An ordinary save stays where it was, and a save that can't go ahead moves nothing.
         let edit = ItemDraft(item, files: files)
         edit.fields.notes = "warm"
-        #expect(edit.save() && !edit.hasMoved)
-        let unnamed = ItemDraft(item, files: files)
+        #expect(edit.save() && !edit.hasMoved && item.isOwned)
+        let wanted = try #require(try items(container).first { !$0.isOwned })
+        let unnamed = ItemDraft(wanted, files: files)
         unnamed.fields.name = ""
-        #expect(!unnamed.move(toCollection: true) && !unnamed.fields.isOwned && !item.isOwned)
+        #expect(!unnamed.moveToCollection() && !unnamed.fields.isOwned && !wanted.isOwned)
     }
 
     @Test(arguments: ["Pacific/Honolulu", "UTC", "Europe/London", "Asia/Seoul", "Pacific/Auckland"]) func theDayBoughtIsTheSameEverywhere(zone: String) throws {
