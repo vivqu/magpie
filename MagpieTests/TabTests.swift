@@ -9,8 +9,13 @@ import Testing
     private enum Tab: Double { case explore = 0.15, saved = 0.5, collection = 0.85 }
 
     /// It's left up: putting away the last window quits the app, and the tests still to come with it.
-    private func window(_ view: MainWindow, in container: ModelContainer) async throws -> NSWindow {
-        let host = NSHostingView(rootView: view.modelContainer(container))
+    /// What it remembers is its own, or a click here would change the real app's View.
+    private func window(_ view: MainWindow, look: CollectionLook = .browse, in container: ModelContainer) async throws -> NSWindow {
+        let name = "TabTests"
+        let remembered = try #require(UserDefaults(suiteName: name))
+        remembered.removePersistentDomain(forName: name)
+        remembered.set(look.rawValue, forKey: "CollectionLook")
+        let host = NSHostingView(rootView: view.modelContainer(container).defaultAppStorage(remembered))
         host.sceneBridgingOptions = .all
         let window = NSPanel(contentRect: NSRect(x: -6000, y: -6000, width: 1280, height: 700), styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -58,6 +63,7 @@ import Testing
         return last
     }
 
+    /// On Collection it goes back to Browse too.
     @Test(arguments: [true, false]) func theSameTabAgainClearsItsFilters(isOwned: Bool) async throws {
         let container = try collectionForScreen()
         for (position, category) in ["Home", "Clothes", "Home"].enumerated() {
@@ -69,7 +75,7 @@ import Testing
         let (screen, tab, other) = isOwned ? (MainWindow.Screen.collection, Tab.collection, Tab.saved) : (.saved, .saved, .collection)
         let everything = try await settled(try await window(MainWindow(startsOn: screen), in: container))
         let filtered = MainWindow(startsOn: screen, startsFiltered: (ItemFilter(category: "Clothes", buyIn: .anywhere), CollectionFilter(category: "Clothes", brand: "Brand 1")))
-        let window = try await window(filtered, in: container)
+        let window = try await window(filtered, look: .byColor, in: container)
         let few = try await settled(window)
         #expect(few != everything)
         // Coming from another tab, they stay.

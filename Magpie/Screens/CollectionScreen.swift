@@ -34,7 +34,7 @@ struct CollectionScreen: View {
     @AppStorage("CollectionLook") private var look = CollectionLook.browse
 
     private let isShowing: Bool
-    /// Goes up each time the filters should be cleared.
+    /// Goes up each time the filters should be cleared, and the view set back to Browse.
     private let clears: Int
     private let search: ListSearch?
     private let add: () -> Void
@@ -63,7 +63,7 @@ struct CollectionScreen: View {
             .id(filter)
             .id(clears)
         }
-        .onChange(of: clears) { filter = CollectionFilter() }
+        .onChange(of: clears) { (filter, look) = (CollectionFilter(), .browse) }
     }
 
     private func grid(_ items: [Item], isShowing: Bool) -> some View {
