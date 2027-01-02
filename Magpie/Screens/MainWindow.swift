@@ -10,12 +10,14 @@ struct MainWindow: View {
     var startsOn = Screen.explore
     /// For tests. Items already open, the one in front last.
     var startsInside: [Item] = []
+    /// For tests.
+    var startsFiltered: (saved: ItemFilter, collection: CollectionFilter) = (ItemFilter(), CollectionFilter())
 
     @State private var screen = Screen.explore
     /// Saved and Collection are built the first time they're opened.
     @State private var opened: Set<Screen> = []
-    /// How often each one's filters were cleared.
-    @State private var filterClears: [Screen: Int] = [:]
+    /// How often each tab was clicked while its page was showing. That clears the filters and goes to the top.
+    @State private var clicksAgain: [Screen: Int] = [:]
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
     /// Moves the open item's page with a swipe back.
@@ -104,16 +106,16 @@ struct MainWindow: View {
     private var screens: some View {
         ZStack {
             // Stays in place under an open item, so going back keeps the filters and the scroll position.
-            ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, add: { go(to: .add) }, progress: progress)
+            ExploreScreen(isShowing: isExploreShowing, clicks: clicksAgain[.explore, default: 0], open: { openItem = $0 }, add: { go(to: .add) }, progress: progress)
                 .showing(isExploreShowing, isUnder: isUnderSwipe(.explore))
             if opened.contains(.saved) {
                 let (isShowing, isUnder) = (isShowing(.saved) && draft == nil, isUnderSwipe(.saved))
-                SavedScreen(isShowing: isShowing || isUnder, clears: filterClears[.saved, default: 0], search: search(on: .saved), add: { go(to: .add) }) { openItem = $0 }
+                SavedScreen(filter: startsFiltered.saved, isShowing: isShowing || isUnder, clears: clicksAgain[.saved, default: 0], search: search(on: .saved), add: { go(to: .add) }) { openItem = $0 }
                     .showing(isShowing, isUnder: isUnder)
             }
             if opened.contains(.collection) {
                 let (isShowing, isUnder) = (isShowing(.collection) && draft == nil, isUnderSwipe(.collection))
-                CollectionScreen(isShowing: isShowing || isUnder, clears: filterClears[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
+                CollectionScreen(filter: startsFiltered.collection, isShowing: isShowing || isUnder, clears: clicksAgain[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
                     .showing(isShowing, isUnder: isUnder)
             }
             if let draft {
@@ -294,8 +296,7 @@ struct MainWindow: View {
     private func tab(_ title: String, _ target: Screen) -> some View {
         let isSelected = screen == target && openItem == nil
         return Button {
-            // The same tab again, from the list itself, clears its filters.
-            if isListShowing, isShowing(target), draft == nil, !isSearching { filterClears[target, default: 0] += 1 } else { go(to: target) }
+            if isShowing(target), draft == nil, !isSearching { clicksAgain[target, default: 0] += 1 } else { go(to: target) }
         } label: {
             // The hidden bold copy keeps the tabs from shifting when the selection changes.
             Text(title).font(Theme.Fonts.controlSelected).hidden()

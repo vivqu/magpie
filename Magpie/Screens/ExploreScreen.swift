@@ -127,6 +127,8 @@ struct WallTile: Equatable, Identifiable, Sendable {
 struct ExploreScreen: View {
     /// False while another screen is in front. The wall keeps its place, and VoiceOver skips it.
     var isShowing = true
+    /// Goes up each time the wall should go back to the top. Its order stays.
+    var clicks = 0
     let open: (Item) -> Void
     /// Opens the add page.
     var add: () -> Void = {}
@@ -164,6 +166,7 @@ struct ExploreScreen: View {
                 }
                     .modifier(Pulled(state: pulling))
                     .scrollPosition($place)
+                    .onChange(of: clicks) { place.scrollTo(edge: .top) }
                     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { pulling.isAtTop = $1 }
                     .background(PullListener(isOn: isShowing && tiles != nil) { step in
                         pulling.take(step, reduceMotion: reduceMotion) { shuffle(size: proxy.size) }
