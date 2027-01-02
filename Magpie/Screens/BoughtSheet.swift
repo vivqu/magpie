@@ -25,7 +25,7 @@ struct BoughtSheet: View {
             }
             .padding(.bottom, Theme.Space.xl)
             row("Paid") { PriceField(draft: draft, isFocused: $isPriceFocused, hint: draft.hasSavedPrice ? "the saved price, click to change" : nil) }
-            row("Bought") { BoughtDateField(date: $draft.fields.dateBought, prompt: "Optional", isOpen: $isPickingDate) }
+            row("Bought") { BoughtDateField(date: $draft.fields.dateBought, isOpen: $isPickingDate) }
             row("Size") {
                 TextField("Size", text: $draft.fields.size, prompt: Text("Optional").foregroundStyle(Theme.Colors.inkSoft))
                     .textFieldStyle(.plain).labelsHidden()

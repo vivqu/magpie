@@ -111,6 +111,8 @@ enum Theme {
         static let boughtSheet: CGFloat = 480
         static let boughtPhoto = CGSize(width: 96, height: 104)
         static let boughtLabel: CGFloat = 110
+        /// How much larger the calendar for the day bought is than Apple's, which is 139 wide.
+        static let calendarScale: CGFloat = 1.5
         static let addColumn: CGFloat = 640
         static let addDropArea: CGFloat = 200
         /// The space each photo has on the first add page once there are four or more.
