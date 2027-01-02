@@ -2,14 +2,34 @@ import MagpieCore
 import SwiftData
 import SwiftUI
 
-struct CollectionFilter: Hashable {
-    /// Nil shows every one.
-    var category: String?
-    var color: ColorGroup?
-    var brand: String?
+/// The order things are in on Collection, in each box too.
+enum CollectionSort: String, CaseIterable, Identifiable {
+    case newest, oldest, lowToHigh, highToLow
 
-    func includes(_ item: Item) -> Bool {
-        (category == nil || item.category == category) && (brand == nil || item.brand == brand) && (color == nil || item.colorGroup == color)
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .newest: "Newest first"
+        case .oldest: "Oldest first"
+        case .lowToHigh: "Price, low to high"
+        case .highToLow: "Price, high to low"
+        }
+    }
+
+    /// By when things were bought, or what was paid in US dollars. What isn't known goes last in both directions, and ties are
+    /// as in `newestFirst`.
+    @MainActor func sorted(_ items: [Item]) -> [Item] {
+        let items = CollectionScreen.newestFirst(items)
+        switch self {
+        case .newest, .oldest:
+            let dated = items.enumerated().filter { $0.element.dateBought != nil }.sorted { a, b in
+                let (first, second) = (a.element.dateBought!, b.element.dateBought!)
+                return first == second ? a.offset < b.offset : self == .newest ? first > second : first < second
+            }
+            return dated.map(\.element) + items.filter { $0.dateBought == nil }
+        case .lowToHigh: return PriceOrder.lowToHigh.sorted(items) { $0.price?.usd }
+        case .highToLow: return PriceOrder.highToLow.sorted(items) { $0.price?.usd }
+        }
     }
 }
 
@@ -30,40 +50,42 @@ enum CollectionLook: String, CaseIterable, Identifiable {
 /// Everything the user owns, as pictures alone.
 struct CollectionScreen: View {
     @Query(filter: #Predicate<Item> { $0.isOwned }, sort: \Item.position) private var items: [Item]
-    @State private var filter: CollectionFilter
+    /// Nil shows every one.
+    @State private var category: String?
+    @AppStorage("CollectionSort") private var sort = CollectionSort.newest
     @AppStorage("CollectionLook") private var look = CollectionLook.browse
 
     private let isShowing: Bool
-    /// Goes up each time the filters should be cleared, and the view set back to Browse.
+    /// Goes up each time every category should show, and the view go back to Browse. Sorting isn't a filter.
     private let clears: Int
     private let search: ListSearch?
     private let add: () -> Void
     private let open: (Item) -> Void
 
-    init(filter: CollectionFilter = CollectionFilter(), isShowing: Bool = true, clears: Int = 0, search: ListSearch? = nil,
+    init(category: String? = nil, isShowing: Bool = true, clears: Int = 0, search: ListSearch? = nil,
          add: @escaping () -> Void = {}, open: @escaping (Item) -> Void = { _ in }) {
         (self.isShowing, self.clears, self.search, self.add, self.open) = (isShowing, clears, search, add, open)
-        _filter = State(initialValue: filter)
+        _category = State(initialValue: category)
     }
 
     var body: some View {
-        let items = Self.newestFirst(items)
-        let shown = items.filter(filter.includes)
-        ListScreen(items: items, shown: shown.count, isShowing: isShowing, search: search, empty: .collection, showsPrices: false, add: add, open: open) {
-            filters(items)
+        let shown = sort.sorted(items.filter { category == nil || $0.category == category })
+        ListScreen(items: Self.newestFirst(items), shown: shown.count, isShowing: isShowing, search: search, empty: .collection, showsPrices: false, add: add, open: open) {
+            filters
         } list: { isShowing in
             Group {
                 switch look {
                 case .browse: grid(shown, isShowing: isShowing)
-                case .byType: ItemBoxes(groups: ItemGroup.byType(shown, splits: filter.category != nil), isShaded: false, isShowing: isShowing, open: open)
+                case .byType: ItemBoxes(groups: ItemGroup.byType(shown, splits: category != nil), isShaded: false, isShowing: isShowing, open: open)
                 case .byColor: ItemBoxes(groups: ItemGroup.byColor(shown), isShaded: true, isShowing: isShowing, open: open)
                 }
             }
             // Another choice starts at the top.
-            .id(filter)
+            .id(category)
+            .id(sort)
             .id(clears)
         }
-        .onChange(of: clears) { (filter, look) = (CollectionFilter(), .browse) }
+        .onChange(of: clears) { (category, look) = (nil, .browse) }
     }
 
     private func grid(_ items: [Item], isShowing: Bool) -> some View {
@@ -82,22 +104,15 @@ struct CollectionScreen: View {
         }
     }
 
-    private func filters(_ items: [Item]) -> some View {
+    private var filters: some View {
         HStack(spacing: 0) {
-            FilterMenu(label: "Category", value: filter.category ?? "All", selection: $filter.category) {
+            FilterMenu(label: "Category", value: category ?? "All", selection: $category) {
                 Text("All").tag(String?.none)
                 ForEach(Set(items.map(\.category)).subtracting([""]).sorted(), id: \.self) { Text($0).tag(String?.some($0)) }
             }
             FilterDivider()
-            FilterMenu(label: "Color", value: filter.color?.label ?? "Any", selection: $filter.color) {
-                let used = Set(items.compactMap(\.colorGroup))
-                Text("Any").tag(ColorGroup?.none)
-                ForEach(ColorGroup.allCases.filter(used.contains)) { Text($0.label).tag(ColorGroup?.some($0)) }
-            }
-            FilterDivider()
-            FilterMenu(label: "Brand", value: filter.brand ?? "Any", selection: $filter.brand) {
-                Text("Any").tag(String?.none)
-                ForEach(Set(items.map(\.brand)).subtracting([""]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { Text($0).tag(String?.some($0)) }
+            FilterMenu(label: "Sort", value: sort.label, selection: $sort) {
+                ForEach(CollectionSort.allCases) { Text($0.label).tag($0) }
             }
             FilterDivider()
             FilterMenu(label: "View", value: look.label, selection: $look) {

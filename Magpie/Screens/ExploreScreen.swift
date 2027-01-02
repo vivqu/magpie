@@ -166,7 +166,7 @@ struct ExploreScreen: View {
                 }
                     .modifier(Pulled(state: pulling))
                     .scrollPosition($place)
-                    .onChange(of: clicks) { place.scrollTo(edge: .top) }
+                    .onChange(of: clicks) { withAnimation(Movement.wallToTop(reduceMotion: reduceMotion)) { place.scrollTo(edge: .top) } }
                     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { pulling.isAtTop = $1 }
                     .background(PullListener(isOn: isShowing && tiles != nil) { step in
                         pulling.take(step, reduceMotion: reduceMotion) { shuffle(size: proxy.size) }

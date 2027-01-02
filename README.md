@@ -64,7 +64,7 @@ Magpie starts empty. [GETTING_STARTED.md](GETTING_STARTED.md) explains how to ad
 
 - **Explore:** a wall of images of everything, saved and owned.
 - **Saved:** the things you want in a grid, filtered by category, price and where to buy it.
-- **Collection:** the things you own, as a wall of pictures, by type or by color, filtered by category, color and brand.
+- **Collection:** the things you own, as a wall of pictures, by type or by color, filtered by category and sorted by when you bought them or what you paid.
 - **Item page:** photos, price, notes, who recommended it, and related items.
 - **Add:** paste a link, check the details, save. Say whether you want it or own it.
 - **I bought it:** moves something you saved to your Collection.

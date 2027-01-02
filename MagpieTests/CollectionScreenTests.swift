@@ -1,4 +1,5 @@
 import AppKit
+import MagpieCore
 import SwiftData
 import SwiftUI
 import Testing
@@ -30,26 +31,48 @@ import Testing
         #expect(CollectionScreen.newestFirst(items).map(\.name) == ["rug", "lamp", "mug", "old", "older"])
     }
 
-    @Test func filtersWorkTogether() throws {
-        let container = try Storage.open(inMemory: true)
-        func item(_ name: String, _ category: String, _ brand: String, _ color: String?) -> Item {
-            let item = Item(position: 0, name: name, brand: brand, category: category)
+    /// Things bought on the same day or for the same price, and ones where neither is known.
+    private func bought(in container: ModelContainer) -> [Item] {
+        func item(_ name: String, _ position: Int, category: String, bought: String? = nil, added: String? = nil, usd: Decimal? = nil, paid: Decimal? = nil) -> Item {
+            let item = Item(position: position, name: name, category: category, dateAdded: added.map(day))
+            (item.dateBought, item.isOwned) = (bought.map(day), true)
             container.mainContext.insert(item)
-            if let color {
-                let image = ItemImage(originalFile: name, order: 0)
-                image.nearColor = color
-                item.images.append(image)
-            }
+            if let paid { item.price = Price(PriceDetails(originalAmount: paid, originalCurrency: usd == paid ? "USD" : "GBP", usd: usd)) }
             return item
         }
-        let items = [item("coat", "Clothes", "Jo", "#101B3D"), item("shirt", "Clothes", "Ann", "#F7F7F9"), item("lamp", "Home", "Jo", "#F7F7F9"), item("photo", "Home", "Jo", "none")]
-        func names(_ filter: CollectionFilter) -> [String] { items.filter(filter.includes).map(\.name) }
-        #expect(names(CollectionFilter()).count == 4)
-        #expect(names(CollectionFilter(category: "Clothes")) == ["coat", "shirt"])
-        #expect(names(CollectionFilter(color: .white)) == ["shirt", "lamp"])
-        #expect(names(CollectionFilter(color: .white, brand: "Jo")) == ["lamp"])
-        #expect(names(CollectionFilter(category: "Clothes", color: .blue, brand: "Jo")) == ["coat"])
+        return [item("mug", 0, category: "Home", bought: "2024-01-01", usd: 20, paid: 20), item("gift", 1, category: "Home", bought: "2026-05-01"),
+                // Fewer pounds than the lamp's dollars, but worth more.
+                item("coat", 2, category: "Clothes", bought: "2025-03-01", usd: 130, paid: 100), item("lamp", 3, category: "Home", bought: "2026-05-01", usd: 120, paid: 120),
+                item("hat", 4, category: "Clothes", added: "2026-12-01", usd: 20, paid: 20), item("rug", 5, category: "Home", added: "2026-11-01")]
     }
+
+    @Test(arguments: [(CollectionSort.newest, ["gift", "lamp", "coat", "mug", "hat", "rug"]), (.oldest, ["mug", "coat", "gift", "lamp", "hat", "rug"]),
+                      (.lowToHigh, ["hat", "mug", "lamp", "coat", "rug", "gift"]), (.highToLow, ["coat", "lamp", "hat", "mug", "rug", "gift"])])
+    func sortsBothWays(sort: CollectionSort, expected: [String]) throws {
+        let container = try Storage.open(inMemory: true)
+        let items = bought(in: container)
+        for given in [items, items.reversed(), Array(items[3...] + items[..<3])] { #expect(sort.sorted(given).map(\.name) == expected) }
+        // The boxes stay where they are, and the things in them follow.
+        let boxes = ItemGroup.byType(sort.sorted(items), splits: false)
+        #expect(boxes.map(\.name) == ["Clothes", "Home"])
+        for box in boxes { #expect(box.items.map(\.name) == expected.filter { name in box.items.contains { $0.name == name } }) }
+    }
+
+    @Test func colorBoxesKeepTheirOrder() throws {
+        let container = try Storage.open(inMemory: true)
+        let items = bought(in: container)
+        for (item, color) in zip(items, ["#F7F7F9", "#141414", "#F7F7F9", "#141414", "#F7F7F9"]) {
+            let image = ItemImage(originalFile: item.name, order: 0)
+            image.nearColor = color
+            item.images.append(image)
+        }
+        for (sort, white, black) in [(CollectionSort.newest, ["coat", "mug", "hat"], ["gift", "lamp"]), (.highToLow, ["coat", "hat", "mug"], ["lamp", "gift"])] {
+            let boxes = ItemGroup.byColor(sort.sorted(items))
+            #expect(boxes.map(\.name) == ["White", "Black", "Other"] && boxes.map { $0.items.map(\.name) } == [white, black, ["rug"]])
+        }
+    }
+
+    @Test func sortLabels() { #expect(CollectionSort.allCases.map(\.label) == ["Newest first", "Oldest first", "Price, low to high", "Price, high to low"]) }
 
     /// Counts the ruled squares that have something in them.
     private func filled(_ host: NSView, columns: Int) throws -> Int {

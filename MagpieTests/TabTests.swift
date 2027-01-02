@@ -10,11 +10,12 @@ import Testing
 
     /// It's left up: putting away the last window quits the app, and the tests still to come with it.
     /// What it remembers is its own, or a click here would change the real app's View.
-    private func window(_ view: MainWindow, look: CollectionLook = .browse, in container: ModelContainer) async throws -> NSWindow {
+    private func window(_ view: MainWindow, look: CollectionLook = .browse, sort: CollectionSort = .newest, in container: ModelContainer) async throws -> NSWindow {
         let name = "TabTests"
         let remembered = try #require(UserDefaults(suiteName: name))
         remembered.removePersistentDomain(forName: name)
         remembered.set(look.rawValue, forKey: "CollectionLook")
+        remembered.set(sort.rawValue, forKey: "CollectionSort")
         let host = NSHostingView(rootView: view.modelContainer(container).defaultAppStorage(remembered))
         host.sceneBridgingOptions = .all
         let window = NSPanel(contentRect: NSRect(x: -6000, y: -6000, width: 1280, height: 700), styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -63,19 +64,19 @@ import Testing
         return last
     }
 
-    /// On Collection it goes back to Browse too.
+    /// On Collection it goes back to Browse too. The sorting stays.
     @Test(arguments: [true, false]) func theSameTabAgainClearsItsFilters(isOwned: Bool) async throws {
         let container = try collectionForScreen()
         for (position, category) in ["Home", "Clothes", "Home"].enumerated() {
             let item = Item(position: position, name: "\(position)", brand: "Brand \(position)", category: category)
-            item.isOwned = isOwned
+            (item.isOwned, item.dateBought) = (isOwned, Date(timeIntervalSince1970: Double(position) * 86_400))
             container.mainContext.insert(item)
         }
         try container.mainContext.save()
         let (screen, tab, other) = isOwned ? (MainWindow.Screen.collection, Tab.collection, Tab.saved) : (.saved, .saved, .collection)
-        let everything = try await settled(try await window(MainWindow(startsOn: screen), in: container))
-        let filtered = MainWindow(startsOn: screen, startsFiltered: (ItemFilter(category: "Clothes", buyIn: .anywhere), CollectionFilter(category: "Clothes", brand: "Brand 1")))
-        let window = try await window(filtered, look: .byColor, in: container)
+        let everything = try await settled(try await window(MainWindow(startsOn: screen), sort: .oldest, in: container))
+        let filtered = MainWindow(startsOn: screen, startsFiltered: (ItemFilter(category: "Clothes", buyIn: .anywhere), "Clothes"))
+        let window = try await window(filtered, look: .byColor, sort: .oldest, in: container)
         let few = try await settled(window)
         #expect(few != everything)
         // Coming from another tab, they stay.

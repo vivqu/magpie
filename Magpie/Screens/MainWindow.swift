@@ -11,7 +11,7 @@ struct MainWindow: View {
     /// For tests. Items already open, the one in front last.
     var startsInside: [Item] = []
     /// For tests.
-    var startsFiltered: (saved: ItemFilter, collection: CollectionFilter) = (ItemFilter(), CollectionFilter())
+    var startsFiltered: (saved: ItemFilter, collection: String?) = (ItemFilter(), nil)
 
     @State private var screen = Screen.explore
     /// Saved and Collection are built the first time they're opened.
@@ -115,7 +115,7 @@ struct MainWindow: View {
             }
             if opened.contains(.collection) {
                 let (isShowing, isUnder) = (isShowing(.collection) && draft == nil, isUnderSwipe(.collection))
-                CollectionScreen(filter: startsFiltered.collection, isShowing: isShowing || isUnder, clears: clicksAgain[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
+                CollectionScreen(category: startsFiltered.collection, isShowing: isShowing || isUnder, clears: clicksAgain[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
                     .showing(isShowing, isUnder: isUnder)
             }
             if let draft {
