@@ -57,7 +57,7 @@ struct BoughtDateField: View {
         let day = Binding { date.map { BoughtDay.shown($0) } ?? .now } set: { date = BoughtDay.stored($0) }
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             DatePicker("Bought", selection: day, in: ...Date.now, displayedComponents: .date).datePickerStyle(.field)
-            LargeCalendar(day: day)
+            MonthCalendar(day: day)
             HStack {
                 if date != nil {
                     Button("No date") {
@@ -81,66 +81,132 @@ struct BoughtDateField: View {
     }
 }
 
-/// Apple's calendar for picking a day, drawn larger. It only comes in one size, and neither a font nor a control size
-/// changes that.
-struct LargeCalendar: NSViewRepresentable {
-    @Binding var day: Date
+/// The days a calendar shows for one month: six weeks, so its height is the same for every month.
+struct MonthDays {
+    /// Midnight on the first.
+    let month: Date
+    let days: [Date]
+    private let calendar: Calendar
 
-    func makeNSView(context: Context) -> CalendarBox {
-        let box = CalendarBox()
-        box.calendar.target = context.coordinator
-        box.calendar.action = #selector(Coordinator.pick)
-        return box
+    init(around date: Date, calendar: Calendar = .current) {
+        let first = calendar.dateInterval(of: .month, for: date)?.start ?? date
+        let before = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+        (month, self.calendar) = (first, calendar)
+        days = (0..<42).map { calendar.date(byAdding: .day, value: $0 - before, to: first) ?? first }
     }
 
-    func updateNSView(_ box: CalendarBox, context: Context) {
-        context.coordinator.day = $day
-        box.calendar.maxDate = .now
-        // Setting the same day again would go back to its month while another one is being looked at.
-        if !Calendar.current.isDate(box.calendar.dateValue, inSameDayAs: day) { box.calendar.dateValue = day }
+    func contains(_ day: Date) -> Bool { calendar.isDate(day, equalTo: month, toGranularity: .month) }
+    func moved(by months: Int) -> MonthDays { MonthDays(around: calendar.date(byAdding: .month, value: months, to: month) ?? month, calendar: calendar) }
+
+    /// "Su", "Mo" and so on, from the day weeks start on.
+    var weekdays: [(short: String, full: String)] {
+        (0..<7).map {
+            let index = ($0 + calendar.firstWeekday - 1) % 7
+            return (String(calendar.shortWeekdaySymbols[index].prefix(2)), calendar.weekdaySymbols[index])
+        }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView box: CalendarBox, context: Context) -> CGSize? { box.intrinsicContentSize }
-
-    func makeCoordinator() -> Coordinator { Coordinator(day: $day) }
-
-    @MainActor final class Coordinator: NSObject {
-        var day: Binding<Date>
-
-        init(day: Binding<Date>) { self.day = day }
-
-        /// Called for a click on any day, the one already showing included. Going to another month doesn't call it.
-        @objc func pick(_ calendar: NSDatePicker) { day.wrappedValue = calendar.dateValue }
+    /// For the arrow keys. Days after today can't be picked.
+    static func step(_ day: Date, by days: Int, today: Date = .now, calendar: Calendar = .current) -> Date {
+        min(calendar.date(byAdding: .day, value: days, to: day) ?? day, today)
     }
 }
 
-/// Scales the calendar inside it, so it's drawn sharp and clicks land on the day they're over.
-final class CalendarBox: NSView {
-    let calendar = NSDatePicker()
+/// A month to pick a day from, up to today. Apple's comes in one small size, and its text can't be styled.
+struct MonthCalendar: View {
+    @Binding var day: Date
+    @State private var shown: MonthDays
+    @FocusState private var hasKeyboard: Bool
 
-    init() {
-        super.init(frame: .zero)
-        calendar.datePickerStyle = .clockAndCalendar
-        calendar.datePickerElements = .yearMonthDay
-        calendar.isBordered = false
-        calendar.drawsBackground = false
-        // The picked day turns gray when the keyboard is elsewhere, so it needs no ring.
-        calendar.focusRingType = .none
-        calendar.dateValue = .now
-        calendar.setAccessibilityLabel("Bought")
-        calendar.sizeToFit()
-        addSubview(calendar)
-        setFrameSize(intrinsicContentSize)
+    init(day: Binding<Date>) {
+        _day = day
+        _shown = State(initialValue: MonthDays(around: day.wrappedValue))
     }
 
-    required init?(coder: NSCoder) { fatalError("Not used") }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: calendar.frame.width * Theme.Size.calendarScale, height: calendar.frame.height * Theme.Size.calendarScale)
+    var body: some View {
+        VStack(spacing: Theme.Space.xs) {
+            header
+            VStack(spacing: 0) {
+                week(0..<7) { index in
+                    let name = shown.weekdays[index]
+                    Text(name.short).foregroundStyle(Theme.Colors.inkSoft).accessibilityLabel(name.full)
+                }
+                RowLine()
+                ForEach(0..<6, id: \.self) { row in
+                    week(row * 7..<row * 7 + 7) { cell(shown.days[$0]) }
+                }
+            }
+            .font(Theme.Fonts.calendar)
+            .overlay {
+                if hasKeyboard {
+                    Rectangle().strokeBorder(Theme.Colors.ink, lineWidth: Theme.Size.outline).padding(-2 * Theme.Size.outline)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .focusable()
+            .focused($hasKeyboard)
+            .focusEffectDisabled()
+            .onKeyPress(.leftArrow) { step(-1) }
+            .onKeyPress(.rightArrow) { step(1) }
+            .onKeyPress(.upArrow) { step(-7) }
+            .onKeyPress(.downArrow) { step(7) }
+        }
+        .frame(width: Theme.Size.calendarDay.width * 7)
+        // The day can be typed too.
+        .onChange(of: Calendar.current.startOfDay(for: day)) { _, new in shown = MonthDays(around: new) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Bought")
     }
 
-    override func setFrameSize(_ size: NSSize) {
-        super.setFrameSize(size)
-        setBoundsSize(calendar.frame.size)
+    private var header: some View {
+        HStack(spacing: 0) {
+            Text(shown.month, format: .dateTime.month(.abbreviated).year()).font(Theme.Fonts.bodyStrong).accessibilityAddTraits(.isHeader)
+            Spacer()
+            arrow("arrowtriangle.left.fill", "Previous month") { shown = shown.moved(by: -1) }
+            arrow("circle.fill", "This month") { shown = MonthDays(around: .now) }
+            arrow("arrowtriangle.right.fill", "Next month") { shown = shown.moved(by: 1) }
+                .disabled(shown.month >= MonthDays(around: .now).month)
+                .opacity(shown.month >= MonthDays(around: .now).month ? Theme.Size.futureOpacity : 1)
+        }
+        .padding(.leading, Theme.Space.xs)
+    }
+
+    private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(Theme.Fonts.calendarArrow).foregroundStyle(Theme.Colors.inkSoft)
+                .frame(width: Theme.Size.calendarDay.width, height: Theme.Size.calendarDay.height)
+        }
+        .quiet()
+        .accessibilityLabel(label)
+    }
+
+    private func week(_ range: Range<Int>, @ViewBuilder content: @escaping (Int) -> some View) -> some View {
+        HStack(spacing: 0) {
+            ForEach(range, id: \.self) { content($0).frame(width: Theme.Size.calendarDay.width, height: Theme.Size.calendarDay.height) }
+        }
+    }
+
+    private func cell(_ date: Date) -> some View {
+        let calendar = Calendar.current
+        let (isPicked, isToday) = (calendar.isDate(date, inSameDayAs: day), calendar.isDateInToday(date))
+        return Button { day = date } label: {
+            Text(String(calendar.component(.day, from: date)))
+                .fontWeight(isToday ? .semibold : .regular)
+                .foregroundStyle(shown.contains(date) ? Theme.Colors.ink : Theme.Colors.inkSoft)
+                .opacity(date > .now ? Theme.Size.futureOpacity : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { if isPicked { Rectangle().fill(Theme.Colors.line) } }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .disabled(date > .now)
+        .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide).year()))
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+    }
+
+    private func step(_ days: Int) -> KeyPress.Result {
+        day = MonthDays.step(day, by: days)
+        return .handled
     }
 }

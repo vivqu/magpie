@@ -27,6 +27,8 @@ enum Theme {
         static let title = Font.system(size: 26, design: .serif)
         static let formPrice = Font.system(size: 18, weight: .semibold).monospacedDigit()
         static let body = Font.system(size: 15)
+        static let calendar = Font.system(size: 15).monospacedDigit()
+        static let calendarArrow = Font.system(size: 10)
         static let filter = Font.system(size: 13)
         static let filterChevron = Font.system(size: 9)
         static let bodyStrong = Font.system(size: 15, weight: .semibold)
@@ -111,8 +113,9 @@ enum Theme {
         static let boughtSheet: CGFloat = 480
         static let boughtPhoto = CGSize(width: 96, height: 104)
         static let boughtLabel: CGFloat = 110
-        /// How much larger the calendar for the day bought is than Apple's, which is 139 wide.
-        static let calendarScale: CGFloat = 1.5
+        /// A day in the calendar for the day bought, and how much of one after today shows.
+        static let calendarDay = CGSize(width: 30, height: 27)
+        static let futureOpacity = 0.4
         static let addColumn: CGFloat = 640
         static let addDropArea: CGFloat = 200
         /// The space each photo has on the first add page once there are four or more.
