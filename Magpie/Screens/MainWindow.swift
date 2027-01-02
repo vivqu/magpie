@@ -54,7 +54,8 @@ struct MainWindow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            (isListShowing ? Theme.Colors.ink : Theme.Colors.line).frame(height: Theme.Size.line)
+            // The same on every screen, so it doesn't change color on the way from one to another.
+            Theme.Colors.line.frame(height: Theme.Size.line)
             screens
         }
         .background(Theme.Colors.paper)

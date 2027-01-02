@@ -158,4 +158,25 @@ import Testing
         try await wait { !found.isOn }
         #expect(!found.isOn && found.slide?.isActive == false && found.slide?.offset == 0)
     }
+
+    /// It would change color during a swipe otherwise.
+    @Test func theLineUnderTheHeaderIsTheSameEverywhere() async throws {
+        let container = try collectionForScreen()
+        let item = Item(position: 0, name: "Only", category: "Home")
+        container.mainContext.insert(item)
+        func line(_ screen: MainWindow.Screen, _ open: [Item] = []) async throws -> [CGFloat] {
+            let view = try #require(window(MainWindow(startsOn: screen, startsInside: open).modelContainer(container)).contentView)
+            try await wait { view.subviews.count > 1 }
+            try await Task.sleep(for: .milliseconds(300))
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let color = try #require(bitmap.colorAt(x: 10, y: 0)?.usingColorSpace(.sRGB))
+            return [color.redComponent, color.greenComponent, color.blueComponent]
+        }
+        let light = try await line(.explore)
+        #expect(light[0] > 0.8 && light[0] < 0.95)
+        #expect(try await line(.saved) == light)
+        #expect(try await line(.collection) == light)
+        #expect(try await line(.saved, [item]) == light)
+    }
 }
