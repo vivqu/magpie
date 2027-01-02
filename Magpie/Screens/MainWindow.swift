@@ -18,6 +18,8 @@ struct MainWindow: View {
     @State private var filterClears: [Screen: Int] = [:]
     /// The open item last, after the ones it was reached from. Back goes through them.
     @State private var trail: [Item] = []
+    /// Moves the open item's page with a swipe back.
+    @State private var slide = Slide()
     @State private var draft: ItemDraft?
     /// Where the cursor starts in an item's form.
     @State private var editStart: OwnedField?
@@ -44,6 +46,9 @@ struct MainWindow: View {
     private func isShowing(_ target: Screen) -> Bool { screen == target && openItem == nil }
     private var isListShowing: Bool { isShowing(.saved) || isShowing(.collection) }
     private var isExploreShowing: Bool { screen == .explore && openItem == nil && draft == nil }
+
+    /// Seen behind an item's page that's being swiped away.
+    private func isUnderSwipe(_ target: Screen) -> Bool { slide.isActive && screen == target && trail.count == 1 && draft == nil }
 
     /// Only on Saved and Collection, and on the items opened from them.
     static func canSearch(on screen: Screen, hasForm: Bool) -> Bool { (screen == .saved || screen == .collection) && !hasForm }
@@ -100,35 +105,51 @@ struct MainWindow: View {
     private var screens: some View {
         ZStack {
             // Stays in place under an open item, so going back keeps the filters and the scroll position.
-            ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, add: { go(to: .add) }, progress: progress).showing(isExploreShowing)
+            ExploreScreen(isShowing: isExploreShowing, open: { openItem = $0 }, add: { go(to: .add) }, progress: progress)
+                .showing(isExploreShowing, isUnder: isUnderSwipe(.explore))
             if opened.contains(.saved) {
-                let isShowing = isShowing(.saved) && draft == nil
-                SavedScreen(isShowing: isShowing, clears: filterClears[.saved, default: 0], search: search(on: .saved), add: { go(to: .add) }) { openItem = $0 }
-                    .showing(isShowing)
+                let (isShowing, isUnder) = (isShowing(.saved) && draft == nil, isUnderSwipe(.saved))
+                SavedScreen(isShowing: isShowing || isUnder, clears: filterClears[.saved, default: 0], search: search(on: .saved), add: { go(to: .add) }) { openItem = $0 }
+                    .showing(isShowing, isUnder: isUnder)
             }
             if opened.contains(.collection) {
-                let isShowing = isShowing(.collection) && draft == nil
-                CollectionScreen(isShowing: isShowing, clears: filterClears[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
-                    .showing(isShowing)
+                let (isShowing, isUnder) = (isShowing(.collection) && draft == nil, isUnderSwipe(.collection))
+                CollectionScreen(isShowing: isShowing || isUnder, clears: filterClears[.collection, default: 0], search: search(on: .collection), add: { go(to: .add) }) { openItem = $0 }
+                    .showing(isShowing, isUnder: isUnder)
             }
             if let draft {
                 EditPage(draft: draft, startsAt: draft.isNew ? nil : editStart, finish: { finish(draft) }, delete: { delete(draft) }, open: { open($0, from: draft) })
                     .id(ObjectIdentifier(draft))
-            } else if let openItem {
-                ItemPage(item: openItem, goBack: goBack, edit: { (draft, editStart) = (ItemDraft(openItem), $0) },
-                         buy: openItem.isOwned ? nil : { bought = ItemDraft(openItem) }, open: { trail.append($0) })
-                    .id(openItem.persistentModelID)
+            } else if !trail.isEmpty {
+                // During a swipe, the item under the open one shows too. It's the same page after going back, so its photos stay.
+                ForEach(Array(trail.enumerated()).suffix(slide.isActive ? 2 : 1), id: \.offset) { place, item in
+                    let isOnTop = place == trail.count - 1
+                    ItemPage(item: item, goBack: goBack, edit: edit,
+                             buy: item.isOwned ? nil : { bought = ItemDraft(item) }, open: { trail.append($0) })
+                        .id(item.persistentModelID)
+                        .modifier(Slid(slide: slide, isOnTop: isOnTop))
+                        .allowsHitTesting(isOnTop)
+                        .accessibilityHidden(!isOnTop)
+                }
             } else if screen == .add {
                 AddPage(find: find) { start(link: $0) }
             }
         }
         // Not in a form, where a swipe could lose what was typed.
-        .background(SwipeBackListener(isOn: openItem != nil && draft == nil && bought == nil, goBack: goBack))
+        .background(SwipeBackListener(isOn: openItem != nil && draft == nil && bought == nil, slide: slide, goBack: goBack))
+        // A tab, a shortcut or a form in the middle of a swipe.
+        .onChange(of: trail.map(\.persistentModelID)) { slide.reset() }
+        .onChange(of: draft != nil || bought != nil) { slide.reset() }
     }
 
     /// To the item this one was opened from, or the page under it.
     private func goBack() {
         if !trail.isEmpty { trail.removeLast() }
+    }
+
+    /// Always the open item. During a swipe, Command-E may come from the page under it.
+    private func edit(startingAt field: OwnedField?) {
+        if let openItem { (draft, editStart) = (ItemDraft(openItem), field) }
     }
 
     /// Goes on from the first add page. What's there stays until the item is saved.
@@ -295,8 +316,9 @@ struct MainWindow: View {
 
 private extension View {
     /// Hides a screen without losing its place.
-    func showing(_ isShowing: Bool) -> some View {
-        opacity(isShowing ? 1 : 0).allowsHitTesting(isShowing).accessibilityHidden(!isShowing)
+    /// `isUnder` is for one that's only seen behind a page being swiped away.
+    func showing(_ isShowing: Bool, isUnder: Bool) -> some View {
+        opacity(isShowing || isUnder ? 1 : 0).allowsHitTesting(isShowing).accessibilityHidden(!isShowing)
     }
 }
 

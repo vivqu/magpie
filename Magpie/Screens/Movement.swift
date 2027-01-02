@@ -14,6 +14,11 @@ enum Movement {
     /// One turn after another, while a background is being removed.
     static func working(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .linear(duration: 1).repeatForever(autoreverses: false) }
 
+    /// An item's page going on by itself after a swipe, at the speed the fingers had. Any faster than this and it would go too far.
+    static func pageLetGo(speed: CGFloat, distance: CGFloat) -> Animation {
+        .interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: min(max(0, speed) / max(distance, 1), 20))
+    }
+
     // Photos in Edit.
     static func photosMakingRoom(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.2) }
     static func photoLifting(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.15) }

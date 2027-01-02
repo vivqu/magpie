@@ -5,41 +5,74 @@ import Testing
 @testable import Magpie
 
 @MainActor @Suite(.serialized) struct SwipeBackTests {
-    /// Goes through the steps and counts how often it would go back.
-    private func backs(_ steps: [Pull.Step], canStart: Bool = true) -> Int {
+    /// Goes through the steps, 10 milliseconds apart, and gives what each one changed.
+    private func changes(_ steps: [Pull.Step], follows: Bool = true, canStart: Bool = true) -> [SwipeBack.Change] {
         var swipe = SwipeBack()
-        return steps.count { swipe.take($0, canStart: canStart).goesBack }
+        return steps.enumerated().compactMap { index, step in
+            swipe.take(step, at: Double(index) / 100, start: canStart && step == .began ? .init(follows: follows, width: 1000) : nil).change
+        }
     }
 
-    private let swipe = Array(repeating: Pull.Step.moved(1, across: 15), count: 8)
+    private func across(_ distance: CGFloat, times: Int) -> [Pull.Step] { Array(repeating: .moved(0, across: distance), count: times) }
 
-    @Test func aSwipeGoesBackOnce() {
-        #expect(backs([.began] + swipe + [.ended, .momentum, .momentum]) == 1)
-        #expect(backs([.began] + swipe + [.ended, .began] + swipe + [.ended]) == 2)
-        // One quick flick.
-        #expect(backs([.began, .moved(4, across: 80), .ended]) == 1)
+    private func goesBack(_ steps: [Pull.Step]) -> Bool {
+        if case .finished = changes(steps).last { true } else { false }
     }
 
-    @Test func nothingElseGoesBack() {
-        #expect(backs([.began] + swipe + [.ended], canStart: false) == 0)
+    // MARK: Following the fingers
+
+    @Test func thePageFollowsTheFingersBothWays() {
+        #expect(changes([.began, .moved(1, across: 15), .moved(0, across: 100), .moved(30, across: -40)]) == [.moved(5), .moved(105), .moved(65)])
+        // Never past its place, or out of the window.
+        #expect(changes([.began] + across(20, times: 1) + across(-300, times: 1) + across(50, times: 1)) == [.moved(10), .moved(0), .moved(50)])
+        #expect(changes([.began] + across(20, times: 1) + across(3000, times: 1)) == [.moved(10), .moved(1000)])
+    }
+
+    @Test func lettingGoSlowlyGoesByTheDistance() {
+        #expect(goesBack([.began] + across(3, times: 200) + [.ended]))
+        #expect(!goesBack([.began] + across(3, times: 150) + [.ended]))
+        // Far enough, but macOS stopped it.
+        #expect(changes([.began] + across(3, times: 200) + [.cancelled]).last == .cancelled(speed: 0))
+    }
+
+    @Test func aFlickDecidesByItself() {
+        #expect(goesBack([.began] + across(20, times: 4) + [.ended]))
+        // Back the other way, from almost all the way out.
+        #expect(!goesBack([.began] + across(30, times: 30) + across(-20, times: 8) + [.ended]))
+        // Fingers that stop before they're lifted.
+        #expect(!goesBack([.began] + across(20, times: 4) + across(0, times: 12) + [.ended]))
+        #expect(SwipeBack.goesBack(from: 501, width: 1000, speed: -499) && !SwipeBack.goesBack(from: 499, width: 1000, speed: 499))
+    }
+
+    @Test func nothingElseMovesThePage() {
+        #expect(changes([.began] + across(30, times: 9) + [.ended], canStart: false).isEmpty)
         // Fingers that were down before the page opened.
-        #expect(backs(swipe + [.ended]) == 0)
+        #expect(changes(across(30, times: 9) + [.ended]).isEmpty)
         // Too short, also with what follows it.
-        #expect(backs([.began, .moved(0, across: 30), .ended, .momentum, .moved(0, across: 90)]) == 0)
+        #expect(changes([.began, .moved(0, across: 8), .ended, .momentum, .moved(0, across: 90)]).isEmpty)
         // Up, down, at a slant, and the other way, also when it turns sideways later.
-        #expect(backs([.began, .moved(-200), .ended]) == 0)
-        #expect(backs([.began, .moved(20, across: 5)] + swipe) == 0)
-        #expect(backs([.began, .moved(40, across: 45), .moved(0, across: 90)]) == 0)
-        #expect(backs([.began, .moved(0, across: -60), .moved(0, across: 200)]) == 0)
+        #expect(changes([.began, .moved(-200), .ended]).isEmpty)
+        #expect(changes([.began, .moved(20, across: 5)] + across(30, times: 9)).isEmpty)
+        #expect(changes([.began, .moved(40, across: 45)] + across(30, times: 9)).isEmpty)
+        #expect(changes([.began, .moved(0, across: -60)] + across(30, times: 9)).isEmpty)
     }
 
-    @Test func theRestOfTheSwipeScrollsNothing() {
+    @Test(arguments: [true, false]) func theRestOfTheSwipeScrollsNothing(follows: Bool) {
         var swipe = SwipeBack()
-        #expect(!swipe.take(.began, canStart: true).isTaken && !swipe.take(.moved(0, across: 20), canStart: false).isTaken)
-        #expect(swipe.take(.moved(0, across: 60), canStart: false) == .init(isTaken: true, goesBack: true))
-        for step in [Pull.Step.moved(30, across: 5), .ended, .momentum] { #expect(swipe.take(step, canStart: false) == .init(isTaken: true)) }
-        #expect(!swipe.take(.began, canStart: false).isTaken && !swipe.take(.moved(-30), canStart: false).isTaken)
+        #expect(!swipe.take(.began, at: 0, start: .init(follows: follows, width: 1000)).isTaken)
+        #expect(swipe.take(.moved(0, across: 60), at: 0.01).isTaken)
+        if follows { #expect(swipe.take(.ended, at: 0.02).change == .finished(speed: 750)) }
+        for step in [Pull.Step.moved(30, across: 5), .ended, .momentum] { #expect(swipe.take(step, at: 0.03) == .init(isTaken: true)) }
+        #expect(!swipe.take(.began, at: 1).isTaken && !swipe.take(.moved(-30), at: 1.01).isTaken)
     }
+
+    /// With Reduce Motion on.
+    @Test func withoutFollowingItGoesBackOnceAndAtOnce() {
+        #expect(changes([.began] + across(15, times: 8) + [.ended, .momentum], follows: false) == [.wentBack])
+        #expect(changes([.began, .moved(0, across: 30), .ended, .moved(0, across: 90)], follows: false).isEmpty)
+    }
+
+    // MARK: In the window
 
     /// A window nobody sees. It's left up: putting away the last window quits the app, and the tests still to come with it.
     private func window(_ view: some View) -> NSWindow {
@@ -51,6 +84,10 @@ import Testing
     }
 
     private func listener(_ view: NSView) -> SwipeBackListener.Listener? { view as? SwipeBackListener.Listener ?? view.subviews.lazy.compactMap(listener).first }
+
+    private func swipe(_ listener: SwipeBackListener.Listener, _ steps: [Pull.Step]) {
+        for (index, step) in ([.began] + steps).enumerated() { _ = listener.take(step, at: NSPoint(x: 600, y: 400), time: Double(index) / 100) }
+    }
 
     private func wait(_ isDone: () -> Bool) async throws {
         for _ in 0..<100 where !isDone() { try await Task.sleep(for: .milliseconds(30)) }
@@ -77,23 +114,29 @@ import Testing
         let found = try #require(window.contentView.flatMap(listener))
         try #require(found.isOn)
 
-        func swipe() async throws {
-            for step in [Pull.Step.began, .moved(0, across: 80), .ended] { _ = found.take(step, at: NSPoint(x: 600, y: 400)) }
-            try await Task.sleep(for: .milliseconds(300))
-        }
         func press(_ key: String, _ code: UInt16) throws {
             let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber,
                                                       context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
             #expect(window.performKeyEquivalent(with: event))
         }
         if NSEvent.isSwipeTrackingFromScrollEventsEnabled {
-            try await swipe()
-            #expect(found.isOn)
+            swipe(found, [.moved(0, across: 100), .ended])
+            // Another one before the page is gone does nothing.
+            swipe(found, [.moved(0, across: 100), .ended])
+            try await wait { found.slide?.isActive == false }
+            try await Task.sleep(for: .milliseconds(100))
+            // One item is still open.
+            #expect(found.isOn && found.slide?.offset == 0)
+
+            // A form that opens in the middle of a swipe puts the page back.
+            swipe(found, [.moved(0, across: 100)])
+            try await Task.sleep(for: .milliseconds(100))
             try press("e", 14)
             try await wait { !found.isOn }
             #expect(!found.isOn)
-            try await swipe()
-            #expect(!found.isOn)
+            try await wait { found.slide?.isActive == false }
+            swipe(found, [.moved(0, across: 100), .ended])
+            #expect(!found.isOn && found.slide?.isActive == false && found.slide?.offset == 0)
         }
     }
 
@@ -104,8 +147,15 @@ import Testing
         let window = window(MainWindow(startsOn: .saved, startsInside: [item]).modelContainer(container))
         try await wait { window.contentView.flatMap(listener)?.isOn == true }
         let found = try #require(window.contentView.flatMap(listener))
-        for step in [Pull.Step.began, .moved(0, across: 80)] { _ = found.take(step, at: NSPoint(x: 600, y: 400)) }
+        guard NSEvent.isSwipeTrackingFromScrollEventsEnabled else { return }
+        // Stopped before the end, the page goes back into place.
+        swipe(found, [.moved(0, across: 100), .cancelled])
+        #expect(found.slide?.isActive == true)
+        try await wait { found.slide?.isActive == false }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(found.isOn && found.slide?.offset == 0)
+        swipe(found, [.moved(0, across: 100), .ended])
         try await wait { !found.isOn }
-        #expect(found.isOn != NSEvent.isSwipeTrackingFromScrollEventsEnabled)
+        #expect(!found.isOn && found.slide?.isActive == false && found.slide?.offset == 0)
     }
 }
