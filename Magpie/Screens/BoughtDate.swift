@@ -38,12 +38,11 @@ enum BoughtDay {
 /// A day that can be left empty. Clicking it opens a calendar, where it can be typed too.
 struct BoughtDateField: View {
     @Binding var date: Date?
-    let prompt: String
     @Binding var isOpen: Bool
 
     var body: some View {
         Button { isOpen = true } label: {
-            Text(date.map(BoughtDay.text) ?? prompt)
+            Text(date.map(BoughtDay.text) ?? "When did you buy it?")
                 .foregroundStyle(date == nil ? Theme.Colors.inkSoft : Theme.Colors.ink)
                 .contentShape(.rect)
         }
@@ -58,7 +57,7 @@ struct BoughtDateField: View {
         let day = Binding { date.map { BoughtDay.shown($0) } ?? .now } set: { date = BoughtDay.stored($0) }
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             DatePicker("Bought", selection: day, in: ...Date.now, displayedComponents: .date).datePickerStyle(.field)
-            DatePicker("Bought", selection: day, in: ...Date.now, displayedComponents: .date).datePickerStyle(.graphical)
+            LargeCalendar(day: day)
             HStack {
                 if date != nil {
                     Button("No date") {
@@ -79,5 +78,69 @@ struct BoughtDateField: View {
         .labelsHidden()
         .foregroundStyle(Theme.Colors.ink)
         .padding(Theme.Space.l)
+    }
+}
+
+/// Apple's calendar for picking a day, drawn larger. It only comes in one size, and neither a font nor a control size
+/// changes that.
+struct LargeCalendar: NSViewRepresentable {
+    @Binding var day: Date
+
+    func makeNSView(context: Context) -> CalendarBox {
+        let box = CalendarBox()
+        box.calendar.target = context.coordinator
+        box.calendar.action = #selector(Coordinator.pick)
+        return box
+    }
+
+    func updateNSView(_ box: CalendarBox, context: Context) {
+        context.coordinator.day = $day
+        box.calendar.maxDate = .now
+        // Setting the same day again would go back to its month while another one is being looked at.
+        if !Calendar.current.isDate(box.calendar.dateValue, inSameDayAs: day) { box.calendar.dateValue = day }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView box: CalendarBox, context: Context) -> CGSize? { box.intrinsicContentSize }
+
+    func makeCoordinator() -> Coordinator { Coordinator(day: $day) }
+
+    @MainActor final class Coordinator: NSObject {
+        var day: Binding<Date>
+
+        init(day: Binding<Date>) { self.day = day }
+
+        /// Called for a click on any day, the one already showing included. Going to another month doesn't call it.
+        @objc func pick(_ calendar: NSDatePicker) { day.wrappedValue = calendar.dateValue }
+    }
+}
+
+/// Scales the calendar inside it, so it's drawn sharp and clicks land on the day they're over.
+final class CalendarBox: NSView {
+    let calendar = NSDatePicker()
+
+    init() {
+        super.init(frame: .zero)
+        calendar.datePickerStyle = .clockAndCalendar
+        calendar.datePickerElements = .yearMonthDay
+        calendar.isBordered = false
+        calendar.drawsBackground = false
+        // The picked day turns gray when the keyboard is elsewhere, so it needs no ring.
+        calendar.focusRingType = .none
+        calendar.dateValue = .now
+        calendar.setAccessibilityLabel("Bought")
+        calendar.sizeToFit()
+        addSubview(calendar)
+        setFrameSize(intrinsicContentSize)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: calendar.frame.width * Theme.Size.calendarScale, height: calendar.frame.height * Theme.Size.calendarScale)
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        setBoundsSize(calendar.frame.size)
     }
 }

@@ -173,7 +173,7 @@ struct EditPage: View {
     }
 
     @ViewBuilder private var ownedRows: some View {
-        row("Bought") { BoughtDateField(date: $draft.fields.dateBought, prompt: "When did you buy it?", isOpen: $isPickingDate) }
+        row("Bought") { BoughtDateField(date: $draft.fields.dateBought, isOpen: $isPickingDate) }
         row("Size") { field("What size did you buy?", $draft.fields.size, name: "Size") }
         row("Fit") { field("How does it fit?", $draft.fields.fit, name: "Fit", lines: 1...8) }
     }
