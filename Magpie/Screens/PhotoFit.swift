@@ -124,7 +124,8 @@ struct TilePhoto: View {
         let fit = fit ?? foundFit ?? .whole
         ZStack {
             if isMissing { MissingImage() } else { color }
-            if let image {
+            // One read before is there from the start, so a fast scroll doesn't pass empty tiles.
+            if let image = image ?? ImageCache.shared.cached(file, .small) {
                 Image(decorative: image, scale: 1).resizable().interpolation(.high)
                     .aspectRatio(contentMode: fit == .fills ? .fill : .fit)
                     .padding(fit == .spaced ? size.width * Theme.Size.tileInset : 0)

@@ -104,14 +104,14 @@ struct WallTile: Equatable, Identifiable, Sendable {
     /// The item's place in the collection.
     let position: Int
 
-    /// Every item with a photo, in the collection's order. Read away from the main thread.
+    /// Every saved item with a photo, in the collection's order. Owned ones are only on Collection. Read away from the main thread.
     @concurrent static func all(in container: ModelContainer, files: ImageFiles = .shared) async -> [WallTile] {
         let context = ModelContext(container)
         var request = FetchDescriptor<ItemImage>(predicate: #Predicate { !$0.isUnused }, sortBy: [SortDescriptor(\.order)])
         request.relationshipKeyPathsForPrefetching = [\.item]
         var first: [PersistentIdentifier: (item: Item, image: ItemImage)] = [:]
         for image in (try? context.fetch(request)) ?? [] {
-            if let item = image.item, first[item.persistentModelID] == nil { first[item.persistentModelID] = (item, image) }
+            if let item = image.item, !item.isOwned, first[item.persistentModelID] == nil { first[item.persistentModelID] = (item, image) }
         }
         return first.values.sorted { $0.item.position < $1.item.position }.compactMap { item, image in
             let file = image.shownFile
@@ -123,7 +123,7 @@ struct WallTile: Equatable, Identifiable, Sendable {
     }
 }
 
-/// A wall of photos from the collection. Items without a photo are only on Saved or Collection.
+/// A wall of photos of saved items. Those without a photo are only on Saved.
 struct ExploreScreen: View {
     /// False while another screen is in front. The wall keeps its place, and VoiceOver skips it.
     var isShowing = true
@@ -139,8 +139,8 @@ struct ExploreScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// In the wall's order.
     @State private var tiles: [WallTile]?
-    /// True when there are no items at all, with or without photos.
-    @State private var isCollectionEmpty = false
+    /// True when there are no saved items at all, with or without photos.
+    @State private var isNothingSaved = false
     @State private var seed = ExploreOrder.seed()
     @State private var pulling = PullState()
     @State private var isShuffling = false
@@ -154,7 +154,7 @@ struct ExploreScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if isCollectionEmpty {
+            if isNothingSaved {
                 EmptyExplore(isShowing: isShowing, add: add)
             } else if tiles?.isEmpty == true {
                 PlaceholderScreen(text: "Nothing here yet")
@@ -162,11 +162,11 @@ struct ExploreScreen: View {
                 ScrollView {
                     // Two walls for a moment, while a new order fades in over the old one.
                     ZStack(alignment: .top) { wall(height: proxy.size.height).id(seed).transition(.opacity) }
+                        .background(alignment: .top) { WallGlide(clicks: clicks, reduceMotion: reduceMotion).frame(height: 1) }
                         .accessibilityHidden(!isShowing)
                 }
                     .modifier(Pulled(state: pulling))
                     .scrollPosition($place)
-                    .onChange(of: clicks) { withAnimation(Movement.wallToTop(reduceMotion: reduceMotion)) { place.scrollTo(edge: .top) } }
                     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 1 } action: { pulling.isAtTop = $1 }
                     .background(PullListener(isOn: isShowing && tiles != nil) { step in
                         pulling.take(step, reduceMotion: reduceMotion) { shuffle(size: proxy.size) }
@@ -209,7 +209,7 @@ struct ExploreScreen: View {
     private func load(size: CGSize) async {
         let found = await WallTile.all(in: context.container)
         guard !Task.isCancelled else { return }
-        isCollectionEmpty = (try? context.fetchCount(FetchDescriptor<Item>())) == 0
+        isNothingSaved = (try? context.fetchCount(FetchDescriptor<Item>(predicate: #Predicate { !$0.isOwned }))) == 0
         let sorted = ExploreOrder.sorted(found, seed: seed, position: \.position)
         guard sorted != tiles else { return progress(1) }
         let new = WallLayout(photos: sorted.map(\.photo), width: size.width)

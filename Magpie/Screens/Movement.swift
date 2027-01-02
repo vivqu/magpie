@@ -8,9 +8,6 @@ enum Movement {
     /// Explore's new order fading in over the old one.
     static func wallShuffled(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .easeInOut(duration: 0.25) }
 
-    /// The wall scrolling to the top, from wherever it is.
-    static func wallToTop(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.5) }
-
     /// The wall going back up after a pull.
     static func wallLetGo(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
 

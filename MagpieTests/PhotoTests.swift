@@ -213,6 +213,29 @@ import Testing
         #expect(tile.fit == .spaced && tile.photo.shape == 640.0 / 427)
     }
 
+    @Test func ownedItemsAreNotOnExplore() async throws {
+        let file = try #require(try files.save(samplePNG()))
+        for position in 0..<12 {
+            let item = Item(position: position, name: "\(position)", category: "Home")
+            item.isOwned = position % 4 == 0
+            context.insert(item)
+            item.images.append(ItemImage(originalFile: file, order: 0))
+        }
+        try context.save()
+        func names(_ seed: UInt64?) async -> [String] { ExploreOrder.sorted(await WallTile.all(in: container, files: files), seed: seed, position: \.position).map(\.label) }
+        for seed in [nil, 7] as [UInt64?] {
+            let before = await names(seed)
+            #expect(Set(before) == ["1", "2", "3", "5", "6", "7", "9", "10", "11"])
+            // Buying one takes it off the wall, and the others keep their order.
+            let item = try #require(try context.fetch(FetchDescriptor<Item>()).first { $0.name == "6" })
+            item.isOwned = true
+            try context.save()
+            #expect(await names(seed) == before.filter { $0 != "6" })
+            item.isOwned = false
+            try context.save()
+        }
+    }
+
     @Test func itemsWithoutAPhotoAreLeftOut() async throws {
         let file = try #require(try files.save(samplePNG()))
         item("Mug", [(file, nil)])

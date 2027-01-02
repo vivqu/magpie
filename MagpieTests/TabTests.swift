@@ -110,9 +110,60 @@ import Testing
             try await click(.saved, in: window)
             try await click(.explore, in: window)
             #expect(wall.contentView.bounds.minY == top + 900)
+            // It scrolls up through the wall, and doesn't pass the top.
+            var places: [CGFloat] = []
+            let watch = Task { while !Task.isCancelled { places.append(wall.contentView.bounds.minY); try? await Task.sleep(for: .milliseconds(5)) } }
             try await click(.explore, in: window)
+            for _ in 0..<100 where wall.contentView.bounds.minY != top { try await Task.sleep(for: .milliseconds(20)) }
+            watch.cancel()
             #expect(wall.contentView.bounds.minY == top)
+            #expect(places == places.sorted(by: >) && places.allSatisfy { $0 >= top } && places.contains { $0 > top && $0 < top + 900 })
             #expect(try await looks(window, like: start))
         }
+    }
+
+    @Test func scrollingStopsTheWayUp() async throws {
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        let (wall, glider) = (Flipped(frame: NSRect(x: 0, y: 0, width: 200, height: 9000)), WallGlide.Glider(frame: NSRect(x: 0, y: 0, width: 200, height: 1)))
+        wall.addSubview(glider)
+        scroll.documentView = wall
+        let window = NSPanel(contentRect: NSRect(x: -6000, y: -6000, width: 200, height: 200), styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = scroll
+        window.orderBack(nil)
+        func scrollTo(_ y: CGFloat) { scroll.contentView.scroll(to: NSPoint(x: 0, y: y)) }
+        func place() -> CGFloat { scroll.contentView.bounds.minY }
+
+        scrollTo(8000)
+        glider.start(reduceMotion: true)
+        #expect(place() == 0)
+
+        scrollTo(8000)
+        glider.start(reduceMotion: false)
+        #expect(place() == 8000)
+        for _ in 0..<200 where place() > 7000 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(place() <= 7000 && place() > 0)
+        let chosen = place() + 300
+        scrollTo(chosen)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(place() == chosen)
+    }
+
+    private final class Flipped: NSView { override var isFlipped: Bool { true } }
+
+    @Test func theWayUpIsShortAndGentle() {
+        #expect(WallGlide.part(at: -1) == 0 && WallGlide.part(at: 0.5) == 0.5 && WallGlide.part(at: 2) == 1)
+        #expect(WallGlide.part(at: 0.05) < 0.01 && WallGlide.part(at: 0.95) > 0.99)
+        #expect(WallGlide.duration(distance: 10) < 0.31 && WallGlide.duration(distance: 100_000) == 0.5)
+    }
+
+    @Test func exploreIsEmptyWithOnlyOwnedThings() async throws {
+        let (empty, owned) = (try collectionForScreen(), try collectionForScreen())
+        let item = Item(position: 0, name: "Mug", category: "Home")
+        item.isOwned = true
+        owned.mainContext.insert(item)
+        try owned.mainContext.save()
+        let start = try await settled(try await window(MainWindow(startsOn: .explore), in: empty))
+        #expect(try await looks(try await window(MainWindow(startsOn: .explore), in: owned), like: start))
     }
 }
